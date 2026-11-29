@@ -272,12 +272,15 @@ export const TeamVaultListPanel: React.FC = () => {
    * them in and can compare).
    */
   const handleDecodeInvite = async () => {
-    if (!myRecipient || !selfRecipientId.trim() || !inviteText.trim()) return;
+    if (!inviteText.trim() || (myRecipient && !selfRecipientId.trim())) return;
     setJoinTargetError(null);
     setDecoding(true);
     setError(null);
     try {
-      const decoded = await window.multissh.teamVaultDecodeInvite(inviteText, myRecipient.identityFilePath);
+      // No ID chosen in step 1: the invite's header says which ID on the YubiKey it is for (no PIN for that).
+      const identity = myRecipient ?? (await window.multissh.teamVaultUseInviteIdentity(inviteText));
+      if (!myRecipient) adoptRecipient(identity);
+      const decoded = await window.multissh.teamVaultDecodeInvite(inviteText, identity.identityFilePath);
       setDecodedInvite(decoded);
     } catch (err) {
       setJoinTargetError(
@@ -629,7 +632,8 @@ export const TeamVaultListPanel: React.FC = () => {
 
           <div className="space-y-2">
             <p className="text-xs text-txt-secondary">
-              Step 1 — generate your recipient, or use the one already on your YubiKey, and send it to that team's admin.
+              Step 1 — generate your recipient, or use the one already on your YubiKey, and send it to that team's
+              admin. Already a member and holding an invite? Paste it in step 2: sshs3 finds your ID on the YubiKey.
             </p>
             <button
               type="button"
@@ -742,17 +746,15 @@ export const TeamVaultListPanel: React.FC = () => {
                     onChange={(e) => setInviteText(e.target.value)}
                     placeholder="sshs3 Team Vault invite for ..."
                     rows={4}
-                    disabled={decoding || !myRecipient}
+                    disabled={decoding}
                     className="w-full rounded-lg border border-border-subtle bg-app-input px-2.5 py-1.5 font-mono text-xs text-txt-primary outline-none focus:border-sky-500 placeholder-txt-muted disabled:opacity-50"
                   />
                 </div>
                 <button
                   type="button"
                   onClick={() => void handleDecodeInvite()}
-                  disabled={decoding || !myRecipient || !selfRecipientId.trim() || !inviteText.trim()}
-                  title={
-                    !myRecipient || !selfRecipientId.trim() ? 'Generate your Team Vault ID first (step 1)' : undefined
-                  }
+                  disabled={decoding || !inviteText.trim() || (!!myRecipient && !selfRecipientId.trim())}
+                  title={myRecipient && !selfRecipientId.trim() ? 'Fill in your recipient id (step 1)' : undefined}
                   className="flex items-center gap-1.5 rounded-lg bg-sky-600 px-3 py-1.5 text-xs font-medium text-white hover:bg-sky-500 disabled:opacity-50"
                 >
                   {decoding ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <DownloadCloud className="h-3.5 w-3.5" />}

@@ -218,6 +218,25 @@ describe('Team Vault IPC handlers', () => {
       expect(teamVaultService.useCardIdentity).toHaveBeenCalledWith(CARD_RECIPIENT);
     });
 
+    it('uses the ID an invite is for, named after the invite', async () => {
+      const cardModule = await import('../../src/main/services/teamVaultCardIdentities');
+      const spy = vi.spyOn(cardModule, 'identityForArmoredAge');
+      const identity = { serial: '1', slot: 3, name: '', created: '', recipient: CARD_RECIPIENT };
+      teamVaultService.listCardIdentities.mockResolvedValue([identity]);
+      teamVaultService.useCardIdentity.mockResolvedValue({ recipient: CARD_RECIPIENT, identityFilePath: '/tmp/id.txt' });
+
+      spy.mockReturnValueOnce(identity);
+      await expect(
+        call(IPC_CHANNELS.TEAM_VAULT_USE_INVITE_IDENTITY, 'sshs3 Team Vault invite for alice\n-----BEGIN AGE ENCRYPTED FILE-----')
+      ).resolves.toMatchObject({ recipient: CARD_RECIPIENT, suggestedLabel: 'alice' });
+      expect(teamVaultService.useCardIdentity).toHaveBeenCalledWith(CARD_RECIPIENT);
+
+      spy.mockReturnValueOnce(undefined);
+      await expect(call(IPC_CHANNELS.TEAM_VAULT_USE_INVITE_IDENTITY, 'some invite')).rejects.toThrow(/not for any Team Vault ID/);
+      await expect(call(IPC_CHANNELS.TEAM_VAULT_USE_INVITE_IDENTITY, '')).rejects.toThrow(/valid invite/);
+      spy.mockRestore();
+    });
+
     it('refuses anything but a YubiKey recipient, so the renderer cannot steer what main writes', async () => {
       for (const bad of [undefined, 42, '', 'age1notayubikey', `${CARD_RECIPIENT}\n# injected`, '../../etc/passwd']) {
         await expect(call(IPC_CHANNELS.TEAM_VAULT_USE_CARD_IDENTITY, bad)).rejects.toThrow(/Invalid Team Vault ID/);

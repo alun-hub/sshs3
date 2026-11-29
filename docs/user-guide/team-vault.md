@@ -120,11 +120,12 @@ sequenceDiagram
 ### Back on a New Computer With the Same YubiKey
 Your Team Vault ID lives on the YubiKey, not on the computer, so with the same card you are still a member and nobody has to add you again:
 
-1. On the new computer, open **Settings → Team Vault → Join an existing team**.
-2. In **Step 1**, click **Use a Team Vault ID already on this YubiKey** instead of generating one. sshs3 lists the IDs on the card (card serial, slot, name and creation date; no PIN needed); pick the one your team knows you by (an admin sees it in the member list) and click **Use this ID**.
-3. Ask an admin for a new invite: **Copy invite** next to your existing name in the member list. Paste it in **Step 2** and join as above.
+1. Ask an admin for a new invite: **Copy invite** next to your existing name in the member list. You do not need the S3 details yourself; the invite carries them.
+2. On the new computer, open **Settings → Team Vault → Join an existing team**, skip **Step 1**, paste the invite in **Step 2** and click **Read invite**. sshs3 reads from the invite which of the IDs on your YubiKey it is for (no PIN for that), uses that ID, and then asks for your PIN to open it. Review the team details and join as above.
 
-Without an admin at hand, use the manual configuration under **Step 2** with the Team ID and S3 target from your old computer instead of an invite. The same button also appears when you create a team, so an ID you already have is reused rather than another slot filled.
+If the invite is not for any ID on the connected YubiKey, sshs3 says so: check that the right YubiKey is plugged in, or ask for a new invite.
+
+Without an admin at hand, click **Use a Team Vault ID already on this YubiKey** in **Step 1** instead. sshs3 lists the IDs on the card (card serial, slot, name and creation date; no PIN needed). On a computer that is still a member, the ID in use is in the identity file under `team-vault-identities/` in sshs3's data folder (its `# Slot:` and `# Recipient:` lines). Then use the manual configuration under **Step 2** with the Team ID and S3 target from your old computer. The same button also appears when you create a team, so an ID you already have is reused rather than another slot filled.
 
 ---
 

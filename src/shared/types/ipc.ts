@@ -258,6 +258,7 @@ export const IPC_CHANNELS = {
   TEAM_VAULT_ENROLL_RECIPIENT: 'team-vault:enroll-recipient',
   TEAM_VAULT_LIST_CARD_IDENTITIES: 'team-vault:list-card-identities',
   TEAM_VAULT_USE_CARD_IDENTITY: 'team-vault:use-card-identity',
+  TEAM_VAULT_USE_INVITE_IDENTITY: 'team-vault:use-invite-identity',
   TEAM_VAULT_CREATE: 'team-vault:create',
   TEAM_VAULT_ADD_MEMBER: 'team-vault:add-member',
   TEAM_VAULT_REMOVE_MEMBER: 'team-vault:remove-member',
@@ -814,6 +815,10 @@ export interface MultiSSHApi extends AwsScanElectronApi {
   /** Uses one of those instead of generating a new one: same result as `teamVaultEnrollRecipient`. */
   teamVaultUseCardIdentity(
     recipient: string
+  ): Promise<{ recipient: string; identityFilePath: string; suggestedLabel?: string }>;
+  /** Uses the ID on the connected YubiKey that `inviteText` is encrypted to (no PIN); fails if none is. */
+  teamVaultUseInviteIdentity(
+    inviteText: string
   ): Promise<{ recipient: string; identityFilePath: string; suggestedLabel?: string }>;
   teamVaultCreate(
     selfRecipientId: string,

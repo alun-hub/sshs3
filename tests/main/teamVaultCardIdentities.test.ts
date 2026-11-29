@@ -1,5 +1,13 @@
 import { describe, it, expect } from 'vitest';
-import { parseCardIdentities, publicCardIdentity } from '../../src/main/services/teamVaultCardIdentities';
+import crypto from 'node:crypto';
+import {
+  identityForArmoredAge,
+  inviteRecipientId,
+  parseCardIdentities,
+  pivRecipientTag,
+  pivTagsInArmoredAge,
+  publicCardIdentity,
+} from '../../src/main/services/teamVaultCardIdentities';
 
 const R1 = `age1yubikey1${'q'.repeat(58)}`;
 const R2 = `age1yubikey1${'z'.repeat(58)}`;
@@ -72,5 +80,61 @@ describe('parseCardIdentities', () => {
 
   it('never hands the stanza to the renderer', () => {
     expect(Object.keys(publicCardIdentity(parseCardIdentities(OUTPUT)[0]))).not.toContain('stanza');
+  });
+});
+
+/** A YubiKey recipient for `key` (33 bytes), bech32 without a real checksum: the tag ignores the checksum. */
+function recipientFor(key: Buffer): string {
+  const CH = 'qpzry9x8gf2tvdw0s3jn54khce6mua7l'; // pragma: allowlist secret (the bech32 alphabet)
+  let acc = 0;
+  let bits = 0;
+  let out = '';
+  for (const byte of key) {
+    acc = (acc << 8) | byte;
+    bits += 8;
+    while (bits >= 5) {
+      bits -= 5;
+      out += CH[(acc >> bits) & 31];
+    }
+  }
+  if (bits > 0) out += CH[(acc << (5 - bits)) & 31];
+  return `age1yubikey1${out}qqqqqq`;
+}
+
+const tagOf = (key: Buffer) => crypto.createHash('sha256').update(key).digest().subarray(0, 4).toString('base64').replace(/=+$/, '');
+
+function armoredAgeFor(tags: string[], quote = ''): string {
+  const header = ['age-encryption.org/v1', ...tags.map((t) => `-> piv-p256 ${t} AAAAepk`), 'stanzabody', '--- macmac'].join('\n');
+  const body = Buffer.concat([Buffer.from(header + '\n'), Buffer.from([0, 1, 2, 3])]).toString('base64').match(/.{1,64}/g)!;
+  return ['-----BEGIN AGE ENCRYPTED FILE-----', ...body, '-----END AGE ENCRYPTED FILE-----'].map((l) => quote + l).join('\n');
+}
+
+describe('matching an invite to an ID on the card', () => {
+  const keyA = Buffer.concat([Buffer.from([2]), crypto.createHash('sha256').update('a').digest()]);
+  const keyB = Buffer.concat([Buffer.from([3]), crypto.createHash('sha256').update('b').digest()]);
+  const card = [keyA, keyB].map((key, i) => ({ serial: '1', slot: i + 1, name: '', created: '', recipient: recipientFor(key) }));
+
+  it("computes age-plugin-yubikey's stanza tag from a recipient", () => {
+    expect(pivRecipientTag(card[0].recipient)).toBe(tagOf(keyA));
+    expect(pivRecipientTag('age1yubikey1tooshort')).toBeNull();
+    expect(pivRecipientTag('age1notyubikey')).toBeNull();
+  });
+
+  it('reads the piv-p256 tags from the header only, also when the paste is quoted', () => {
+    expect(pivTagsInArmoredAge(armoredAgeFor([tagOf(keyB)]))).toEqual([tagOf(keyB)]);
+    expect(pivTagsInArmoredAge(`sshs3 Team Vault invite for bob\n${armoredAgeFor([tagOf(keyB)], '> ')}`)).toEqual([tagOf(keyB)]);
+    expect(pivTagsInArmoredAge('not an age file')).toEqual([]);
+  });
+
+  it('finds the ID an invite is for, and none when it is for another card', () => {
+    expect(identityForArmoredAge(armoredAgeFor([tagOf(keyB)]), card)?.slot).toBe(2);
+    const otherKey = Buffer.concat([Buffer.from([2]), crypto.createHash('sha256').update('c').digest()]);
+    expect(identityForArmoredAge(armoredAgeFor([tagOf(otherKey)]), card)).toBeUndefined();
+  });
+
+  it("takes the recipient id from the invite's first line", () => {
+    expect(inviteRecipientId('sshs3 Team Vault invite for alice@corp\n-----BEGIN')).toBe('alice@corp');
+    expect(inviteRecipientId('> sshs3 Team Vault invite for bob\n')).toBe('bob');
+    expect(inviteRecipientId('no header')).toBeUndefined();
   });
 });

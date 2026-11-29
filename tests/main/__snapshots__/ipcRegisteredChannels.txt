@@ -221,6 +221,7 @@ team-vault:test-target
 team-vault:unlock
 team-vault:unlock-with-recovery-text
 team-vault:use-card-identity
+team-vault:use-invite-identity
 terminal:attach
 terminal:create
 terminal:getCwd

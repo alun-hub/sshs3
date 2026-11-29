@@ -601,6 +601,10 @@ export const api: MultiSSHApi = {
     recipient: string
   ): Promise<{ recipient: string; identityFilePath: string; suggestedLabel?: string }> =>
     ipcRenderer.invoke(IPC_CHANNELS.TEAM_VAULT_USE_CARD_IDENTITY, recipient),
+  teamVaultUseInviteIdentity: (
+    inviteText: string
+  ): Promise<{ recipient: string; identityFilePath: string; suggestedLabel?: string }> =>
+    ipcRenderer.invoke(IPC_CHANNELS.TEAM_VAULT_USE_INVITE_IDENTITY, inviteText),
   teamVaultCreate: (
     selfRecipientId: string,
     selfAgeRecipient: string,

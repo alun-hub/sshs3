@@ -93,7 +93,8 @@ export const TeamVaultCardIdentityPicker: React.FC<TeamVaultCardIdentityPickerPr
       ) : (
         <>
           <p className="text-xs text-txt-secondary">
-            Pick the ID your team knows you by. An admin sees it in the vault&apos;s member list.
+            Pick the ID your team knows you by. Not sure which? Paste your invite in step 2 instead: it names the ID
+            it is for.
           </p>
           <div role="radiogroup" aria-label="Team Vault IDs on this YubiKey" className="max-h-48 space-y-1 overflow-y-auto">
             {identities.map((identity) => (
