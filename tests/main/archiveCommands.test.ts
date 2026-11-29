@@ -78,7 +78,20 @@ describe('buildCompressCommand', () => {
       cwd: '/d',
     });
     expect(buildCompressCommand('zip', 'C:\\d', ['b'], 'C:\\d\\a.zip', 'win32').file).toBe('tar');
-    expect(buildCompressCommand('zip', '/d', ['b'], '/d/a.zip', 'darwin').args[0]).toBe('-a');
+    expect(buildCompressCommand('zip', '/d', ['b'], '/d/a.zip', 'darwin').args).toContain('-a');
+    // Apple's bsdtar by full path: Homebrew's GNU tar may come first in PATH and has neither zip nor the mac flags.
+    expect(buildCompressCommand('zip', '/d', ['b'], '/d/a.zip', 'darwin').file).toBe('/usr/bin/tar');
+    expect(buildCompressCommand('tar.gz', '/d', ['b'], '/d/a.tar.gz', 'darwin').file).toBe('/usr/bin/tar');
+    expect(buildExtractCommand('zip', '/d/a.zip', '/d', 'darwin').file).toBe('/usr/bin/tar');
+    expect(buildCompressCommand('tar.gz', '/d', ['b'], '/d/a.tar.gz', 'linux').file).toBe('tar');
+  });
+  it("keeps macOS's extended attributes and AppleDouble files out of local archives", () => {
+    for (const format of ['tar.gz', 'zip'] as const) {
+      const { args } = buildCompressCommand(format, '/d', ['b'], '/d/a', 'darwin');
+      expect(args.slice(0, 2)).toEqual(['--no-mac-metadata', '--no-xattrs']);
+      expect(buildCompressCommand(format, '/d', ['b'], '/d/a', 'linux').args).not.toContain('--no-xattrs');
+      expect(buildCompressCommand(format, 'C:\\d', ['b'], 'C:\\d\\a', 'win32').args).not.toContain('--no-xattrs');
+    }
   });
 });
 

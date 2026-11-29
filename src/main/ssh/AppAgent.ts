@@ -18,6 +18,7 @@ import {
 } from '../smartcard/SmartcardAgentLoader';
 import { addCertifiedEd25519KeyToAgent, type AddCertifiedEd25519KeyOptions } from '../ca/agentProtocol';
 import { createLogger } from '../log';
+import { opensshBin } from './opensshBin';
 const appAgentLog = createLogger('app-agent');
 
 const execFileAsync = promisify(execFile);
@@ -406,7 +407,7 @@ export class AppAgent {
         const line = `${getKeyAlgorithm(identity.keyBlob)} ${identity.keyBlob.toString('base64')}\n`;
         try {
           await fs.promises.writeFile(file, line, { mode: 0o600 });
-          await execFileAsync('ssh-add', ['-d', file], { env: { ...process.env, SSH_AUTH_SOCK: socketPath } });
+          await execFileAsync(opensshBin('ssh-add'), ['-d', file], { env: { ...process.env, SSH_AUTH_SOCK: socketPath } });
           removed++;
         } catch (err) {
           appAgentLog.warn('could not remove an unwanted identity from the agent:', (err as Error).message);
@@ -446,7 +447,7 @@ export class AppAgent {
       }
       await this.evictLoadedKeys(socketPath);
     } else {
-      await execFileAsync('ssh-add', ['-D'], { env: { ...process.env, SSH_AUTH_SOCK: socketPath } }).catch(() => {
+      await execFileAsync(opensshBin('ssh-add'), ['-D'], { env: { ...process.env, SSH_AUTH_SOCK: socketPath } }).catch(() => {
         // Best-effort: nothing loaded, or the agent already went away.
       });
     }

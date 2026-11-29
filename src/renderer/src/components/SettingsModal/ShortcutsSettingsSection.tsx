@@ -1,6 +1,9 @@
 import React from 'react';
 import { RotateCcw, Search } from 'lucide-react';
 import type { SettingsForm } from './useSettingsForm';
+import { formatShortcut } from '../../lib/shortcuts';
+import { activeMacExtras } from '../../lib/macShortcuts';
+import { IS_MAC } from '../../lib/platform';
 
 /** The "Keyboard Shortcuts" page of the settings dialog. */
 export const ShortcutsSettingsSection: React.FC<{ form: SettingsForm }> = ({ form }) => {
@@ -45,6 +48,8 @@ export const ShortcutsSettingsSection: React.FC<{ form: SettingsForm }> = ({ for
         {filteredShortcuts.map((def) => {
           const currentKey = shortcuts[def.id] || def.defaultKeys;
           const isRecording = recordingAction === def.id;
+          // On a Mac an action with its default binding also answers to a Mac key (⌘T, ⌘W …): say so beside it.
+          const macExtras = IS_MAC ? activeMacExtras(def.id, shortcuts) : [];
 
           return (
             <div
@@ -56,7 +61,10 @@ export const ShortcutsSettingsSection: React.FC<{ form: SettingsForm }> = ({ for
                 <span className="shrink-0 text-2xs text-txt-muted">{def.category}</span>
               </div>
 
-              <div>
+              <div className="flex items-center gap-2">
+                {macExtras.length > 0 && !isRecording && (
+                  <span className="text-2xs text-txt-muted">also {macExtras.map((k) => formatShortcut(k)).join(', ')}</span>
+                )}
                 {isRecording ? (
                   <button
                     type="button"
@@ -66,7 +74,7 @@ export const ShortcutsSettingsSection: React.FC<{ form: SettingsForm }> = ({ for
                     autoFocus
                     className="rounded-md border border-sky-500 bg-sky-950 px-2.5 py-0.5 font-mono text-xs text-sky-300 outline-none animate-pulse"
                   >
-                    {recordingPreview ? `${recordingPreview}+...` : 'Press keys (Esc to cancel)...'}
+                    {recordingPreview ? formatShortcut(`${recordingPreview}+…`) : 'Press keys (Esc to cancel)...'}
                   </button>
                 ) : (
                   <button
@@ -74,7 +82,7 @@ export const ShortcutsSettingsSection: React.FC<{ form: SettingsForm }> = ({ for
                     onClick={() => setRecordingAction(def.id)}
                     className="rounded-md border border-border-subtle bg-app-input px-2.5 py-0.5 font-mono text-xs text-txt-primary hover:border-sky-500 hover:text-sky-400 transition-colors"
                   >
-                    {currentKey}
+                    {formatShortcut(currentKey)}
                   </button>
                 )}
               </div>

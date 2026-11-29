@@ -97,6 +97,18 @@ export class XServerManager {
     let port = 6000;
     let socketPath: string | undefined;
 
+    // XQuartz's DISPLAY is the path of its launchd socket (`/private/tmp/com.apple.launchd.…/org.xquartz:0`), which
+    // the host:display parsing below would take for a host name. The socket existing is what tells it is there.
+    if (process.platform === 'darwin' && d.startsWith('/')) {
+      let running = false;
+      try {
+        running = fs.existsSync(d);
+      } catch {
+        // ignore
+      }
+      return { running, display: d, platform: process.platform };
+    }
+
     if (d.startsWith(':')) {
       const m = d.match(/^:(\d+)/);
       const num = m ? parseInt(m[1], 10) : 0;

@@ -19,6 +19,9 @@ describe('DualPaneExplorer SFTP default start path', () => {
       sessionSave: vi.fn().mockResolvedValue(undefined),
       profilesGet: vi.fn().mockResolvedValue({ ssh: [], s3: [] }),
       transferGetJobs: vi.fn().mockResolvedValue([]),
+      // Without it the pane's listing throws ("gitGetStatus is not a function"), treats the folder as unreadable and
+      // falls back to the home directory, so an initialPath only showed for a moment and the test passed by timing.
+      gitGetStatus: vi.fn().mockResolvedValue(null),
       onTransferProgress: vi.fn().mockReturnValue(() => {}),
       onSearchResult: vi.fn().mockReturnValue(() => {}),
       onSearchProgress: vi.fn().mockReturnValue(() => {}),

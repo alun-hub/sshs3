@@ -5,6 +5,7 @@ import { promisify } from 'node:util';
 import { fileURLToPath } from 'node:url';
 import { parseCertificateDer, type SmartcardCertificateDetails } from './CertificateParser';
 import { withPkcs11Lock } from './Pkcs11Lock';
+import { isKeychainTokenPresent, isMacKeychainModule, readCertsViaKeychain } from './macKeychainModule';
 import { createLogger } from '../log';
 const smartcardCertLog = createLogger('smartcard-cert');
 
@@ -56,19 +57,28 @@ export async function readSmartcardCertificates(
   const results = new Map<string, SmartcardCertificateDetails>();
 
   let certsBase64: string[] | undefined;
-  try {
-    // See Pkcs11Lock's doc comment: this must never race a concurrent `ssh-add -s` (or another
-    // cert read) against the same physical token.
-    const stdout = await withPkcs11Lock(() => runCertWorker(pkcs11LibPath));
-    const line = stdout.trim().split('\n').pop() ?? '';
-    const parsed: { certs?: string[]; error?: string } = JSON.parse(line);
-    if (parsed.error) {
-      log(`certWorker reported an error for ${pkcs11LibPath}:`, parsed.error);
-    } else {
-      certsBase64 = parsed.certs ?? [];
+  if (isMacKeychainModule(pkcs11LibPath)) {
+    // Apple's module refuses pkcs11js (see macKeychainModule), so the worker can't read it; the keychain can.
+    try {
+      certsBase64 = await withPkcs11Lock(() => readCertsViaKeychain());
+    } catch (err) {
+      log('reading smartcard certificates from the macOS keychain failed:', err);
     }
-  } catch (err) {
-    log(`certWorker failed for ${pkcs11LibPath}:`, err);
+  } else {
+    try {
+      // See Pkcs11Lock's doc comment: this must never race a concurrent `ssh-add -s` (or another
+      // cert read) against the same physical token.
+      const stdout = await withPkcs11Lock(() => runCertWorker(pkcs11LibPath));
+      const line = stdout.trim().split('\n').pop() ?? '';
+      const parsed: { certs?: string[]; error?: string } = JSON.parse(line);
+      if (parsed.error) {
+        log(`certWorker reported an error for ${pkcs11LibPath}:`, parsed.error);
+      } else {
+        certsBase64 = parsed.certs ?? [];
+      }
+    } catch (err) {
+      log(`certWorker failed for ${pkcs11LibPath}:`, err);
+    }
   }
 
   if (certsBase64 === undefined && process.platform === 'win32') {
@@ -108,6 +118,13 @@ export async function readSmartcardCertificates(
  * token were there rather than blocking a card that works.
  */
 export async function isSmartcardTokenPresent(pkcs11LibPath: string): Promise<boolean | undefined> {
+  if (isMacKeychainModule(pkcs11LibPath)) {
+    try {
+      return await isKeychainTokenPresent();
+    } catch {
+      return undefined;
+    }
+  }
   try {
     const stdout = await withPkcs11Lock(() => runCertWorker(pkcs11LibPath));
     const parsed: { tokenPresent?: boolean; error?: string } = JSON.parse(stdout.trim().split('\n').pop() ?? '');

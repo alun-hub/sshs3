@@ -9,10 +9,19 @@ import { resolveHostNamePin } from '../ssh/resolvedHostName';
 import { isSsmShellProfile } from '../../shared/ssm';
 import { assertValidSsm, SSM_SHELL_NO_SSH_MESSAGE, ssmEnvOverlay, ssmHostNameOption, ssmProxyOption } from '../ssh/ssmProxy';
 import { createLogger } from '../log';
+import { MAC_KEYCHAIN_PKCS11 } from './macKeychainModule';
 const smartcardLog = createLogger('smartcard');
 
+type LibraryPlatform = DetectedSmartcardLib['platform'];
+type KnownLibrary = Omit<DetectedSmartcardLib, 'exists'>;
+
+/** The library list used on a Node platform: every Unix other than macOS takes the Linux one. */
+function libraryPlatform(platform: NodeJS.Platform): LibraryPlatform {
+  return platform === 'win32' || platform === 'darwin' ? platform : 'linux';
+}
+
 export interface DetectOptions {
-  customPaths?: Array<{ name: string; path: string; platform: 'linux' | 'win32' }>;
+  customPaths?: KnownLibrary[];
   onlyExisting?: boolean;
 }
 
@@ -130,16 +139,30 @@ export class SmartcardDetector {
     },
   ];
 
+  // macOS's own module first, then OpenSC, since auto-detect picks the first library found. p11-kit is left out on
+  // purpose: Homebrew installs it as a dependency of other packages without any token module registered, and its proxy
+  // would be preferred. Nothing under /opt/homebrew is listed: the app's ssh-agent refuses modules there (see
+  // agentProviderAllowlist.ts), so offering them would only lead to a card that is found but cannot be used.
+  private static readonly MAC_LIBRARIES: Array<{ name: string; path: string; platform: 'darwin' }> = [
+    // Built into macOS, so it comes first and needs nothing installed: every card CryptoTokenKit reads (see
+    // macKeychainModule for why its certificates are read from the keychain instead of over PKCS#11).
+    { name: 'macOS (CryptoTokenKit)', path: MAC_KEYCHAIN_PKCS11, platform: 'darwin' },
+    // OpenSC: the installer from the OpenSC project, then /usr/local (a manual build or Intel Homebrew)
+    { name: 'OpenSC', path: '/Library/OpenSC/lib/opensc-pkcs11.so', platform: 'darwin' },
+    { name: 'OpenSC', path: '/Library/OpenSC/lib/onepin-opensc-pkcs11.so', platform: 'darwin' },
+    { name: 'OpenSC', path: '/usr/local/lib/opensc-pkcs11.so', platform: 'darwin' },
+    { name: 'OpenSC', path: '/usr/local/lib/pkcs11/opensc-pkcs11.so', platform: 'darwin' },
+    // Yubico PIV Tool (libykcs11): Yubico's installer / Intel Homebrew
+    { name: 'YubiKey (libykcs11)', path: '/usr/local/lib/libykcs11.dylib', platform: 'darwin' },
+  ];
+
   /**
    * Returns a list of known default library paths for a given platform.
    */
-  public static getKnownLibraryPaths(
-    platform?: 'linux' | 'win32'
-  ): Array<{ name: string; path: string; platform: 'linux' | 'win32' }> {
-    const targetPlatform = platform ?? (process.platform === 'win32' ? 'win32' : 'linux');
-    if (targetPlatform === 'win32') {
-      return [...this.WINDOWS_LIBRARIES];
-    }
+  public static getKnownLibraryPaths(platform?: LibraryPlatform): KnownLibrary[] {
+    const targetPlatform = platform ?? libraryPlatform(process.platform);
+    if (targetPlatform === 'win32') return [...this.WINDOWS_LIBRARIES];
+    if (targetPlatform === 'darwin') return [...this.MAC_LIBRARIES];
     return [...this.LINUX_LIBRARIES];
   }
 
@@ -162,10 +185,10 @@ export class SmartcardDetector {
    * Detects available smartcard PKCS#11 libraries on the system.
    */
   public static async detectAvailableLibraries(
-    platform?: 'linux' | 'win32',
+    platform?: LibraryPlatform,
     options?: DetectOptions
   ): Promise<DetectedSmartcardLib[]> {
-    const targetPlatform = platform ?? (process.platform === 'win32' ? 'win32' : 'linux');
+    const targetPlatform = platform ?? libraryPlatform(process.platform);
     const candidates = options?.customPaths ?? this.getKnownLibraryPaths(targetPlatform);
 
     const results: DetectedSmartcardLib[] = await Promise.all(

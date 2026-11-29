@@ -8,7 +8,7 @@ This document provides a comprehensive, objective technical comparison between *
 
 | Product | Primary Purpose | License & Cost | Supported Platforms | Modern DevOps & Cloud-Native (K8s / S3 / SSO) | Hardware Key & Smartcard (FIDO2 / PKCS#11) |
 | :--- | :--- | :--- | :--- | :---: | :---: |
-| **sshs3** | All-in-one terminal, dual-pane SFTP/S3/K8s file manager, Kubernetes cluster explorer & debugger | **Open Source** (MIT, 100% Free) | **Linux & Windows** (Native) | **Native & Comprehensive** | **Native** (FIDO2 touch banner, PKCS#11 PIN caching) |
+| **sshs3** | All-in-one terminal, dual-pane SFTP/S3/K8s file manager, Kubernetes cluster explorer & debugger | **Open Source** (MIT, 100% Free) | **Linux, Windows & macOS** (Native; macOS experimental) | **Native & Comprehensive** | **Native** (FIDO2 touch banner, PKCS#11 PIN caching) |
 | **PuTTY** | Minimalist SSH/Telnet terminal client | **Open Source** (MIT, Free) | Windows, Unix/Linux (basic) | ❌ None | ⚠️ Manual via Pageant / OpenSC / PKCS#11 forks |
 | **MobaXterm** | Windows-centric remote computing toolbox (SSH, X11, RDP, VNC) | **Proprietary Freemium** (Pro $69/user) | Windows only (Cygwin-based) | ❌ No S3, No Kubernetes | ⚠️ Basic via Windows agent / OpenSSH |
 | **WinSCP** | Graphical SFTP, FTP, WebDAV, and S3 file manager | **Open Source** (GPL, Free) | Windows only (Wine on Linux) | ⚠️ S3 file transfer only, No K8s | ⚠️ Via Pageant |
@@ -188,7 +188,7 @@ A second group of tools targets the same audience as sshs3: developers and admin
 | **Type** | SSH terminal + dual-pane file manager + K8s tools | SSH manager with terminal, file manager, and plugins | GUI editor & validator for `ssh_config` | Multi-protocol connection manager | Commercial SSH client | Terminal emulator with SSH, Telnet, and serial clients |
 | **License** | MIT | GPL-3.0 | GPL-3.0 | GPL-3.0 | Freemium, proprietary | MIT |
 | **Price** | Free | Free | Free | Free | Free tier; Pro US$10/month, Team US$20 and Business US$30 per seat (billed annually) | Free |
-| **Platforms** | Linux, Windows | Linux, macOS, Windows | Linux (Flatpak) | Linux, macOS, FreeBSD, Windows (WSLg) | macOS, Windows, Linux, iOS, Android | Windows, macOS, Linux |
+| **Platforms** | Linux, Windows, macOS (Apple silicon, experimental) | Linux, macOS, Windows | Linux (Flatpak) | Linux, macOS, FreeBSD, Windows (WSLg) | macOS, Windows, Linux, iOS, Android | Windows, macOS, Linux |
 | **UI languages** | English | ✅ Translations | ✅ Translations | ✅ 18 languages | — | ✅ Translations |
 
 ### Terminal & workflow
@@ -331,7 +331,7 @@ These are not differentiators:
 
 ### Where sshs3 should not claim leadership
 
-- **macOS and mobile:** sshpilot, RustConn, Tabby, and Termius run on macOS. Termius also has iOS and Android apps. sshs3 does not.
+- **macOS and mobile:** sshpilot, RustConn, Tabby, and Termius run on macOS, and Termius also has iOS and Android apps. sshs3 runs on macOS too, but only on Apple silicon, without FIDO2 security keys and not notarized by Apple yet; it has no mobile apps.
 - **Protocol breadth:** RustConn, sshpilot, Tabby, and Termius cover more protocols than sshs3, including RDP (RustConn, sshpilot), Telnet, serial, and Mosh.
 - **Automation and CLI:** Tabby has login scripts, a focus-all-tabs mode, and a command-line interface. RustConn has expect rules, broadcast, session recording, Wake-on-LAN, and a CLI. sshpilot has a CLI, broadcast mode, Wake-on-LAN, and port knocking. sshs3 has none of these.
 - **Terminal convenience:** sshpilot and Termius offer command autocomplete. Termius also has terminal sharing, biometric keys, and SSH certificates.
@@ -354,7 +354,7 @@ These are not differentiators:
 ## When Should You Choose sshs3?
 
 **Choose sshs3 if you:**
-1. **Work in hybrid environments:** You use both Linux and Windows workstations and want an identical, consistent workflow on both platforms.
+1. **Work in hybrid environments:** You use Linux, Windows or macOS workstations side by side and want an identical, consistent workflow on each.
 2. **Manage Kubernetes & OpenShift:** You need to inspect pods, open container shells, follow logs, or debug distroless containers with `kubectl debug` without switching away from your SSH workspace.
 3. **Use S3 Object Storage alongside servers:** You work with AWS S3, MinIO, or NetApp StorageGRID and want to transfer files between local disk, SFTP servers, and S3 buckets with drag-and-drop ease.
 4. **Require strong hardware security:** You authenticate using YubiKeys (FIDO2 resident credentials) or corporate smartcards (SITHS, Net iD, PIV/PKCS#11) and want seamless PIN caching and visual touch prompts.

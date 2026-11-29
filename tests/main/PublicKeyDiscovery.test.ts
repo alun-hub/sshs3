@@ -1,5 +1,6 @@
 import { describe, it, expect } from 'vitest';
-import { dedupeKeys } from '../../src/main/ssh/PublicKeyDiscovery';
+import { cleanAgentListing, dedupeKeys } from '../../src/main/ssh/PublicKeyDiscovery';
+import { parsePublicKeyLines } from '../../src/main/ssh/PublicKeyUtils';
 import type { LocalPublicKey } from '../../src/shared/types/ssh';
 
 const key = (over: Partial<LocalPublicKey>): LocalPublicKey => ({
@@ -37,5 +38,21 @@ describe('dedupeKeys', () => {
     expect(out.map((k) => k.fingerprint)).toEqual(['SHA256:a', 'SHA256:b']);
     expect(a.source).toBe('agent');
     expect(a.privateKeyPath).toBeUndefined();
+  });
+});
+
+describe('cleanAgentListing', () => {
+  // What `ssh-add -L` prints for a key from Apple's /usr/lib/ssh-keychain.dylib: the label ends with \x01.
+  const blob = Buffer.concat([Buffer.from([0, 0, 0, 7]), Buffer.from('ssh-rsa'), Buffer.alloc(16, 1)]).toString('base64');
+  const listing = `ssh-rsa ${blob} Key For PIV Authentication (Test User)\x01\nssh-rsa ${blob} plain\n`;
+
+  it('removes control characters on macOS so the key is kept, with a printable comment', () => {
+    const keys = parsePublicKeyLines(cleanAgentListing(listing, 'darwin'));
+    expect(keys.map((k) => k.comment)).toEqual(['Key For PIV Authentication (Test User)', 'plain']);
+  });
+
+  it.each(['linux', 'win32'] as const)('leaves the listing untouched on %s', (platform) => {
+    expect(cleanAgentListing(listing, platform)).toBe(listing);
+    expect(parsePublicKeyLines(cleanAgentListing(listing, platform)).map((k) => k.comment)).toEqual(['plain']);
   });
 });

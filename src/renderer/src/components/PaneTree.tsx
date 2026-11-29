@@ -4,7 +4,7 @@ import { Columns2, Maximize2, Minimize2, RefreshCw, Rows2, X } from 'lucide-reac
 import { TerminalView } from './TerminalView';
 import { K8sLogView } from './K8sLogView';
 import { collectLeaves, findLeaf, splitSourceConfig } from '../lib/paneTree';
-import { getShortcutKeys } from '../lib/shortcuts';
+import { getShortcutLabel } from '../lib/shortcuts';
 import type { AppSettings } from '@shared/types/settings';
 import { DEFAULT_PERF_ITEMS } from '@shared/types/perf';
 import type { LocalShellType, SSHConnectionConfig } from '@shared/types/ssh';
@@ -180,7 +180,7 @@ const PaneTreeLayout: React.FC<PaneTreeLayoutProps> = (props) => {
                 variant="icon"
                 authType={node.config.authType}
                 ssm={node.config.ssm}
-                shortcut={getShortcutKeys('openPaneSftp', props.settings.shortcuts)}
+                shortcut={getShortcutLabel('openPaneSftp', props.settings.shortcuts)}
                 testId={`sftp-pane-${node.id}`}
                 onOpen={() => node.config && props.onOpenSftp?.(node.config)}
               />
@@ -200,7 +200,7 @@ const PaneTreeLayout: React.FC<PaneTreeLayoutProps> = (props) => {
           {!isSole && props.onToggleZoom && (
             <button
               type="button"
-              title={`${props.zoomedPaneId === node.id ? 'Restore' : 'Zoom'} pane (${getShortcutKeys('zoomPane', props.settings.shortcuts)})`}
+              title={`${props.zoomedPaneId === node.id ? 'Restore' : 'Zoom'} pane (${getShortcutLabel('zoomPane', props.settings.shortcuts)})`}
               data-testid={`zoom-pane-${node.id}`}
               onClick={() => props.onToggleZoom?.(node.id)}
               className="rounded p-1.5 hover:bg-app-surface-hover hover:text-txt-primary transition-colors"

@@ -3,7 +3,7 @@ import type { Dispatch, SetStateAction } from 'react';
 import { ArrowLeft, ArrowRight, ArrowUp, FileSearch, FileText, Eye, EyeOff, FilePlus, FolderPlus, Home, Pencil, RefreshCw, Search, Shield, Terminal, Trash2 } from 'lucide-react';
 import type { FileEntry } from '@shared/types/storage';
 import { parentPath } from '../../lib/format';
-import { IS_WINDOWS } from '../../lib/platform';
+import { IS_MAC, IS_WINDOWS, MOD_KEY } from '../../lib/platform';
 import { Breadcrumbs, type BreadcrumbsHandle } from './Breadcrumbs';
 import { DiskSpaceMenu } from './DiskSpaceMenu';
 import type { SourceType } from './types';
@@ -226,8 +226,8 @@ export const FilePaneToolbar: React.FC<FilePaneToolbarProps> = ({
       <div className="flex items-center gap-0.5 shrink-0">
         <button
           type="button"
-          title="Search / Filter files (Ctrl+F)"
-          aria-label="Search / Filter files (Ctrl+F)"
+          title={`Search / Filter files (${MOD_KEY}F)`}
+          aria-label={`Search / Filter files (${MOD_KEY}F)`}
           onClick={() => {
             setShowFilter((prev) => {
               const next = !prev;
@@ -247,7 +247,7 @@ export const FilePaneToolbar: React.FC<FilePaneToolbarProps> = ({
         {onToggleHiddenFiles && (
           <button
             type="button"
-            title={showHiddenFiles ? 'Hide hidden files (Ctrl+H)' : 'Show hidden files (Ctrl+H)'}
+            title={`${showHiddenFiles ? 'Hide' : 'Show'} hidden files (${IS_MAC ? '⇧⌘.' : 'Ctrl+H'})`}
             aria-label={showHiddenFiles ? 'Hide hidden files' : 'Show hidden files'}
             aria-pressed={showHiddenFiles}
             onClick={onToggleHiddenFiles}

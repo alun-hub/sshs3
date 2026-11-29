@@ -125,7 +125,7 @@ A profile lives in one folder but can carry several tags, so the same server can
 
 ### Technical Architecture: Storage & Secret Encryption
 
-Profiles are serialized into `profiles.json` inside the user data directory (`~/.config/sshs3/`). Writes execute sequentially via `queueMutation` promises to prevent file corruption during concurrent operations. Secret fields (passwords, private key passphrases) are extracted and encrypted via Electron's `safeStorage` API using your native OS keyring (libsecret on Linux, DPAPI on Windows, Keychain on macOS).
+Profiles are serialized into `profiles.json` inside the user data directory (`~/.config/sshs3/` on Linux, `~/Library/Application Support/sshs3/` on macOS). Writes execute sequentially via `queueMutation` promises to prevent file corruption during concurrent operations. Secret fields (passwords, private key passphrases) are extracted and encrypted via Electron's `safeStorage` API using your native OS keyring (libsecret on Linux, DPAPI on Windows, Keychain on macOS).
 
 ### Good to Know & Limitations: Profile Organization & Folders
 - **Folder Names:** Group and folder names cannot contain reserved filesystem characters (`<`, `>`, `:`, `"`, `|`, `?`, `*`). Subfolders are created by separating segments with `/` (e.g. `Databases/Postgres/Replica`).
@@ -228,7 +228,7 @@ In any SSH profile, expand **Advanced SSH Options** to fine-tune low-level OpenS
 | Parameter | Flag | Purpose | Recommended Use |
 | :--- | :--- | :--- | :--- |
 | **Agent Forwarding** | `-A` | Exposes your local SSH agent to the remote server for chaining outbound connections. | Only on trusted target servers. |
-| **X11 Forwarding** | `-Y` | Forwards remote graphical Linux GUI applications to your local display. | On Windows, uses bundled VcXsrv. |
+| **X11 Forwarding** | `-Y` | Forwards remote graphical Linux GUI applications to your local display. | On Windows, uses bundled VcXsrv; on macOS, XQuartz. |
 | **Compression** | `-C` | Enables Gzip compression across the SSH stream. | Recommended on slow/high-latency WAN links. |
 | **ServerAliveInterval**| `0` | Sends periodic keep-alive null packets (in seconds). | Set to `30` or `60` to avoid firewall NAT timeouts. |
 | **X11 Display Location** | `127.0.0.1:0.0` | Target X-server socket where forwarded X11 windows are drawn. | Leave default unless running a custom external display server. |
