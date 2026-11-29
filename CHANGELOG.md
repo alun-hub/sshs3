@@ -14,6 +14,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   - Mac keyboard shortcuts: `⌘` wherever the bindings say `Ctrl`, labels with Mac symbols, and the keys of Terminal.app and iTerm2 (`⌘T`, `⌘W`, `⌘N`, `⌥⌘←`/`→`, `⌘D`, `⇧⌘↩`, `⌘F`). `⇧⌘.` shows hidden files, and `⌃⌘F` is full screen.
   - X11 forwarding through XQuartz.
   - FIDO2 security keys are not supported on macOS: Apple builds its OpenSSH without FIDO2, and sshs3 says so and points to the key's PIV mode.
+- **Team Vault on a new computer with the same YubiKey:** paste the admin's invite and **Read invite**; sshs3 finds which Team Vault ID on the YubiKey it is for, so you stay the member you were. **Use a Team Vault ID already on this YubiKey** picks one by hand, and also works when all 20 of the card's slots are taken and a new ID cannot be generated.
 
 ### Fixed
 - Profiles that use the SSH Certificate Authority session now use it in the file manager, in Directory Sync and for Git over SSH too, not only in the terminal.
