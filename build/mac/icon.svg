@@ -1,0 +1,20 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 1024" width="1024" height="1024">
+  <!-- macOS app icon: the same artwork as build/icon.svg, laid out on Apple's 1024 px icon grid (an 824 px rounded
+       square with 100 px of margin), so it is the size of other apps in the Dock. Rendered to icon.icns by
+       scripts/build-mac-icon.sh. -->
+  <rect x="100" y="100" width="824" height="824" rx="185" fill="#1E232A"/>
+
+  <!-- build/icon.svg's 480 px square (at 16,16) scaled to 824 px -->
+  <g fill="none" transform="translate(100 100) scale(1.716667) translate(-16 -16)">
+    <path d="
+      M 191 254
+      L 234 297
+      L 156 373
+      A 72 72 0 1 1 160.3 229.1
+      A 96 96 0 0 1 351.7 229.1
+      A 72 72 0 1 1 356 373
+    " stroke="#EAB308" stroke-width="28" stroke-linecap="round" stroke-linejoin="round"/>
+    <polygon points="216,359 360,359 360,387 188,387" fill="#EAB308"/>
+    <rect x="268" y="325" width="62" height="22" fill="#EAB308"/>
+  </g>
+</svg>

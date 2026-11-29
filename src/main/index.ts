@@ -494,6 +494,10 @@ async function initializeApp(): Promise<void> {
 
 app.whenReady().then(() => {
   if (!hasSingleInstanceLock) return;
+  // Unpackaged (npm run dev, dev:prod) the Dock shows the Electron binary's icon; the packaged app has its own.
+  if (process.platform === 'darwin' && !app.isPackaged) {
+    app.dock?.setIcon(path.join(app.getAppPath(), 'build/mac/icon.png'));
+  }
   splash = showSplash();
   return initializeApp();
 });
