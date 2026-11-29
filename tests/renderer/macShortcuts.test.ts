@@ -34,9 +34,9 @@ describe('macShortcutLabel', () => {
     expect(macShortcutLabel('Ctrl+Cmd+F')).toBe('⌃⌘F');
   });
 
-  it('keeps Ctrl where the menu takes the ⌘ form, so the label names a key that works', () => {
-    expect(macShortcutLabel('Ctrl+Shift+Z')).toBe('⌃⇧Z');
-    expect(macShortcutLabel('Ctrl+H')).toBe('⌃H');
+  it('keeps Ctrl where the system takes the ⌘ form, so the label names a key that works', () => {
+    expect(macShortcutLabel('Ctrl+Space')).toBe('⌃Space');
+    expect(macShortcutLabel('Ctrl+Shift+Z')).toBe('⇧⌘Z');
     expect(macShortcutLabel('Ctrl+Shift+H')).toBe('⇧⌘H');
     expect(macShortcutLabel('Ctrl+Alt+Shift+W')).toBe('⌥⇧⌘W');
   });

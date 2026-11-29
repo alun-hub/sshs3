@@ -9,8 +9,8 @@
 import { DEFAULT_SHORTCUTS } from '@shared/types/settings';
 
 /**
- * The extra Mac keys of each action, the first one being the one labels show. Each is free on a Mac: Electron's menus
- * use ⌘Q/H/M/Z/X/C/V/A and ⌘⇧Z, the system ⌘Tab, ⌘` and ⌘Space.
+ * The extra Mac keys of each action, the first one being the one labels show. None is a menu key (⌘Q/H/M/Z/X/C/V/A,
+ * ⇧⌘Z) or a system one (⌘Tab, ⌘`, ⌘Space).
  */
 export const MAC_EXTRA_SHORTCUTS: Readonly<Record<string, readonly string[]>> = {
   newTerminal: ['Cmd+T'],
@@ -20,7 +20,7 @@ export const MAC_EXTRA_SHORTCUTS: Readonly<Record<string, readonly string[]>> = 
   nextTab: ['Cmd+Alt+Right', 'Cmd+Shift+]'],
   prevTab: ['Cmd+Alt+Left', 'Cmd+Shift+['],
   splitVertical: ['Cmd+D'],
-  // ⌘⇧Z is Redo in the Edit menu, which takes the keys before the page sees them; ⌘⇧↩ is iTerm2's key for this.
+  // iTerm2's key for this. ⇧⌘Z (the binding) zooms too outside text fields, where it stays Redo.
   zoomPane: ['Cmd+Shift+Enter'],
   terminalSearch: ['Cmd+F'],
 };
@@ -58,29 +58,15 @@ const MAC_KEY_SYMBOLS: Record<string, string> = {
 };
 
 /**
- * ⌘ combos that never reach the page on a Mac: the application menu's (applicationMenu.ts: Edit, Hide, Quit,
- * Minimize) and the system's ⌘Tab. A binding on their Ctrl form only works with Ctrl there.
+ * ⌘ combos that never reach the page on a Mac, because the system takes them. (The application menu's keys do reach
+ * it first: the menu only acts when the page leaves the key alone.) A binding on their Ctrl form only works with Ctrl.
  */
-const MAC_TAKEN_CMD_COMBOS = new Set([
-  'cmd+z',
-  'cmd+shift+z',
-  'cmd+x',
-  'cmd+c',
-  'cmd+v',
-  'cmd+a',
-  'cmd+alt+shift+v',
-  'cmd+h',
-  'cmd+alt+h',
-  'cmd+q',
-  'cmd+m',
-  'cmd+tab',
-  'cmd+shift+tab',
-]);
+const MAC_TAKEN_CMD_COMBOS = new Set(['cmd+tab', 'cmd+shift+tab', 'cmd+space', 'cmd+`']);
 
 /**
  * A combo as a Mac shows it: "Ctrl+Shift+T" → "⇧⌘T", in Apple's modifier order ⌃⌥⇧⌘. A binding's Ctrl is shown as ⌘,
- * since ⌘ is what a Mac user presses for it, except where the menu or the system takes the ⌘ form (⇧⌘Z is Redo,
- * ⌘Tab switches apps): there it stays ⌃, the key that works.
+ * since ⌘ is what a Mac user presses for it, except where the system takes the ⌘ form (⌘Tab switches apps): there
+ * it stays ⌃, the key that works.
  */
 export function macShortcutLabel(keys: string): string {
   // The key is the last part; it may itself be "+" ("Ctrl++").

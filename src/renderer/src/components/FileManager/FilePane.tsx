@@ -827,9 +827,10 @@ export const FilePane: React.FC<FilePaneProps> = ({
       return;
     }
 
-    // On a Mac ⌘H hides the app (the menu takes it first), so there ⌘⇧. does this, as in Finder.
+    // On a Mac ⌘H is the menu's Hide sshs3, which only runs if the page leaves the key alone: there ⌃H and, as in
+    // Finder, ⌘⇧. do this instead.
     const macHiddenFilesKey = IS_MAC && e.metaKey && e.shiftKey && !e.altKey && e.code === 'Period';
-    const hiddenFilesKey = e.key === 'h' && (e.ctrlKey || e.metaKey) && !e.shiftKey && !e.altKey;
+    const hiddenFilesKey = e.key === 'h' && (e.ctrlKey || (e.metaKey && !IS_MAC)) && !e.shiftKey && !e.altKey;
     if ((hiddenFilesKey || macHiddenFilesKey) && onToggleHiddenFiles) {
       e.preventDefault();
       onToggleHiddenFiles();
