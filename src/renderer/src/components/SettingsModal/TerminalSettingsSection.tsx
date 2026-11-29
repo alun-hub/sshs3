@@ -4,6 +4,7 @@ import { FONT_PRESETS } from './settingsConstants';
 import { X11ServerSection } from './X11ServerSection';
 import type { SettingsForm } from './useSettingsForm';
 import { validateCustomPortRegex } from '../../lib/portDetection';
+import { IS_MAC, MOD_NAME } from '../../lib/platform';
 import { useConfirm } from '../ConfirmDialog';
 import { ManagedGroup } from './Managed';
 import { ClampedNumberInput } from './ClampedNumberInput';
@@ -185,7 +186,7 @@ export const TerminalSettingsSection: React.FC<{ form: SettingsForm }> = ({ form
         <span className="text-xs text-txt-primary">Copy text automatically on selection</span>
       </label>
       <p className="text-xs text-txt-muted -mt-1 pl-6">
-        Selections are kept in an encrypted history. Ctrl+Shift+V, Shift+Insert and middle-click paste from the clipboard;
+        Selections are kept in an encrypted history. {IS_MAC ? '⇧⌘V' : 'Ctrl+Shift+V'}, Shift+Insert and middle-click paste from the clipboard;
         right-click opens the full history.
       </p>
 
@@ -372,12 +373,12 @@ export const TerminalSettingsSection: React.FC<{ form: SettingsForm }> = ({ form
             className="rounded-lg border border-border-subtle bg-app-input px-3 py-1.5 text-xs text-txt-primary outline-none focus:border-sky-500 disabled:opacity-50"
           >
             <option value="hover">When hovering over a path</option>
-            <option value="ctrl">Only while Ctrl is held</option>
+            <option value="ctrl">Only while {MOD_NAME} is held</option>
           </select>
         </div>
         <div className="flex items-center gap-2 pl-6">
           <label htmlFor="path-click-local" className="text-xs text-txt-muted">
-            Ctrl+click on a local file
+            {MOD_NAME}+click on a local file
           </label>
           <select
             id="path-click-local"
@@ -391,7 +392,7 @@ export const TerminalSettingsSection: React.FC<{ form: SettingsForm }> = ({ form
         </div>
         <div className="flex items-center gap-2 pl-6">
           <label htmlFor="path-click-remote" className="text-xs text-txt-muted">
-            Ctrl+click on a remote file
+            {MOD_NAME}+click on a remote file
           </label>
           <select
             id="path-click-remote"

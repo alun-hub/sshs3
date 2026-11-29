@@ -28,7 +28,7 @@ import { GlobalSearchButton } from './GlobalSearchButton';
 import { TabContextMenu } from './TabContextMenu';
 import { watchDragReleasedOutsideWindow } from '../lib/dragLeaveWindow';
 import { OPEN_TAB_MENU_EVENT } from '../lib/tabMenuEvents';
-import { getShortcutKeys } from '../lib/shortcuts';
+import { getShortcutLabel } from '../lib/shortcuts';
 import { formatDate } from '../lib/dateFormat';
 import { SshCaStatusBadge } from './ca/SshCaStatusBadge';
 import { AwsSsoStatusBadge } from './aws/AwsSsoStatusBadge';
@@ -630,7 +630,7 @@ export const TabBar: React.FC<TabBarProps> = ({
         <button
           type="button"
           data-testid="quick-profiles-btn"
-          title={`Connections & Profiles (${getShortcutKeys('openProfiles', shortcuts)})`}
+          title={`Connections & Profiles (${getShortcutLabel('openProfiles', shortcuts)})`}
           aria-label="Connections & Profiles"
           onClick={onOpenProfiles}
           className="flex h-6 w-6 items-center justify-center rounded-md text-txt-muted hover:bg-app-surface-hover hover:text-txt-primary transition-colors"
@@ -672,7 +672,7 @@ export const TabBar: React.FC<TabBarProps> = ({
         <button
           type="button"
           data-testid="quick-settings-btn"
-          title={`Settings (${getShortcutKeys('openSettings', shortcuts)})`}
+          title={`Settings (${getShortcutLabel('openSettings', shortcuts)})`}
           aria-label="Settings"
           onClick={onOpenSettings}
           className="flex h-6 w-6 items-center justify-center rounded-md text-txt-muted hover:bg-app-surface-hover hover:text-txt-primary transition-colors"

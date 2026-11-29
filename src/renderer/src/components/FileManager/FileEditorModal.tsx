@@ -29,6 +29,7 @@ import { classNames, formatBytes, formatDateTime, describeIpcError } from '../..
 import type { SourceType } from './types';
 import { useEscapeToClose } from '../../lib/useModalDismiss';
 import { useDialogFocus } from '../../lib/useDialogFocus';
+import { MOD_KEY } from '../../lib/platform';
 import { useConfirm } from '../ConfirmDialog';
 import { openEditorTab } from '../../lib/editorTabEvents';
 import { CodeEditor, type CodeEditorHandle } from '../Editor/CodeEditor';
@@ -661,9 +662,9 @@ export const FileEditorModal: React.FC<FileEditorModalProps> = ({
             {/* Search Toggle */}
             {!isDirectPreview && !(hasDualMode && viewMode === 'preview' && !isMarkdown) && (
               <button
-                aria-label="Search (Ctrl+F)"
+                aria-label={`Search (${MOD_KEY}F)`}
                 type="button"
-                title="Search (Ctrl+F)"
+                title={`Search (${MOD_KEY}F)`}
                 onClick={() => {
                   setShowSearch((prev) => {
                     const next = !prev;
@@ -775,7 +776,7 @@ export const FileEditorModal: React.FC<FileEditorModalProps> = ({
             {!isDirectPreview && viewMode === 'source' && (
               <button
                 type="button"
-                title="Save changes (Ctrl+S)"
+                title={`Save changes (${MOD_KEY}S)`}
                 disabled={!isDirty || readOnly || saving || loading || tailModeActive || saveBlocked}
                 onClick={() => void handleSave()}
                 className="flex items-center gap-1.5 rounded-lg bg-sky-500 px-3 py-1 text-xs font-semibold text-white shadow-sm hover:bg-sky-400 disabled:opacity-40 transition-colors ml-1"

@@ -1106,7 +1106,9 @@ export const SSHProfileForm: React.FC<SSHProfileFormProps> = ({
                         <span className="text-amber-400">
                           {x11ServerStatus.platform === 'linux'
                             ? `⚠ No local X11 server listening on ${x11ServerStatus.display}. Ensure an X11 or Xwayland session is active.`
-                            : `⚠ No local X11 server listening on ${x11ServerStatus.display}. Start an X server (e.g. VcXsrv, Xming, or WSLg) on Windows.`}
+                            : x11ServerStatus.platform === 'darwin'
+                              ? `⚠ No local X11 server found on ${x11ServerStatus.display}. Install XQuartz (xquartz.org), then log out and back in once.`
+                              : `⚠ No local X11 server listening on ${x11ServerStatus.display}. Start an X server (e.g. VcXsrv, Xming, or WSLg) on Windows.`}
                         </span>
                       )}
                     </div>

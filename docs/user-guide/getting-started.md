@@ -33,6 +33,10 @@ curl -LO https://github.com/alun-hub/sshs3/releases/download/v{{APP_VERSION}}/ss
 ```powershell
 Invoke-WebRequest -Uri "https://github.com/alun-hub/sshs3/releases/download/v{{APP_VERSION}}/sshs3-Setup-{{APP_VERSION}}.exe" -OutFile "sshs3-Setup-{{APP_VERSION}}.exe"; Start-Process ".\sshs3-Setup-{{APP_VERSION}}.exe"
 ```
+<!-- tab:macOS (Homebrew) -->
+```bash
+brew install --cask alun-hub/sshs3/sshs3
+```
 <!-- tabs:end -->
 
 ### Installation Characteristics & Paths
@@ -42,9 +46,13 @@ Invoke-WebRequest -Uri "https://github.com/alun-hub/sshs3/releases/download/v{{A
 | **RPM / DEB** | `/opt/sshs3/sshs3` | Full application menu, icons, desktop entry | `--portable-data-dir <path>` |
 | **AppImage** | Self-contained executable | Direct execution (runs in place) | `--portable-data-dir <path>` |
 | **Windows Installer** | `%LocalAppData%\Programs\sshs3` | Start Menu shortcut, uninstaller | Bundled portable build writes to `<exe-dir>\data` |
+| **macOS (Homebrew cask)** | `/Applications/sshs3.app` | Dock, Launchpad, `brew uninstall` | `--portable-data-dir <path>` |
 
 > [!IMPORTANT]
 > **Fedora COPR:** The [COPR repository](https://copr.fedorainfracloud.org/coprs/alun-hub/sshs3/) provides Fedora 44 and 45 on x86_64 (built and, for the `.rpm`, tested on Fedora 45; other Fedora versions and architectures: use the `.rpm` from the GitHub release). It repackages the GitHub release (the release's checksum and build-provenance attestation are verified first), is signed by COPR, and every release is built there shortly after it is published, so `dnf upgrade` installs it. If you install from COPR, let `dnf` handle updates and switch the in-app update check off (*Settings → General → App Behavior*, or `SSHS3_DISABLE_UPDATES=1`).
+
+> [!IMPORTANT]
+> **macOS (experimental):** Apple silicon only, macOS 12 or later. The app is not notarized by Apple, so macOS blocks its first start: allow it once under *System Settings → Privacy & Security → Open Anyway*, or run `xattr -dr com.apple.quarantine /Applications/sshs3.app`. The app does not update itself on macOS; `brew upgrade --cask sshs3` does. The same zip is attached to every GitHub release (`sshs3-{{APP_VERSION}}-mac-arm64.zip`).
 
 > [!TIP]
 > **External Encrypted USB Drive:** Launch sshs3 with `--portable-data-dir <path>` (e.g. `sshs3 --portable-data-dir /media/usb/sshs3-data`) to isolate your profiles and keys entirely on an external encrypted volume.
@@ -134,13 +142,15 @@ sshs3 bundles its core runtime, but delegates host connectivity and smartcard co
   - Debian / Ubuntu: `sudo apt install openssh-client`
   - Arch Linux: `sudo pacman -S openssh`
   - Windows: Built-in OpenSSH Client (*Settings → Apps → Optional features*).
-- **OS Keyring** for credential storage: `libsecret` (GNOME Keyring / KWallet) on Linux; Windows DPAPI on Windows.
+  - macOS: built in. sshs3 uses Apple's own `ssh-agent` and `ssh-add` (`/usr/bin`), also when another OpenSSH comes first in `PATH`.
+- **OS Keyring** for credential storage: `libsecret` (GNOME Keyring / KWallet) on Linux; Windows DPAPI on Windows; the Keychain on macOS.
 
 ### Optional Hardware Token Drivers
-- **FIDO2 Keys (`ed25519-sk` / `ecdsa-sk`)**: OpenSSH 8.2+ with FIDO2 support. Optional `ykman` for resident key inspection.
+- **FIDO2 Keys (`ed25519-sk` / `ecdsa-sk`)**: OpenSSH 8.2+ with FIDO2 support. Optional `ykman` for resident key inspection. Not on macOS: Apple builds OpenSSH without FIDO2, so use the key's PIV (smartcard) mode there.
 - **PKCS#11 Smartcards (PIV / CAC / SITHS)**:
   - Fedora / RHEL: `sudo dnf install pcsc-lite pcsc-lite-ccid && sudo systemctl enable --now pcscd`
   - Debian / Ubuntu: `sudo apt install pcscd pcsc-tools libccid && sudo systemctl enable --now pcscd`
+  - macOS: nothing to install. The built-in module (`/usr/lib/ssh-keychain.dylib`, **macOS (CryptoTokenKit)** in the app) reads every card macOS recognises. OpenSC and `libykcs11` from their installers work as well.
   - Supported PKCS#11 modules: `p11-kit` (recommended proxy), `libykcs11`, Net iD (`libiidp11.so`), and OpenSC.
 
 ---

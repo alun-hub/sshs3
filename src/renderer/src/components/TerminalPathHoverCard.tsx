@@ -19,6 +19,7 @@ import { isNetworkStoragePath, isSensitiveFilePath, resolvePathDetails, type Fil
 import { classNames, formatBytes } from '../lib/format';
 import { chooseHoverCardSide, hoverCardRoom, placeHoverCard } from '../lib/hoverCardPlacement';
 import { createRendererLogger } from '../lib/log';
+import { MOD_NAME } from '../lib/platform';
 import type { PathClickAction } from '../lib/pathOpenDecision';
 import { useCertificatePreview } from '../lib/useCertificatePreview';
 import { CertificatePreview } from './CertificatePreview';
@@ -469,7 +470,7 @@ export const TerminalPathHoverCard: React.FC<TerminalPathHoverCardProps> = ({
       <div className="mt-2.5 flex items-center justify-between border-t border-divider/60 pt-2 text-[10px] text-txt-muted select-none">
         <span className="flex items-center gap-1 opacity-70">
           <kbd className="inline-flex h-4 items-center rounded border border-border-subtle bg-app-card px-1 pt-px font-mono text-[9px] leading-none text-txt-secondary">
-            Ctrl
+            {MOD_NAME}
           </kbd>
           <span>+ click to {isEffectiveDir ? 'browse' : clickAction === 'os' ? 'open' : 'reveal'}</span>
         </span>

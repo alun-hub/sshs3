@@ -5,6 +5,7 @@ import type { Snippet } from '@shared/types/snippets';
 import { SNIPPET_MAX_COMMAND_CHARS, SNIPPET_MAX_NAME_CHARS } from '@shared/types/snippets';
 import { useModalDismiss } from '../lib/useModalDismiss';
 import { useDialogFocus } from '../lib/useDialogFocus';
+import { MOD_KEY } from '../lib/platform';
 import { useConfirm } from './ConfirmDialog';
 import { plural } from '../lib/plural';
 import { expandSnippet, type SnippetContext } from '../lib/snippets';
@@ -160,7 +161,7 @@ export const SnippetPaletteModal: React.FC<SnippetPaletteModalProps> = ({
             <p className="text-xs text-txt-muted">
               {draft
                 ? 'Variables: {{host}}, {{user}}, {{date}}'
-                : '↑/↓ to navigate, Enter to insert, Ctrl+Enter to insert and run'}
+                : `↑/↓ to navigate, Enter to insert, ${MOD_KEY}Enter to insert and run`}
             </p>
           </div>
           <button

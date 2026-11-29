@@ -1,0 +1,98 @@
+// @vitest-environment jsdom
+import { describe, it, expect, vi, afterEach } from 'vitest';
+import { renderHook, cleanup } from '@testing-library/react';
+
+vi.mock('../../src/renderer/src/lib/platform', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('../../src/renderer/src/lib/platform')>()),
+  IS_MAC: true,
+}));
+
+import { useAppKeyboard, type AppKeyboardContext } from '../../src/renderer/src/lib/useAppKeyboard';
+import { DEFAULT_SETTINGS } from '../../src/shared/types/settings';
+
+function setup(shortcuts: Record<string, string> = {}) {
+  const ctx = {
+    tabs: [
+      { id: 'a', type: 'terminal', title: 'A' },
+      { id: 'b', type: 'terminal', title: 'B' },
+    ],
+    activeTabId: 'a',
+    tabBarFocused: false,
+    anyTopLevelModalOpen: false,
+    settings: { ...DEFAULT_SETTINGS, shortcuts: { ...DEFAULT_SETTINGS.shortcuts, ...shortcuts } },
+    setActiveTabId: vi.fn(),
+    setTabBarFocused: vi.fn(),
+    setSettings: vi.fn(),
+    setProfilesModalOpen: vi.fn(),
+    setSettingsModalOpen: vi.fn(),
+    setGlobalSearchOpen: vi.fn(),
+    openTopLevelModal: vi.fn((open: () => void) => open()),
+    handleNewTab: vi.fn(),
+    handleCloseTab: vi.fn(),
+    handleMoveTabToNewWindow: vi.fn(),
+    handleSplitPane: vi.fn(),
+    handleClosePane: vi.fn(),
+    handleToggleZoom: vi.fn(),
+    handleSelectPane: vi.fn(),
+    handleOpenPaneSftp: vi.fn(),
+    openShortcutsHelp: vi.fn(),
+    focusActiveTabContent: vi.fn(),
+  } as unknown as AppKeyboardContext;
+  renderHook(() => useAppKeyboard(ctx));
+  return ctx;
+}
+
+function press(init: KeyboardEventInit, target: EventTarget = document.body): KeyboardEvent {
+  const e = new KeyboardEvent('keydown', { bubbles: true, cancelable: true, ...init });
+  target.dispatchEvent(e);
+  return e;
+}
+
+describe('app shortcuts on macOS', () => {
+  afterEach(() => {
+    cleanup();
+    document.body.innerHTML = '';
+  });
+
+  it("answers to a Mac's own keys", () => {
+    const ctx = setup();
+    press({ key: 'w', code: 'KeyW', metaKey: true });
+    expect(ctx.handleCloseTab).toHaveBeenCalledWith('a');
+    press({ key: 'ArrowRight', code: 'ArrowRight', metaKey: true, altKey: true });
+    expect(ctx.setActiveTabId).toHaveBeenCalledWith('b');
+    press({ key: 'd', code: 'KeyD', metaKey: true });
+    expect(ctx.handleSplitPane).toHaveBeenCalledWith('a', 'row');
+  });
+
+  it('still answers to the bindings, with ⌘ or Ctrl, and to ⌥ combos by their physical key', () => {
+    const ctx = setup();
+    press({ key: 'T', code: 'KeyT', metaKey: true, shiftKey: true });
+    press({ key: 'T', code: 'KeyT', ctrlKey: true, shiftKey: true });
+    expect(ctx.handleNewTab).toHaveBeenCalledTimes(2);
+    press({ key: 'Ï', code: 'KeyF', metaKey: true, altKey: true, shiftKey: true });
+    expect(ctx.handleNewTab).toHaveBeenLastCalledWith('filemanager', { remote: true });
+  });
+
+  it('leaves a Mac key to the action the user bound it to', () => {
+    const ctx = setup({ openSettings: 'Cmd+W' });
+    press({ key: 'w', code: 'KeyW', metaKey: true });
+    expect(ctx.handleCloseTab).not.toHaveBeenCalled();
+    expect(ctx.setSettingsModalOpen).toHaveBeenCalledWith(true);
+  });
+
+  it('drops the Mac keys of an action the user rebound', () => {
+    const ctx = setup({ closeTab: 'Ctrl+Alt+Q' });
+    const e = press({ key: 'w', code: 'KeyW', metaKey: true });
+    expect(ctx.handleCloseTab).not.toHaveBeenCalled();
+    expect(e.defaultPrevented).toBe(false);
+  });
+
+  it('leaves ⌘⇧←/→ to a text field, where it selects to the start or end of the line', () => {
+    setup();
+    const input = document.createElement('input');
+    document.body.appendChild(input);
+    input.focus();
+    const e = press({ key: 'ArrowLeft', code: 'ArrowLeft', metaKey: true, shiftKey: true }, input);
+    expect(e.defaultPrevented).toBe(false);
+  });
+});

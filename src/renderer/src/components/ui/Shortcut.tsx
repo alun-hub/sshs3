@@ -1,6 +1,6 @@
 import React from 'react';
 import { Kbd, type KbdProps } from './Kbd';
-import { getShortcutKeys } from '../../lib/shortcuts';
+import { getShortcutLabel } from '../../lib/shortcuts';
 
 export interface ShortcutProps extends Omit<KbdProps, 'children'> {
   /** A `SHORTCUT_DEFINITIONS` id, e.g. 'openProfiles'. */
@@ -11,7 +11,7 @@ export interface ShortcutProps extends Omit<KbdProps, 'children'> {
 
 /** Renders a shortcut's live key combo so labels stay correct when the user rebinds it. */
 export const Shortcut: React.FC<ShortcutProps> = ({ id, shortcuts, ...kbdProps }) => (
-  <Kbd {...kbdProps}>{getShortcutKeys(id, shortcuts)}</Kbd>
+  <Kbd {...kbdProps}>{getShortcutLabel(id, shortcuts)}</Kbd>
 );
 
 export default Shortcut;

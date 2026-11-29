@@ -160,6 +160,7 @@ export function useSettingsForm({ open, initialCategory, currentSettings, onSave
   const [newImageDesc, setNewImageDesc] = useState('');
 
   const isLinux = (x11Status?.platform || platform) === 'linux';
+  const isMac = (x11Status?.platform || platform) === 'darwin';
 
   // null while unknown (still loading) - only "false" should ever trigger the warning card.
   const [credentialEncryptionAvailable, setCredentialEncryptionAvailable] = useState<boolean | null>(null);
@@ -591,6 +592,7 @@ export function useSettingsForm({ open, initialCategory, currentSettings, onSave
     isManaged,
     policyWarnings,
     isLinux,
+    isMac,
     refreshX11Status,
     handleStartX11,
     handleStopX11,

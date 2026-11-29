@@ -65,6 +65,7 @@ With X11 forwarding, you can run Linux GUI tools on a remote server and render t
 2. Connect to the host.
 3. Launch an X11 application in the terminal (e.g. `wireshark &`, `xclock &`).
 4. **On Windows:** sshs3 bundles a self-contained, portable build of **VcXsrv**. It launches automatically in rootless multi-window mode (`:0 -multiwindow -clipboard -wgl`), allowing Linux GUI windows to integrate natively with the Windows taskbar and Alt+Tab switcher.
+5. **On macOS:** install [XQuartz](https://www.xquartz.org/) (macOS has no X server of its own and no Wayland) and log out and in once, as its installer asks. XQuartz sets `DISPLAY` for your session and sshs3 uses it; **Settings → Terminal → Local X11 Server** shows whether it was found.
 
 ![Advanced SSH Options](/img/docs/profile-advanced-options.png)
 

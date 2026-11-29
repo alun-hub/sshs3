@@ -30,8 +30,8 @@ flowchart LR
 
 ### System Requirements
 - **YubiKey with PIV support** for every member (YubiKey 4 or 5 series). Other smartcards (Gemalto, Thales, SafeNet, SITHS, etc.) cannot be used: Team Vault relies on `age-plugin-yubikey`, which communicates directly with the YubiKey's hardware management protocol rather than a generic PKCS#11/PIV middleware.
-- **Operating System:** Linux or Windows. macOS is not yet supported. YubiKey 4 and 5 series keys work across both Linux and Windows.
-- **Smartcard Subsystem:** On Linux, `pcscd` must be installed and running on the host (the standard smartcard daemon already used for smartcard SSH authentication). Windows uses its built-in smartcard service without extra installation.
+- **Operating System:** Linux, Windows or macOS (Apple silicon, experimental). YubiKey 4 and 5 series keys work on all three.
+- **Smartcard Subsystem:** On Linux, `pcscd` must be installed and running on the host (the standard smartcard daemon already used for smartcard SSH authentication). Windows and macOS use their built-in smartcard service without extra installation.
 - **S3-Compatible Storage:** An S3-compatible bucket accessible by all team members (AWS S3, MinIO, Ceph, Wasabi, Cloudflare R2). SFTP is not supported as a Team Vault storage target.
 - **Vault File Size Limit (10 MB):** To protect members from remote denial-of-service (DoS) or memory exhaustion attacks via compromised S3 buckets, remote `vault.json` files exceeding 10 MB are strictly rejected with an error before download.
 
@@ -243,7 +243,6 @@ sshs3 never stores the recovery key on disk; the pasted text is piped to `age` o
 
 ### Good to Know & Limitations
 - **YubiKey Only:** Only YubiKey 4 and 5 series hardware keys are supported. Generic smartcards (PKCS#11/PIV) do not implement the necessary management protocols required by `age-plugin-yubikey`.
-- **macOS Not Yet Supported:** Team Vault currently runs on Linux and Windows only.
 - **S3 Storage Only:** Only S3-compatible object storage is supported. SFTP and Git are not supported storage backends for Team Vault.
 - **Offline Removal Threshold:** A workstation that misses more than one consecutive member removal / key rotation cycle while offline cannot verify intermediate rotation proofs. In that event, pull is halted, and the member should forget the local vault and re-pull fresh after verifying the member list with an admin.
 - **No Per-Folder Access Control:** All members of a given Team Vault can access all connection profiles within that vault. For segregated permissions (e.g. Production vs. Staging), create separate Team Vaults.
