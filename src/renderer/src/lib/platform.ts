@@ -16,3 +16,9 @@ export const IS_MAC = typeof navigator !== 'undefined' && /Macintosh/i.test(navi
 export function sftpUnavailableReason(_authType: string | undefined): string | undefined {
   return undefined;
 }
+
+/** How this platform writes the app's main modifier in front of a key: "⌘F" on a Mac, "Ctrl+F" elsewhere. */
+export const MOD_KEY = IS_MAC ? '⌘' : 'Ctrl+';
+
+/** The name of that modifier in running text: "Cmd" on a Mac, "Ctrl" elsewhere. */
+export const MOD_NAME = IS_MAC ? 'Cmd' : 'Ctrl';

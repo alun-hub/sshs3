@@ -1,4 +1,6 @@
 import { DEFAULT_SHORTCUTS, SHORTCUT_DEFINITIONS } from '@shared/types/settings';
+import { activeMacExtras, macShortcutLabel } from './macShortcuts';
+import { IS_MAC } from './platform';
 
 /**
  * Maps a physical key (KeyboardEvent.code) to the unshifted symbol it types on a standard
@@ -49,7 +51,7 @@ export interface ShortcutKeyEventLike {
  * both sides fall back to the same raw e.key in that case and stay consistent with each other.
  * Returns null for a lone modifier keypress (nothing to bind yet).
  */
-export function comboFromKeyboardEvent(e: ShortcutKeyEventLike): string | null {
+export function comboFromKeyboardEvent(e: ShortcutKeyEventLike, mac: boolean = IS_MAC): string | null {
   // `key` is typed as always-a-string, but some real-world keydown events (dead-key/compose
   // sequences, certain IME and virtual-keyboard input) fire with `key` missing or empty — nothing
   // to bind yet, same as a lone modifier press.
@@ -65,8 +67,11 @@ export function comboFromKeyboardEvent(e: ShortcutKeyEventLike): string | null {
   if (e.shiftKey) parts.push('Shift');
 
   let key = e.key;
+  const optionKey = mac && e.altKey ? macOptionBaseKey(e) : null;
   if (key === 'ISO_Left_Tab' || e.code === 'Tab') {
     key = 'Tab';
+  } else if (optionKey) {
+    key = optionKey;
   } else if (
     e.shiftKey &&
     e.code &&
@@ -91,6 +96,17 @@ export function comboFromKeyboardEvent(e: ShortcutKeyEventLike): string | null {
 }
 
 /**
+ * On a Mac, ⌥ turns a letter or digit into another character (⌥⇧F types 'Ï', ⌥2 '™' on a US layout, '@' on a Swedish
+ * one) and `key` reports that character. Bindings name the key itself, so take it from the physical key instead. Only
+ * when `key` isn't a plain letter or digit already, so a layout whose ⌥ leaves the key alone keeps its own letter.
+ */
+function macOptionBaseKey(e: ShortcutKeyEventLike): string | null {
+  if (/^[A-Za-z0-9]$/.test(e.key)) return null;
+  const match = /^(?:Key([A-Z])|Digit([0-9]))$/.exec(e.code ?? '');
+  return match ? (match[1] ?? match[2]) : null;
+}
+
+/**
  * Live preview of the modifiers currently held during shortcut recording (before a non-modifier
  * key completes the combo), so the recorder UI can show "Ctrl+..." instead of looking unresponsive
  * while a modifier alone is held. Returns null once no modifier is held.
@@ -111,6 +127,20 @@ export function modifierPreviewFromKeyboardEvent(e: ShortcutKeyEventLike): strin
  */
 export function getShortcutKeys(id: string, shortcuts: Record<string, string> | undefined): string {
   return shortcuts?.[id] || DEFAULT_SHORTCUTS[id] || id;
+}
+
+/** A combo as this platform writes it: "Ctrl+Shift+T" everywhere but a Mac, where it is "⇧⌘T". */
+export function formatShortcut(keys: string, mac: boolean = IS_MAC): string {
+  return mac ? macShortcutLabel(keys) : keys;
+}
+
+/**
+ * The label for a shortcut id: its current binding, formatted for this platform. On a Mac, an action that still has
+ * its default binding shows its Mac key instead (⌘T rather than ⇧⌘T, see MAC_EXTRA_SHORTCUTS).
+ */
+export function getShortcutLabel(id: string, shortcuts: Record<string, string> | undefined, mac: boolean = IS_MAC): string {
+  const macKey = mac ? activeMacExtras(id, shortcuts)[0] : undefined;
+  return formatShortcut(macKey ?? getShortcutKeys(id, shortcuts), mac);
 }
 
 export function getShortcutName(id: string): string {

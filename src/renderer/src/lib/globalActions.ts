@@ -1,7 +1,7 @@
 import { SHORTCUT_DEFINITIONS } from '@shared/types/settings';
 import type { TabType } from '../components/TabBar';
 import type { SearchEntry } from './globalSearchIndex';
-import { getShortcutKeys } from './shortcuts';
+import { getShortcutLabel } from './shortcuts';
 
 /**
  * The shortcut actions that do the same thing wherever the focus is: they open a tab, a dialog or a
@@ -68,7 +68,7 @@ export function buildActionEntries(shortcuts: Record<string, string> | undefined
       id: `action:${id}`,
       kind: 'action' as const,
       title: definition?.name ?? id,
-      subtitle: getShortcutKeys(id, shortcuts),
+      subtitle: getShortcutLabel(id, shortcuts),
       tags: [],
       source: '',
       ref: id,

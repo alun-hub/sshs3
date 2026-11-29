@@ -1,6 +1,6 @@
 import React from 'react';
 import { Search } from 'lucide-react';
-import { getShortcutKeys } from '../lib/shortcuts';
+import { getShortcutLabel } from '../lib/shortcuts';
 
 interface GlobalSearchButtonProps {
   onOpen: () => void;
@@ -16,7 +16,7 @@ export const GlobalSearchButton: React.FC<GlobalSearchButtonProps> = ({ onOpen, 
     type="button"
     data-testid="global-search-btn"
     aria-label="Search profiles, tabs and hosts"
-    title={`Search profiles, tabs and hosts (${getShortcutKeys('globalSearch', shortcuts)})`}
+    title={`Search profiles, tabs and hosts (${getShortcutLabel('globalSearch', shortcuts)})`}
     onClick={onOpen}
     className="flex h-6 w-6 items-center justify-center rounded-md text-txt-muted transition-colors hover:bg-app-surface-hover hover:text-txt-primary"
   >

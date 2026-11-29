@@ -11,6 +11,7 @@ import {
   Search,
   X,
 } from 'lucide-react';
+import { MOD_KEY } from '../../lib/platform';
 
 export interface K8sLogHeaderProps {
   currentPodName: string;
@@ -220,7 +221,7 @@ export const K8sLogHeader: React.FC<K8sLogHeaderProps> = ({
         ) : (
           <button
             type="button"
-            title="Search logs (Ctrl+F)"
+            title={`Search logs (${MOD_KEY}F)`}
             aria-label="Search logs"
             onClick={onOpenSearch}
             className="rounded-lg border border-border-subtle bg-app-card p-1.5 text-txt-muted hover:bg-app-surface-hover hover:text-txt-primary shadow-sm transition-colors cursor-pointer"

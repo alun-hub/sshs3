@@ -8,6 +8,8 @@ import type { SSHConnectionConfig } from '@shared/types/ssh';
 import { tabForNumber, type AppTab } from './tabs';
 import { collectLeafIds, paneSftpConfig } from './paneTree';
 import { comboFromKeyboardEvent } from './shortcuts';
+import { macExtraActionFor } from './macShortcuts';
+import { IS_MAC } from './platform';
 import { isGlobalActionId, runGlobalAction } from './globalActions';
 import { OPEN_CLIPBOARD_HISTORY_EVENT } from './clipboardHistoryEvents';
 import { dispatchTerminalAction } from './terminalActionEvents';
@@ -144,7 +146,8 @@ export function useAppKeyboard(ctx: AppKeyboardContext): void {
         // so the user can navigate out of inputs (e.g. search box) with Ctrl+Shift+Arrows
         const rawCombo = comboFromKeyboardEvent(e);
         if (rawCombo) {
-          const combo = rawCombo.toLowerCase().replace(/^cmd\+/, 'ctrl+');
+          // Not on a Mac: there ⌘⇧←/→/↑/↓ selects to the start or end of the line or text in a text field.
+          const combo = IS_MAC ? rawCombo.toLowerCase() : rawCombo.toLowerCase().replace(/^cmd\+/, 'ctrl+');
           const isNav =
             combo === (settings.shortcuts?.navigateLeft || DEFAULT_SHORTCUTS.navigateLeft).toLowerCase() ||
             combo === (settings.shortcuts?.navigateRight || DEFAULT_SHORTCUTS.navigateRight).toLowerCase() ||
@@ -162,10 +165,17 @@ export function useAppKeyboard(ctx: AppKeyboardContext): void {
       const combo = rawCombo.toLowerCase();
       const normalizedCombo = combo.replace(/^cmd\+/, 'ctrl+');
       const activeShortcuts = { ...DEFAULT_SHORTCUTS, ...(settings.shortcuts || {}) };
+      // A Mac's own keys (⌘T, ⌘W …, see macShortcuts.ts), unless the user bound these keys to something.
+      const boundByUser = Object.values(activeShortcuts).some((b) => {
+        const lower = b.toLowerCase();
+        return lower === combo || lower === normalizedCombo;
+      });
+      const macAction = IS_MAC && !boundByUser ? macExtraActionFor(rawCombo, settings.shortcuts) : null;
 
       for (const [actionId, keyBinding] of Object.entries(activeShortcuts)) {
         const bindingLower = keyBinding.toLowerCase();
         const isMatch =
+          actionId === macAction ||
           combo === bindingLower ||
           normalizedCombo === bindingLower ||
           (actionId === 'increaseFontSize' &&

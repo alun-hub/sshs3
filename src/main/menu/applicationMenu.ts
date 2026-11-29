@@ -7,5 +7,13 @@ import type { MenuItemConstructorOptions } from 'electron';
  */
 export function applicationMenuTemplate(platform: NodeJS.Platform): MenuItemConstructorOptions[] | null {
   if (platform !== 'darwin') return null;
-  return [{ role: 'appMenu' }, { role: 'editMenu' }, { role: 'windowMenu' }];
+  return [
+    { role: 'appMenu' },
+    { role: 'editMenu' },
+    // The standard Window menu plus Enter Full Screen (⌃⌘F), which a Mac app has in its View or Window menu.
+    {
+      role: 'windowMenu',
+      submenu: [{ role: 'minimize' }, { role: 'zoom' }, { role: 'togglefullscreen' }, { type: 'separator' }, { role: 'front' }],
+    },
+  ];
 }

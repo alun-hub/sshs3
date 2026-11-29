@@ -11,4 +11,11 @@ describe('applicationMenuTemplate', () => {
     const roles = applicationMenuTemplate('darwin')?.map((item) => item.role);
     expect(roles).toEqual(['appMenu', 'editMenu', 'windowMenu']);
   });
+
+  it('offers Enter Full Screen (⌃⌘F) in the Window menu', () => {
+    const windowMenu = applicationMenuTemplate('darwin')?.find((item) => item.role === 'windowMenu');
+    const roles = (windowMenu?.submenu as { role?: string }[]).map((item) => item.role);
+    expect(roles).toContain('togglefullscreen');
+    expect(roles).not.toContain('close');
+  });
 });
