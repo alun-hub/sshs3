@@ -82,6 +82,7 @@ export const X11ServerSection: React.FC<{ form: SettingsForm }> = ({ form }) => 
     x11Status,
     x11Operating,
     isLinux,
+    isMac,
     refreshX11Status,
     handleStartX11,
     handleStopX11,
@@ -125,7 +126,9 @@ export const X11ServerSection: React.FC<{ form: SettingsForm }> = ({ form }) => 
       <p className="text-xs text-txt-muted">
         {isLinux
           ? 'Allows remote Linux GUI applications (like xclock, gedit, Firefox, or IDEs) to display seamlessly on your local desktop when X11 forwarding is enabled.'
-          : 'Allows Linux GUI applications (like xclock, gedit, Firefox, or IDEs) to display seamlessly on Windows when X11 forwarding is enabled.'}
+          : isMac
+            ? 'Allows remote Linux GUI applications (like xclock, gedit, Firefox, or IDEs) to display on your Mac through XQuartz when X11 forwarding is enabled.'
+            : 'Allows Linux GUI applications (like xclock, gedit, Firefox, or IDEs) to display seamlessly on Windows when X11 forwarding is enabled.'}
       </p>
 
       {/* Linux Detection Notice */}
@@ -158,7 +161,34 @@ export const X11ServerSection: React.FC<{ form: SettingsForm }> = ({ form }) => 
         </div>
       )}
 
-      {isLinux ? (
+      {/* macOS: XQuartz is the X server; sshs3 neither starts nor configures it. */}
+      {isMac && (
+        <div className="rounded-lg border border-sky-500/30 bg-sky-500/10 p-3 text-xs space-y-2">
+          <div className="flex items-center gap-2 font-medium text-sky-300">
+            <CheckCircle2 className="h-4 w-4 text-sky-400 shrink-0" />
+            <span>macOS detected — uses XQuartz</span>
+          </div>
+          <p className="text-xs text-txt-secondary leading-relaxed">
+            X11 forwarding on macOS goes through XQuartz (xquartz.org), which macOS starts on demand once it is installed.
+            The VcXsrv settings below are only used on Windows.
+          </p>
+          <div className="pt-1 border-t border-sky-500/20 text-xs">
+            {x11Status?.running ? (
+              <span className="text-emerald-400 font-medium flex items-center gap-1.5">
+                <span className="w-1.5 h-1.5 rounded-full bg-emerald-400" />
+                XQuartz is available on {x11Status.display} and ready for SSH forwarding.
+              </span>
+            ) : (
+              <span className="text-amber-400 font-medium flex items-center gap-1.5">
+                ⚠ No X server found on {x11Status?.display || ':0'}. Install XQuartz, then log out and back in once so
+                macOS sets DISPLAY for apps.
+              </span>
+            )}
+          </div>
+        </div>
+      )}
+
+      {isLinux || isMac ? (
         <details className="group rounded-lg border border-border-subtle bg-app-surface/50 p-2.5 text-xs">
           <summary className="cursor-pointer text-txt-muted hover:text-txt-primary select-none flex items-center justify-between">
             <span className="font-medium text-txt-secondary">
@@ -186,7 +216,7 @@ export const X11ServerSection: React.FC<{ form: SettingsForm }> = ({ form }) => 
                     setX11ServerPath(e.target.value);
                     void refreshX11Status(e.target.value);
                   }}
-                  placeholder="Not needed on Linux (e.g. C:\Program Files\VcXsrv\vcxsrv.exe on Windows)"
+                  placeholder={`Not needed on ${isMac ? 'macOS' : 'Linux'} (e.g. C:\\Program Files\\VcXsrv\\vcxsrv.exe on Windows)`}
                   className="flex-1 rounded-lg border border-border-subtle bg-app-input px-3 py-1.5 font-mono text-xs text-txt-primary outline-none focus:border-sky-500"
                 />
                 <button

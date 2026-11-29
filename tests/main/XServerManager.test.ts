@@ -150,6 +150,22 @@ describe('XServerManager', () => {
       await XServerManager.isListening(':1');
       expect(connectedPort).toBe(6001);
     });
+
+    describe("on macOS, XQuartz's launchd socket as DISPLAY", () => {
+      const originalPlatform = process.platform;
+      const display = '/private/tmp/com.apple.launchd.AbCdEf/org.xquartz:0';
+      beforeEach(() => Object.defineProperty(process, 'platform', { value: 'darwin' }));
+      afterEach(() => Object.defineProperty(process, 'platform', { value: originalPlatform }));
+
+      it.each([true, false])('reports running=%s from the socket, without a TCP probe', async (exists) => {
+        const exists_ = vi.spyOn(fs, 'existsSync').mockReturnValue(exists);
+        const connect = vi.spyOn(net, 'createConnection');
+        const res = await XServerManager.isListening(display);
+        expect(res).toEqual({ running: exists, display, platform: 'darwin' });
+        expect(exists_).toHaveBeenCalledWith(display);
+        expect(connect).not.toHaveBeenCalled();
+      });
+    });
   });
 
   describe('getStatus', () => {
