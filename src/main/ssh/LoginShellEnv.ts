@@ -1,4 +1,5 @@
 import { execFile } from 'node:child_process';
+import path from 'node:path';
 
 /**
  * Env vars commonly used to point CLI tools (oc, kubectl, curl, git, aws,
@@ -39,6 +40,17 @@ export function macGuiPath(currentPath: string | undefined, loginPath: string | 
   return [...new Set([...login, ...current])].join(':');
 }
 
+/**
+ * The arguments for reading the login shell's environment. On macOS the shell is started with job control off (`+m`):
+ * an interactive zsh (the macOS default) otherwise makes itself the foreground process group of the terminal the app
+ * was started from and never hands it back, so Ctrl+C in that terminal (`npm run dev:prod`) reaches nothing. Only
+ * shells known to accept `+m` get it; others (fish, ...) keep the plain arguments.
+ */
+export function loginShellArgs(shell: string, platform: NodeJS.Platform = process.platform): string[] {
+  const jobControlOff = platform === 'darwin' && /^(zsh|bash|sh|ksh)$/.test(path.basename(shell));
+  return [...(jobControlOff ? ['+m'] : []), '-ilc', 'env -0'];
+}
+
 let cachedEnv: Record<string, string> | undefined;
 let resolvePromise: Promise<Record<string, string>> | undefined;
 
@@ -61,7 +73,7 @@ export async function resolveLoginShellEnv(): Promise<Record<string, string>> {
   resolvePromise = new Promise<Record<string, string>>((resolve) => {
     execFile(
       shell,
-      ['-ilc', 'env -0'],
+      loginShellArgs(shell),
       { timeout: 5000, maxBuffer: 4 * 1024 * 1024 },
       (err, stdout) => {
         if (err || !stdout) {

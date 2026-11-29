@@ -3,6 +3,7 @@ import {
   resolveLoginShellEnv,
   applyLoginShellEnv,
   macGuiPath,
+  loginShellArgs,
   _resetLoginShellEnvCache,
 } from '../../src/main/ssh/LoginShellEnv';
 
@@ -52,6 +53,20 @@ describe('LoginShellEnv', () => {
       if (original === undefined) delete process.env.SSL_CERT_FILE;
       else process.env.SSL_CERT_FILE = original;
     }
+  });
+});
+
+describe('loginShellArgs', () => {
+  it('turns job control off on macOS for shells that accept +m', () => {
+    for (const shell of ['/bin/zsh', '/bin/bash', '/bin/sh', '/opt/homebrew/bin/bash']) {
+      expect(loginShellArgs(shell, 'darwin')).toEqual(['+m', '-ilc', 'env -0']);
+    }
+  });
+
+  it('keeps the plain arguments for other shells and outside macOS', () => {
+    expect(loginShellArgs('/opt/homebrew/bin/fish', 'darwin')).toEqual(['-ilc', 'env -0']);
+    expect(loginShellArgs('/bin/zsh', 'linux')).toEqual(['-ilc', 'env -0']);
+    expect(loginShellArgs('/bin/bash', 'linux')).toEqual(['-ilc', 'env -0']);
   });
 });
 
