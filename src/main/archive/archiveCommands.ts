@@ -59,6 +59,8 @@ export async function pickFreeName(
  * Packs `names` (direct children of `parentDir`) into `archivePath`. Entries are stored relative to `parentDir`,
  * so extracting yields the names themselves rather than their full paths.
  * `zip` has no portable CLI: Windows and macOS ship a `tar` that writes zip (`-a`), elsewhere the `zip` tool is used.
+ * macOS's tar would also store extended attributes and resource forks (an AppleDouble `._name` member per file with,
+ * for example, a quarantine flag), which turn up as stray files when the archive is unpacked anywhere else.
  */
 export function buildCompressCommand(
   format: ArchiveFormat,
@@ -67,11 +69,12 @@ export function buildCompressCommand(
   archivePath: string,
   platform: NodeJS.Platform
 ): ArchiveCommand {
+  const macOnly = platform === 'darwin' ? ['--no-mac-metadata', '--no-xattrs'] : [];
   if (format === 'tar.gz') {
-    return { file: 'tar', args: ['-czf', archivePath, '-C', parentDir, '--', ...names] };
+    return { file: 'tar', args: [...macOnly, '-czf', archivePath, '-C', parentDir, '--', ...names] };
   }
   if (platform === 'win32' || platform === 'darwin') {
-    return { file: 'tar', args: ['-a', '-cf', archivePath, '-C', parentDir, '--', ...names] };
+    return { file: 'tar', args: [...macOnly, '-a', '-cf', archivePath, '-C', parentDir, '--', ...names] };
   }
   return { file: 'zip', args: ['-r', '-y', '-q', archivePath, '--', ...names], cwd: parentDir };
 }
