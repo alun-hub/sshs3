@@ -9,6 +9,7 @@ import { resolveHostNamePin } from '../ssh/resolvedHostName';
 import { isSsmShellProfile } from '../../shared/ssm';
 import { assertValidSsm, SSM_SHELL_NO_SSH_MESSAGE, ssmEnvOverlay, ssmHostNameOption, ssmProxyOption } from '../ssh/ssmProxy';
 import { createLogger } from '../log';
+import { MAC_KEYCHAIN_PKCS11 } from './macKeychainModule';
 const smartcardLog = createLogger('smartcard');
 
 type LibraryPlatform = DetectedSmartcardLib['platform'];
@@ -138,18 +139,20 @@ export class SmartcardDetector {
     },
   ];
 
-  // OpenSC first, since auto-detect picks the first library found. p11-kit is left out on purpose: Homebrew installs it
-  // as a dependency of other packages without any token module registered, and its proxy would be preferred.
+  // macOS's own module first, then OpenSC, since auto-detect picks the first library found. p11-kit is left out on
+  // purpose: Homebrew installs it as a dependency of other packages without any token module registered, and its proxy
+  // would be preferred. Nothing under /opt/homebrew is listed: the app's ssh-agent refuses modules there (see
+  // agentProviderAllowlist.ts), so offering them would only lead to a card that is found but cannot be used.
   private static readonly MAC_LIBRARIES: Array<{ name: string; path: string; platform: 'darwin' }> = [
-    // OpenSC: the installer from the OpenSC project, then Homebrew (Apple Silicon, then Intel)
+    // Built into macOS, so it comes first and needs nothing installed: every card CryptoTokenKit reads (see
+    // macKeychainModule for why its certificates are read from the keychain instead of over PKCS#11).
+    { name: 'macOS (CryptoTokenKit)', path: MAC_KEYCHAIN_PKCS11, platform: 'darwin' },
+    // OpenSC: the installer from the OpenSC project, then /usr/local (a manual build or Intel Homebrew)
     { name: 'OpenSC', path: '/Library/OpenSC/lib/opensc-pkcs11.so', platform: 'darwin' },
     { name: 'OpenSC', path: '/Library/OpenSC/lib/onepin-opensc-pkcs11.so', platform: 'darwin' },
-    { name: 'OpenSC', path: '/opt/homebrew/lib/opensc-pkcs11.so', platform: 'darwin' },
-    { name: 'OpenSC', path: '/opt/homebrew/lib/pkcs11/opensc-pkcs11.so', platform: 'darwin' },
     { name: 'OpenSC', path: '/usr/local/lib/opensc-pkcs11.so', platform: 'darwin' },
     { name: 'OpenSC', path: '/usr/local/lib/pkcs11/opensc-pkcs11.so', platform: 'darwin' },
-    // Yubico PIV Tool (libykcs11): Homebrew, then Yubico's installer / Intel Homebrew
-    { name: 'YubiKey (libykcs11)', path: '/opt/homebrew/lib/libykcs11.dylib', platform: 'darwin' },
+    // Yubico PIV Tool (libykcs11): Yubico's installer / Intel Homebrew
     { name: 'YubiKey (libykcs11)', path: '/usr/local/lib/libykcs11.dylib', platform: 'darwin' },
   ];
 

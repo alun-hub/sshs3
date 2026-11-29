@@ -109,13 +109,15 @@ jobs:
           "$app/Contents/Resources/age/age-keygen" --version
           "$app/Contents/Resources/age/age-plugin-yubikey" --version
 
-      # Real installations of the two common modules, to check the paths the app looks in and that the packaged app
-      # (hardened runtime) can load them. No smartcard is present, so nothing is signed.
+      # Real installations, to check the paths the app looks in and that the packaged app (hardened runtime) can load the
+      # modules. OpenSC comes from its installer (the cask), which is what the app offers; the Homebrew formulas land in
+      # /opt/homebrew, which the app must not offer. No smartcard is present, so nothing is signed.
       - name: Check PKCS#11 module detection and loading
         if: ${{ !cancelled() && steps.package.outcome == 'success' }}
         run: |
           set -euo pipefail
-          brew install opensc yubico-piv-tool
+          brew install yubico-piv-tool
+          brew install --cask opensc
           SSHS3_PKCS11_REPORT="$RUNNER_TEMP/pkcs11.txt" npx vitest run tests/main/pkcs11Detection.mac.test.ts
           cat "$RUNNER_TEMP/pkcs11.txt"
           app="$PWD/release/mac-arm64/sshs3.app"
@@ -125,6 +127,8 @@ jobs:
           const [appDir, report] = process.argv.slice(2);
           const { PKCS11 } = require(path.join(appDir, 'Contents/Resources/app.asar/node_modules/pkcs11js'));
           for (const lib of fs.readFileSync(report, 'utf8').split('\n').filter(Boolean)) {
+            // Apple's module only answers Apple's own OpenSSH; the app reads it through the keychain instead.
+            if (lib === '/usr/lib/ssh-keychain.dylib') continue;
             const pkcs11 = new PKCS11();
             pkcs11.load(lib);
             pkcs11.C_Initialize();
@@ -143,9 +147,6 @@ jobs:
           set -euo pipefail
           allow="$(npx tsx -e "import { MAC_AGENT_PROVIDER_ALLOWLIST as list } from './src/main/ssh/agentProviderAllowlist'; process.stdout.write(list)")"
           echo "allow-list: $allow"
-          # Homebrew's opensc formula stays out of the way of the cask, which is the installation the allow-list is for.
-          brew unlink opensc
-          brew install --cask opensc
           ssh -V
           sock="$RUNNER_TEMP/agent.sock"
           ssh-agent -d -P "$allow" -a "$sock" > "$RUNNER_TEMP/agent.log" 2>&1 &

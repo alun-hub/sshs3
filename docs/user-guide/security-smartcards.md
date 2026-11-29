@@ -13,7 +13,7 @@ A critical security principle of sshs3 is that **private cryptographic keys are 
 | Credential Type | Cryptographic Isolation Mechanism | Private Key Exposure |
 | :--- | :--- | :--- |
 | **FIDO2 / WebAuthn Keys** | Signing occurs entirely on the hardware token chip (YubiKey 5). | **Physically impossible to export** |
-| **PKCS#11 Smartcards** | Keys reside in the Secure Element of the physical card (PIV, CAC, SITHS). Delegated via system modules (`p11-kit`, `libykcs11`, `opensc`). | **Physically impossible to export** |
+| **PKCS#11 Smartcards** | Keys reside in the Secure Element of the physical card (PIV, CAC, SITHS). Delegated via system modules (`p11-kit`, `libykcs11`, `opensc`; on macOS the built-in `/usr/lib/ssh-keychain.dylib`, which reads every card macOS recognises without installing anything). | **Physically impossible to export** |
 | **Software Disk Keys** | Loaded and parsed strictly by your OS's native OpenSSH client process. | **Zero exposure in app runtime** |
 | **Saved Passwords & Secrets** | Encrypted via Electron `safeStorage` using the OS keyring (DPAPI on Windows, Secret Service/libsecret on Linux). | **Encrypted at rest** |
 
@@ -112,7 +112,7 @@ sshs3 can sign you in with short-lived OpenSSH user certificates issued by Small
 
 | Symptom / Error | Probable Root Cause | Corrective Action |
 | :--- | :--- | :--- |
-| `Smartcard module not found` | PKCS#11 provider library missing | Install `p11-kit` (`sudo apt install p11-kit` or `sudo dnf install p11-kit`). |
+| `Smartcard module not found` | PKCS#11 provider library missing | Install `p11-kit` (`sudo apt install p11-kit` or `sudo dnf install p11-kit`). On macOS no install is needed: choose **macOS (CryptoTokenKit)**. |
 | `PIN locked / CKR_PIN_LOCKED` | Incorrect PIN entered too many times | Card is locked. Unlock using PUK code via your provider tool (e.g. Net iD Client). |
 | Touch banner does not disappear | YubiKey timed out or missed touch | Tap the key immediately when flashing. Verify key is securely inserted into USB port. |
 | Local shell asks for PIN despite Global Caching | Tab was opened before card was unlocked | Open a fresh tab, and ensure *Settings → Terminal → Local Terminal SSH Agent* is set to **Auto**. |

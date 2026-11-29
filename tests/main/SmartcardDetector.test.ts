@@ -77,12 +77,15 @@ describe('SmartcardDetector', () => {
       expect(winPaths.every((l) => l.platform === 'win32')).toBe(true);
     });
 
-    it('should return known macOS paths with OpenSC first and without p11-kit', () => {
+    it('should return known macOS paths with the built-in module first, then OpenSC, and without p11-kit', () => {
       const macPaths = SmartcardDetector.getKnownLibraryPaths('darwin');
-      expect(macPaths[0]).toMatchObject({ name: 'OpenSC', path: '/Library/OpenSC/lib/opensc-pkcs11.so' });
+      expect(macPaths[0]).toMatchObject({ name: 'macOS (CryptoTokenKit)', path: '/usr/lib/ssh-keychain.dylib' });
+      expect(macPaths[1]).toMatchObject({ name: 'OpenSC', path: '/Library/OpenSC/lib/opensc-pkcs11.so' });
       expect(macPaths.map((l) => l.path)).toEqual(
-        expect.arrayContaining(['/opt/homebrew/lib/opensc-pkcs11.so', '/opt/homebrew/lib/libykcs11.dylib'])
+        expect.arrayContaining(['/usr/local/lib/opensc-pkcs11.so', '/usr/local/lib/libykcs11.dylib'])
       );
+      // The app's ssh-agent refuses modules under /opt/homebrew (agentProviderAllowlist.ts).
+      expect(macPaths.some((l) => l.path.startsWith('/opt/homebrew/'))).toBe(false);
       expect(macPaths.some((l) => l.name === 'p11-kit')).toBe(false);
       expect(macPaths.every((l) => l.platform === 'darwin' && l.path.startsWith('/'))).toBe(true);
     });

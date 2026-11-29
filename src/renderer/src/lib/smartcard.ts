@@ -43,5 +43,5 @@ export function pickDefaultPkcs11Lib(libs: Array<{ name?: string; path: string }
 export function pkcs11PlaceholderPath(detectedDefault?: string): string {
   if (detectedDefault) return detectedDefault;
   if (IS_WINDOWS) return 'C:\\Program Files\\OpenSC Project\\OpenSC\\pkcs11\\opensc-pkcs11.dll';
-  return IS_MAC ? '/Library/OpenSC/lib/opensc-pkcs11.so' : '/usr/lib64/p11-kit-proxy.so';
+  return IS_MAC ? '/usr/lib/ssh-keychain.dylib' : '/usr/lib64/p11-kit-proxy.so';
 }
