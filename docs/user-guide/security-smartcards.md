@@ -38,6 +38,7 @@ In standard command-line tools, terminal sessions appear to hang while the user 
 > **Good to know**
 > - If the token is not touched within OpenSSH's timeout window (typically 30 seconds), the connection aborts.
 > - FIDO2/U2F keys require OS-level driver support.
+> - **macOS:** Apple builds its OpenSSH without FIDO2, so security keys cannot be used there; sshs3 says so when you try. A YubiKey works through its PIV (smartcard) mode instead.
 
 ### Technical Internals: Stderr Pattern Matching & IPC Dispatch
 

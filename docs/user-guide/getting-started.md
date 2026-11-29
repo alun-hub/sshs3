@@ -142,13 +142,15 @@ sshs3 bundles its core runtime, but delegates host connectivity and smartcard co
   - Debian / Ubuntu: `sudo apt install openssh-client`
   - Arch Linux: `sudo pacman -S openssh`
   - Windows: Built-in OpenSSH Client (*Settings → Apps → Optional features*).
-- **OS Keyring** for credential storage: `libsecret` (GNOME Keyring / KWallet) on Linux; Windows DPAPI on Windows.
+  - macOS: built in. sshs3 uses Apple's own `ssh-agent` and `ssh-add` (`/usr/bin`), also when another OpenSSH comes first in `PATH`.
+- **OS Keyring** for credential storage: `libsecret` (GNOME Keyring / KWallet) on Linux; Windows DPAPI on Windows; the Keychain on macOS.
 
 ### Optional Hardware Token Drivers
-- **FIDO2 Keys (`ed25519-sk` / `ecdsa-sk`)**: OpenSSH 8.2+ with FIDO2 support. Optional `ykman` for resident key inspection.
+- **FIDO2 Keys (`ed25519-sk` / `ecdsa-sk`)**: OpenSSH 8.2+ with FIDO2 support. Optional `ykman` for resident key inspection. Not on macOS: Apple builds OpenSSH without FIDO2, so use the key's PIV (smartcard) mode there.
 - **PKCS#11 Smartcards (PIV / CAC / SITHS)**:
   - Fedora / RHEL: `sudo dnf install pcsc-lite pcsc-lite-ccid && sudo systemctl enable --now pcscd`
   - Debian / Ubuntu: `sudo apt install pcscd pcsc-tools libccid && sudo systemctl enable --now pcscd`
+  - macOS: nothing to install. The built-in module (`/usr/lib/ssh-keychain.dylib`, **macOS (CryptoTokenKit)** in the app) reads every card macOS recognises. OpenSC and `libykcs11` from their installers work as well.
   - Supported PKCS#11 modules: `p11-kit` (recommended proxy), `libykcs11`, Net iD (`libiidp11.so`), and OpenSC.
 
 ---

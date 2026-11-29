@@ -24,7 +24,7 @@ When filing an issue, please use our [Bug Report Template](.github/ISSUE_TEMPLAT
 - A clear, descriptive title.
 - Steps to reproduce the problem.
 - Expected vs. actual behavior.
-- Operating system, version, and architecture (Linux or Windows).
+- Operating system, version, and architecture (Linux, Windows or macOS).
 - Relevant terminal logs or error stack traces.
 
 ### Suggesting Enhancements
@@ -46,6 +46,7 @@ Feature requests are very welcome! Please use our [Feature Request Template](.gi
   - *Ubuntu/Debian*: `sudo apt-get install build-essential python3`
   - *Fedora/RHEL*: `sudo dnf groupinstall "Development Tools"`
   - *Windows*: Visual Studio Build Tools with C++ workload (`npm install -g windows-build-tools` or via Visual Studio Installer)
+  - *macOS*: Xcode Command Line Tools (`xcode-select --install`). After `npm ci`, run `npx electron-builder install-app-deps` so `pkcs11js` is built for Electron. The app icon is `build/mac/icon.svg`; after changing it, run `scripts/build-mac-icon.sh`.
 
 ### Getting Started
 
