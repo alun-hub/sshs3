@@ -1,6 +1,7 @@
 import { execFile, spawn } from 'node:child_process';
 import { promisify } from 'node:util';
 import { AgentLifecycleManager } from '../ssh/AgentLifecycleManager';
+import { opensshBin } from '../ssh/opensshBin';
 import { AskpassServer, type AskpassPromptHandler, type AskpassPromptRetryContext } from './AskpassServer';
 import { withPkcs11Lock } from './Pkcs11Lock';
 import { explainMacFido2Failure, isMacFido2Unsupported, macSshAddEnv } from './macFido2';
@@ -151,7 +152,7 @@ export interface AgentIdentity {
  * empty array if the agent holds nothing, or can't be reached.
  */
 export async function listAgentIdentities(socketPath: string): Promise<AgentIdentity[]> {
-  const sshAddBin = process.platform === 'win32' ? 'ssh-add.exe' : 'ssh-add';
+  const sshAddBin = opensshBin('ssh-add');
   const { stdout } = await execFileAsync(sshAddBin, ['-l'], {
     env: { ...process.env, SSH_AUTH_SOCK: socketPath },
   }).catch(() => ({ stdout: '' }));
@@ -362,7 +363,7 @@ async function runAddIntoPrivateAgent(
       ? new Set((await listAgentIdentities(socketPath)).map((i) => i.fingerprint))
       : undefined;
 
-    const sshAddBin = process.platform === 'win32' ? 'ssh-add.exe' : 'ssh-add';
+    const sshAddBin = opensshBin('ssh-add');
     const env: NodeJS.ProcessEnv = {
       ...process.env,
       SSH_AUTH_SOCK: socketPath,

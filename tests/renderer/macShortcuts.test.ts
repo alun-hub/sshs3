@@ -34,6 +34,13 @@ describe('macShortcutLabel', () => {
     expect(macShortcutLabel('Ctrl+Cmd+F')).toBe('⌃⌘F');
   });
 
+  it('keeps Ctrl where the menu takes the ⌘ form, so the label names a key that works', () => {
+    expect(macShortcutLabel('Ctrl+Shift+Z')).toBe('⌃⇧Z');
+    expect(macShortcutLabel('Ctrl+H')).toBe('⌃H');
+    expect(macShortcutLabel('Ctrl+Shift+H')).toBe('⇧⌘H');
+    expect(macShortcutLabel('Ctrl+Alt+Shift+W')).toBe('⌥⇧⌘W');
+  });
+
   it('formats only on a Mac', () => {
     expect(formatShortcut('Ctrl+Shift+T', true)).toBe('⇧⌘T');
     expect(formatShortcut('Ctrl+Shift+T', false)).toBe('Ctrl+Shift+T');
@@ -71,6 +78,8 @@ describe('Mac extra shortcuts', () => {
     expect(getShortcutLabel('openSettings', undefined, true)).toBe('⌘,');
     expect(getShortcutLabel('newTerminal', { newTerminal: 'Ctrl+Alt+T' }, true)).toBe('⌥⌘T');
     expect(getShortcutLabel('newTerminal', undefined, false)).toBe('Ctrl+Shift+T');
+    expect(getShortcutLabel('zoomPane', undefined, true)).toBe('⇧⌘↩');
+    expect(getShortcutLabel('zoomPane', { zoomPane: 'Ctrl+Shift+Z' }, true)).toBe('⇧⌘↩');
   });
 });
 

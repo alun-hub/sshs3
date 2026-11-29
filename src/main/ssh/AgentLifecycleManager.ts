@@ -4,6 +4,7 @@ import fs from 'node:fs';
 import net from 'node:net';
 import * as AgentRegistry from './AgentRegistry';
 import { agentProviderArgs } from './agentProviderAllowlist';
+import { opensshBin } from './opensshBin';
 
 const execFileAsync = promisify(execFile);
 
@@ -213,7 +214,7 @@ export class AgentLifecycleManager {
 
     // On Linux/macOS: spawn ssh-agent -s
     try {
-      const { stdout } = await execFileAsync('ssh-agent', ['-s']);
+      const { stdout } = await execFileAsync(opensshBin('ssh-agent'), [...agentProviderArgs(process.platform), '-s']);
       const sockMatch = stdout.match(/SSH_AUTH_SOCK=([^;]+);/);
       const pidMatch = stdout.match(/SSH_AGENT_PID=(\d+);/);
 
@@ -302,7 +303,7 @@ export class AgentLifecycleManager {
       ...agentProviderArgs(process.platform),
       ...(options?.socketPath ? ['-a', options.socketPath, '-s'] : ['-s']),
     ];
-    const { stdout } = await execFileAsync('ssh-agent', agentArgs, {
+    const { stdout } = await execFileAsync(opensshBin('ssh-agent'), agentArgs, {
       env: extraEnv ? { ...process.env, ...extraEnv } : process.env,
     });
     const sockMatch = stdout.match(/SSH_AUTH_SOCK=([^;]+);/);
@@ -377,7 +378,7 @@ export class AgentLifecycleManager {
    * best-effort cleanup, not something a caller should fail over.
    */
   public static async unloadCard(socketPath: string, pkcs11LibPath: string): Promise<void> {
-    const sshAddBin = process.platform === 'win32' ? 'ssh-add.exe' : 'ssh-add';
+    const sshAddBin = opensshBin('ssh-add');
     try {
       await execFileAsync(sshAddBin, ['-e', pkcs11LibPath], {
         env: { ...process.env, SSH_AUTH_SOCK: socketPath },

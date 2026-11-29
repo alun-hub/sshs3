@@ -1,4 +1,10 @@
-import { describe, it, expect, afterEach } from 'vitest';
+import { describe, it, expect, afterEach, vi } from 'vitest';
+
+// These tests drive the agent flow with a fake ssh-add first on PATH; which binary the app picks is tested in
+// opensshBin.test.ts. Without this, macOS would run Apple's /usr/bin/ssh-add and never see the fake.
+vi.mock('../../src/main/ssh/opensshBin', () => ({
+  opensshBin: (name: string) => (process.platform === 'win32' ? `${name}.exe` : name),
+}));
 import fs from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';

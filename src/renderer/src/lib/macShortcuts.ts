@@ -58,8 +58,29 @@ const MAC_KEY_SYMBOLS: Record<string, string> = {
 };
 
 /**
+ * ⌘ combos that never reach the page on a Mac: the application menu's (applicationMenu.ts: Edit, Hide, Quit,
+ * Minimize) and the system's ⌘Tab. A binding on their Ctrl form only works with Ctrl there.
+ */
+const MAC_TAKEN_CMD_COMBOS = new Set([
+  'cmd+z',
+  'cmd+shift+z',
+  'cmd+x',
+  'cmd+c',
+  'cmd+v',
+  'cmd+a',
+  'cmd+alt+shift+v',
+  'cmd+h',
+  'cmd+alt+h',
+  'cmd+q',
+  'cmd+m',
+  'cmd+tab',
+  'cmd+shift+tab',
+]);
+
+/**
  * A combo as a Mac shows it: "Ctrl+Shift+T" → "⇧⌘T", in Apple's modifier order ⌃⌥⇧⌘. A binding's Ctrl is shown as ⌘,
- * since ⌘ is what a Mac user presses for it, except with Tab: ⌘Tab belongs to the system, so Ctrl+Tab stays ⌃⇥.
+ * since ⌘ is what a Mac user presses for it, except where the menu or the system takes the ⌘ form (⇧⌘Z is Redo,
+ * ⌘Tab switches apps): there it stays ⌃, the key that works.
  */
 export function macShortcutLabel(keys: string): string {
   // The key is the last part; it may itself be "+" ("Ctrl++").
@@ -67,7 +88,8 @@ export function macShortcutLabel(keys: string): string {
   const parts = (plusKey ? keys.slice(0, -2) : keys).split('+').filter(Boolean);
   const key = plusKey ? '+' : (parts.pop() ?? '');
   const mods = new Set(parts.map((p) => p.toLowerCase()));
-  if (mods.has('ctrl') && !mods.has('cmd') && key !== 'Tab') {
+  const cmdForm = ['cmd', ...['alt', 'shift'].filter((m) => mods.has(m)), key.toLowerCase()].join('+');
+  if (mods.has('ctrl') && !mods.has('cmd') && !MAC_TAKEN_CMD_COMBOS.has(cmdForm)) {
     mods.delete('ctrl');
     mods.add('cmd');
   }

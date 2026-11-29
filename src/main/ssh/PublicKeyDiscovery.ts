@@ -5,6 +5,7 @@ import path from 'node:path';
 import { promisify } from 'node:util';
 import type { LocalPublicKey, PublicKeySource } from '../../shared/types/ssh';
 import { parsePublicKeyLines } from './PublicKeyUtils';
+import { opensshBin } from './opensshBin';
 
 const execFileAsync = promisify(execFile);
 
@@ -65,10 +66,9 @@ export async function listFilePublicKeys(extraPrivateKeyPath?: string): Promise<
   return keys;
 }
 
-/** Publika nycklar som en ssh-agent håller (`ssh-add -L`). Tom lista om agenten saknas eller är tom. */
 /**
  * Apple's PKCS#11 module (/usr/lib/ssh-keychain.dylib) ends each key's label with a control character
- * (`… (Andres Lundqvist)\x01`). parsePublicKeyLine only accepts printable comments, so such a key would be dropped
+ * (`… (Jane Doe)\x01`). parsePublicKeyLine only accepts printable comments, so such a key would be dropped
  * altogether. On macOS the agent's own listing is therefore cleaned of control characters before it is parsed; the
  * check itself stays as strict as before for every other source (files, pasted keys, GitHub/GitLab).
  */
@@ -78,6 +78,7 @@ export function cleanAgentListing(stdout: string, platform: NodeJS.Platform = pr
   return stdout.split('\n').map((line) => line.replace(/[\x00-\x1f\x7f]/g, '')).join('\n');
 }
 
+/** Publika nycklar som en ssh-agent håller (`ssh-add -L`). Tom lista om agenten saknas eller är tom. */
 export async function listAgentPublicKeys(
   source: PublicKeySource,
   label: string,
@@ -86,7 +87,7 @@ export async function listAgentPublicKeys(
   const env = { ...process.env } as Record<string, string>;
   if (socketPath) env.SSH_AUTH_SOCK = socketPath;
   if (!env.SSH_AUTH_SOCK) return [];
-  const bin = process.platform === 'win32' ? 'ssh-add.exe' : 'ssh-add';
+  const bin = opensshBin('ssh-add');
   const { stdout } = await execFileAsync(bin, ['-L'], { env, timeout: 15000 }).catch(() => ({ stdout: '' }));
   return parsePublicKeyLines(cleanAgentListing(stdout)).map((p) => toLocalKey(p, source, p.comment || label));
 }

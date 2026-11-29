@@ -61,6 +61,8 @@ export async function pickFreeName(
  * `zip` has no portable CLI: Windows and macOS ship a `tar` that writes zip (`-a`), elsewhere the `zip` tool is used.
  * macOS's tar would also store extended attributes and resource forks (an AppleDouble `._name` member per file with,
  * for example, a quarantine flag), which turn up as stray files when the archive is unpacked anywhere else.
+ * On macOS the tar is Apple's bsdtar by full path: the PATH from the login shell may put Homebrew's GNU tar first,
+ * which has neither those flags nor zip.
  */
 export function buildCompressCommand(
   format: ArchiveFormat,
@@ -70,11 +72,12 @@ export function buildCompressCommand(
   platform: NodeJS.Platform
 ): ArchiveCommand {
   const macOnly = platform === 'darwin' ? ['--no-mac-metadata', '--no-xattrs'] : [];
+  const tar = tarBin(platform);
   if (format === 'tar.gz') {
-    return { file: 'tar', args: [...macOnly, '-czf', archivePath, '-C', parentDir, '--', ...names] };
+    return { file: tar, args: [...macOnly, '-czf', archivePath, '-C', parentDir, '--', ...names] };
   }
   if (platform === 'win32' || platform === 'darwin') {
-    return { file: 'tar', args: [...macOnly, '-a', '-cf', archivePath, '-C', parentDir, '--', ...names] };
+    return { file: tar, args: [...macOnly, '-a', '-cf', archivePath, '-C', parentDir, '--', ...names] };
   }
   return { file: 'zip', args: ['-r', '-y', '-q', archivePath, '--', ...names], cwd: parentDir };
 }
@@ -92,7 +95,12 @@ export function buildExtractCommand(
   if (kind === 'zip' && platform !== 'win32' && platform !== 'darwin') {
     return { file: 'unzip', args: ['-q', archivePath, '-d', destDir], okExitCodes: [1] };
   }
-  return { file: 'tar', args: ['-xf', archivePath, '-C', destDir, '--no-same-owner'] };
+  return { file: tarBin(platform), args: ['-xf', archivePath, '-C', destDir, '--no-same-owner'] };
+}
+
+/** Apple's own bsdtar on macOS, which unpacks and writes zip as well (GNU tar from Homebrew does neither); PATH elsewhere. */
+function tarBin(platform: NodeJS.Platform): string {
+  return platform === 'darwin' ? '/usr/bin/tar' : 'tar';
 }
 
 /** One POSIX shell line for a remote `ssh host <line>` invocation: `cd <cwd> && prog 'arg' ...`. */

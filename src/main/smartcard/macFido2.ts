@@ -4,8 +4,7 @@
  * Apple's ssh-add reads `-K` as its old "store the passphrase in the keychain" flag unless APPLE_SSH_ADD_BEHAVIOR is
  * `openssh` (see ssh-add(1) on macOS). Even with that set, Apple builds OpenSSH without libfido2, so loading security
  * keys fails: "Cannot download keys without provider", or "internal security key support not enabled" with
- * SSH_SK_PROVIDER=internal. A user whose PATH puts another OpenSSH first (one with FIDO2 built in) is unaffected: the
- * variable means nothing to it.
+ * SSH_SK_PROVIDER=internal. The app always runs Apple's tools on macOS (see opensshBin.ts), whatever PATH holds.
  */
 
 const UNSUPPORTED_OUTPUT = /without provider|security key support not enabled/i;
