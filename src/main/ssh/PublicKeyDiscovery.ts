@@ -66,6 +66,18 @@ export async function listFilePublicKeys(extraPrivateKeyPath?: string): Promise<
 }
 
 /** Publika nycklar som en ssh-agent håller (`ssh-add -L`). Tom lista om agenten saknas eller är tom. */
+/**
+ * Apple's PKCS#11 module (/usr/lib/ssh-keychain.dylib) ends each key's label with a control character
+ * (`… (Andres Lundqvist)\x01`). parsePublicKeyLine only accepts printable comments, so such a key would be dropped
+ * altogether. On macOS the agent's own listing is therefore cleaned of control characters before it is parsed; the
+ * check itself stays as strict as before for every other source (files, pasted keys, GitHub/GitLab).
+ */
+export function cleanAgentListing(stdout: string, platform: NodeJS.Platform = process.platform): string {
+  if (platform !== 'darwin') return stdout;
+  // eslint-disable-next-line no-control-regex -- removing control characters is the point
+  return stdout.split('\n').map((line) => line.replace(/[\x00-\x1f\x7f]/g, '')).join('\n');
+}
+
 export async function listAgentPublicKeys(
   source: PublicKeySource,
   label: string,
@@ -76,7 +88,7 @@ export async function listAgentPublicKeys(
   if (!env.SSH_AUTH_SOCK) return [];
   const bin = process.platform === 'win32' ? 'ssh-add.exe' : 'ssh-add';
   const { stdout } = await execFileAsync(bin, ['-L'], { env, timeout: 15000 }).catch(() => ({ stdout: '' }));
-  return parsePublicKeyLines(stdout).map((p) => toLocalKey(p, source, p.comment || label));
+  return parsePublicKeyLines(cleanAgentListing(stdout)).map((p) => toLocalKey(p, source, p.comment || label));
 }
 
 /** Vilken källa som får "äga" en nyckel som hittas på flera ställen: maskinvaran först, agenten sist. */
