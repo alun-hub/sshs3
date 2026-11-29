@@ -225,3 +225,21 @@ export interface TeamVaultSyncPreview {
   hasUnpushedLocalChanges: boolean;
   remoteChanged: boolean;
 }
+
+/**
+ * An age identity already on a connected YubiKey (`age-plugin-yubikey --identity`): what the UI shows so the user can
+ * pick the Team Vault ID they already have, for example on a new computer. Only public facts; the identity stanza
+ * itself stays in the main process.
+ */
+export interface TeamVaultCardIdentity {
+  /** The YubiKey's serial number. */
+  serial: string;
+  /** The retired PIV slot (1-20) that holds the key. */
+  slot: number;
+  /** The name it was generated with, e.g. "age identity 1af01861". */
+  name: string;
+  /** When it was generated, as age-plugin-yubikey prints it. */
+  created: string;
+  /** The public `age1yubikey1…` recipient: the Team Vault ID. */
+  recipient: string;
+}

@@ -13,6 +13,7 @@ import type { IpcBridge } from '../IpcBridge';
 import { readSmartcardCertificates } from '../smartcard/SmartcardCertificateReader';
 import { testS3ConnectionConfig } from './connectionTestHandlers';
 import { toTeamK8sProfile } from '../services/teamVaultK8s';
+import { identityForArmoredAge, inviteRecipientId } from '../services/teamVaultCardIdentities';
 import { withNormalizedTags } from '../../shared/tags';
 import { withNormalizedSystem } from '../../shared/system';
 import { createLogger } from '../log';
@@ -195,6 +196,32 @@ export function registerTeamVaultHandlers(bridge: TeamVaultHost): void {
 
   bridge.registerHandler(IPC_CHANNELS.TEAM_VAULT_LIST, async (): Promise<TeamVaultStatus[]> => {
     return bridge.buildAllTeamVaultStatuses();
+  });
+
+  bridge.registerHandler(IPC_CHANNELS.TEAM_VAULT_LIST_CARD_IDENTITIES, async () => bridge.teamVaultService.listCardIdentities());
+
+  // Like ENROLL_RECIPIENT without a vaultId, but with an identity already on the card. The renderer only names the
+  // recipient; main reads the card again and writes the identity file itself.
+  bridge.registerHandler(IPC_CHANNELS.TEAM_VAULT_USE_CARD_IDENTITY, async (_event, recipient: unknown) => {
+    if (typeof recipient !== 'string' || !/^age1yubikey1[0-9a-z]+$/.test(recipient)) {
+      throw new Error('Invalid Team Vault ID');
+    }
+    const result = await bridge.teamVaultService.useCardIdentity(recipient);
+    return { ...result, suggestedLabel: await suggestLabelFromSmartcard(bridge) };
+  });
+
+  // Which of the IDs on the card an invite is for, read from the invite's age header (no PIN): someone back on a new
+  // computer need not know which of their YubiKey's identities the team has.
+  bridge.registerHandler(IPC_CHANNELS.TEAM_VAULT_USE_INVITE_IDENTITY, async (_event, inviteText: string) => {
+    requireInviteText(inviteText);
+    const match = identityForArmoredAge(inviteText, await bridge.teamVaultService.listCardIdentities());
+    if (!match) {
+      throw new Error(
+        'This invite is not for any Team Vault ID on the connected YubiKey. Check that the right YubiKey is plugged in, or ask your admin for a new invite.'
+      );
+    }
+    const result = await bridge.teamVaultService.useCardIdentity(match.recipient);
+    return { ...result, suggestedLabel: inviteRecipientId(inviteText) ?? (await suggestLabelFromSmartcard(bridge)) };
   });
 
   bridge.registerHandler(IPC_CHANNELS.TEAM_VAULT_ENROLL_RECIPIENT, async (_event, vaultId?: string) => {

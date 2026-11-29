@@ -160,6 +160,35 @@ describe('TeamVaultListPanel', () => {
       expect(teamVaultDecodeInvite).not.toHaveBeenCalled();
     });
 
+    it('with no ID chosen in step 1, lets the invite pick the ID on the YubiKey and names the user after it', async () => {
+      mockApi();
+      const teamVaultUseInviteIdentity = vi.fn().mockResolvedValue({
+        recipient: 'age1yubikey1fromcard',
+        identityFilePath: '/tmp/card-identity.txt',
+        suggestedLabel: 'bob',
+      });
+      const teamVaultDecodeInvite = vi.fn().mockResolvedValue({
+        vaultId: 'vlt_invited',
+        target: { id: 't1', name: 'Team Bucket', type: 's3', s3Config: { endpoint: 'https://s3.example.com', region: 'us-east-1' } },
+        remoteBasePath: 'team-bucket',
+      });
+      window.multissh.teamVaultUseInviteIdentity = teamVaultUseInviteIdentity;
+      window.multissh.teamVaultDecodeInvite = teamVaultDecodeInvite;
+      renderPanel();
+      await waitFor(() => expect(screen.getByText(/No Team Vault has been set up/)).toBeInTheDocument());
+
+      fireEvent.click(screen.getByRole('button', { name: /Join an existing team/i }));
+      const invite = 'sshs3 Team Vault invite for bob\narmored-blob';
+      fireEvent.change(screen.getByPlaceholderText(/sshs3 Team Vault invite for/i), { target: { value: invite } });
+      fireEvent.click(screen.getByRole('button', { name: 'Read invite' }));
+
+      await waitFor(() => expect(teamVaultDecodeInvite).toHaveBeenCalledWith(invite, '/tmp/card-identity.txt'));
+      expect(teamVaultUseInviteIdentity).toHaveBeenCalledWith(invite);
+      expect(window.multissh.teamVaultEnrollRecipient).not.toHaveBeenCalled();
+      expect(screen.getByText('age1yubikey1fromcard')).toBeInTheDocument();
+      expect(screen.getByDisplayValue('bob')).toBeInTheDocument();
+    });
+
     it('joins by pasting an invite: decodes it, shows the decoded team/endpoint for review, and only sets the target/pulls/auto-unlocks after an explicit confirm — never silently from decode alone', async () => {
       mockApi();
       const teamVaultDecodeInvite = vi.fn().mockResolvedValue({

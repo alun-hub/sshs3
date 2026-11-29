@@ -7,7 +7,13 @@ import { resolveAgeBinary } from './AgeBinaryResolver';
 import { runAgeCommandViaPty, createSecretOutputChannel, readChannelAfterExit, type AgePtyPromptCallbacks } from './AgePtyPinRelay';
 import { withPkcs11Lock } from '../smartcard/Pkcs11Lock';
 import { createLogger } from '../log';
-import type { TeamVaultAccessEntry, TeamVaultFile, TeamVaultRecovery } from '../../shared/types/teamVault';
+import type {
+  TeamVaultAccessEntry,
+  TeamVaultCardIdentity,
+  TeamVaultFile,
+  TeamVaultRecovery,
+} from '../../shared/types/teamVault';
+import { parseCardIdentities, publicCardIdentity, type CardIdentityWithStanza } from './teamVaultCardIdentities';
 
 const teamVaultCryptoLog = createLogger('team-vault-crypto');
 
@@ -475,6 +481,43 @@ export class TeamVaultCryptoService {
   }
 
   /**
+   * The age identities already on the connected YubiKeys (`age-plugin-yubikey --identity`), for someone who has a
+   * Team Vault ID on their card and should not burn another of its 20 retired slots: on a new computer, or after
+   * removing a team. Reading them needs no PIN or touch.
+   */
+  async listCardIdentities(): Promise<TeamVaultCardIdentity[]> {
+    return (await this.readCardIdentities()).map(publicCardIdentity);
+  }
+
+  /**
+   * Saves the identity on the card whose recipient is `recipient` to a file under `identityOutDir`, like
+   * `enrollOwnPivRecipient` does for a new one, and returns the same shape. The card is read again here, so the
+   * renderer only names a recipient and never supplies the stanza or the path.
+   */
+  async saveCardIdentity(
+    recipient: string,
+    identityOutDir: string
+  ): Promise<{ recipient: string; identityFilePath: string }> {
+    const match = (await this.readCardIdentities()).find((identity) => identity.recipient === recipient);
+    if (!match) throw new Error('That Team Vault ID is not on the connected YubiKey.');
+    await fs.mkdir(identityOutDir, { recursive: true });
+    // Picking the same ID again (or after an abandoned join) reuses its file rather than leaving another copy.
+    const existing = await findIdentityFile(identityOutDir, match.stanza);
+    if (existing) return { recipient: match.recipient, identityFilePath: existing };
+    const identityFilePath = path.join(identityOutDir, `${crypto.randomUUID()}.txt`);
+    await fs.writeFile(identityFilePath, match.stanza, { mode: 0o600 });
+    return { recipient: match.recipient, identityFilePath };
+  }
+
+  private async readCardIdentities(): Promise<CardIdentityWithStanza[]> {
+    // Talks PIV/PC-SC to the card like every other age-plugin-yubikey call, so it takes the same lock.
+    const stdout = await withPkcs11Lock(() =>
+      runAgeCommand(resolveAgeBinary('age-plugin-yubikey'), ['--identity'], Buffer.alloc(0))
+    );
+    return parseCardIdentities(stdout.toString('utf8'));
+  }
+
+  /**
    * Generates a fresh software age identity (via `age-keygen`) for the vault's recovery key
    * (§4.1): an ordinary age keypair the admin prints and locks away, deliberately not tied to any
    * hardware so it still works if every PIV card is lost. Returns the plaintext identity (to show
@@ -674,6 +717,17 @@ function dirnameOf(p: string): string {
 
 /** Runs an `age`-family binary, feeding `input` on stdin and collecting stdout as a Buffer.
  * Mirrors the defensive timeout/maxBuffer style already used for `certWorker.cjs` invocations. */
+/** A `.txt` file directly in `dir` whose content is exactly `stanza`, or undefined. */
+async function findIdentityFile(dir: string, stanza: string): Promise<string | undefined> {
+  for (const name of await fs.readdir(dir).catch(() => [] as string[])) {
+    if (!name.endsWith('.txt')) continue;
+    const file = path.join(dir, name);
+    const content = await fs.readFile(file, 'utf8').catch(() => undefined);
+    if (content === stanza) return file;
+  }
+  return undefined;
+}
+
 function runAgeCommand(
   binary: string,
   args: string[],

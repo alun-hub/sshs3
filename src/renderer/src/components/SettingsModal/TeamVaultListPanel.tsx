@@ -16,6 +16,7 @@ import {
 import type { TeamVaultStatus, TeamVaultSyncPreview } from '@shared/types/teamVault';
 import type { StorageConnectConfig } from '@shared/types/ipc';
 import { TeamVaultDetailPanel } from './TeamVaultDetailPanel';
+import { TeamVaultCardIdentityPicker, type PickedCardIdentity } from './TeamVaultCardIdentityPicker';
 import { SyncTargetForm, emptySyncTargetDraft, buildSyncTarget, type SyncTargetDraft } from './SyncTargetForm';
 import { describeIpcError } from '../../lib/format';
 import { buildTeamVaultJoinInfo } from '../../lib/teamVaultJoinInfo';
@@ -58,6 +59,8 @@ export const TeamVaultListPanel: React.FC = () => {
   // will use, either to create a brand-new vault as its first admin, or to send to an existing
   // team's admin so they can add this device as a member.
   const [enrolling, setEnrolling] = useState(false);
+  // The "already on this YubiKey" picker is open or working: Generate waits, so it cannot fill a slot meanwhile.
+  const [picking, setPicking] = useState(false);
   const [myRecipient, setMyRecipient] = useState<{ recipient: string; identityFilePath: string } | null>(null);
   const [selfRecipientId, setSelfRecipientId] = useState('');
   const [joinInfoCopied, setJoinInfoCopied] = useState(false);
@@ -143,6 +146,11 @@ export const TeamVaultListPanel: React.FC = () => {
     setDecodedInvite(null);
   };
 
+  const adoptRecipient = (result: PickedCardIdentity) => {
+    setMyRecipient(result);
+    if (result.suggestedLabel) setSelfRecipientId((prev) => prev || result.suggestedLabel || '');
+  };
+
   const handleEnroll = async () => {
     setEnrolling(true);
     setError(null);
@@ -150,11 +158,7 @@ export const TeamVaultListPanel: React.FC = () => {
       // No vaultId: this identity is for a vault that doesn't exist locally yet, either because
       // we're about to create it or because we're about to ask an existing team's admin to add
       // us — see TeamVaultService.enrollOwnPivRecipient's doc comment.
-      const result = await window.multissh.teamVaultEnrollRecipient();
-      setMyRecipient(result);
-      if (result.suggestedLabel) {
-        setSelfRecipientId((prev) => prev || result.suggestedLabel || '');
-      }
+      adoptRecipient(await window.multissh.teamVaultEnrollRecipient());
     } catch (err) {
       setError(describeIpcError(err, 'Failed to generate a recipient from this PIV card'));
     } finally {
@@ -268,12 +272,15 @@ export const TeamVaultListPanel: React.FC = () => {
    * them in and can compare).
    */
   const handleDecodeInvite = async () => {
-    if (!myRecipient || !selfRecipientId.trim() || !inviteText.trim()) return;
+    if (!inviteText.trim() || (myRecipient && !selfRecipientId.trim())) return;
     setJoinTargetError(null);
     setDecoding(true);
     setError(null);
     try {
-      const decoded = await window.multissh.teamVaultDecodeInvite(inviteText, myRecipient.identityFilePath);
+      // No ID chosen in step 1: the invite's header says which ID on the YubiKey it is for (no PIN for that).
+      const identity = myRecipient ?? (await window.multissh.teamVaultUseInviteIdentity(inviteText));
+      if (!myRecipient) adoptRecipient(identity);
+      const decoded = await window.multissh.teamVaultDecodeInvite(inviteText, identity.identityFilePath);
       setDecodedInvite(decoded);
     } catch (err) {
       setJoinTargetError(
@@ -559,12 +566,13 @@ export const TeamVaultListPanel: React.FC = () => {
           <button
             type="button"
             onClick={() => void handleEnroll()}
-            disabled={enrolling}
+            disabled={enrolling || picking}
             className="flex items-center gap-1.5 rounded-lg border border-border-subtle bg-app-surface px-3 py-1.5 text-xs font-medium text-txt-secondary hover:bg-app-surface-hover disabled:opacity-50"
           >
             {enrolling ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Fingerprint className="h-3.5 w-3.5 text-sky-400" />}
             Generate my Team Vault ID
           </button>
+          {!myRecipient && <TeamVaultCardIdentityPicker onPicked={adoptRecipient} disabled={enrolling} onActiveChange={setPicking} />}
 
           {myRecipient && (
             <div className="space-y-2 rounded-lg border border-emerald-900/50 bg-emerald-950/20 p-3">
@@ -624,17 +632,19 @@ export const TeamVaultListPanel: React.FC = () => {
 
           <div className="space-y-2">
             <p className="text-xs text-txt-secondary">
-              Step 1 — generate your recipient and send it to that team's admin.
+              Step 1 — generate your recipient, or use the one already on your YubiKey, and send it to that team's
+              admin. Already a member and holding an invite? Paste it in step 2: sshs3 finds your ID on the YubiKey.
             </p>
             <button
               type="button"
               onClick={() => void handleEnroll()}
-              disabled={enrolling}
+              disabled={enrolling || picking}
               className="flex items-center gap-1.5 rounded-lg border border-border-subtle bg-app-surface px-3 py-1.5 text-xs font-medium text-txt-secondary hover:bg-app-surface-hover disabled:opacity-50"
             >
               {enrolling ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Fingerprint className="h-3.5 w-3.5 text-sky-400" />}
               Generate my Team Vault ID
             </button>
+            {!myRecipient && <TeamVaultCardIdentityPicker onPicked={adoptRecipient} disabled={enrolling} onActiveChange={setPicking} />}
             {myRecipient && (
               <div className="space-y-2 rounded-lg border border-emerald-900/50 bg-emerald-950/20 p-3">
                 <p className="break-all text-xs text-emerald-300">{myRecipient.recipient}</p>
@@ -736,17 +746,15 @@ export const TeamVaultListPanel: React.FC = () => {
                     onChange={(e) => setInviteText(e.target.value)}
                     placeholder="sshs3 Team Vault invite for ..."
                     rows={4}
-                    disabled={decoding || !myRecipient}
+                    disabled={decoding}
                     className="w-full rounded-lg border border-border-subtle bg-app-input px-2.5 py-1.5 font-mono text-xs text-txt-primary outline-none focus:border-sky-500 placeholder-txt-muted disabled:opacity-50"
                   />
                 </div>
                 <button
                   type="button"
                   onClick={() => void handleDecodeInvite()}
-                  disabled={decoding || !myRecipient || !selfRecipientId.trim() || !inviteText.trim()}
-                  title={
-                    !myRecipient || !selfRecipientId.trim() ? 'Generate your Team Vault ID first (step 1)' : undefined
-                  }
+                  disabled={decoding || !inviteText.trim() || (!!myRecipient && !selfRecipientId.trim())}
+                  title={myRecipient && !selfRecipientId.trim() ? 'Fill in your recipient id (step 1)' : undefined}
                   className="flex items-center gap-1.5 rounded-lg bg-sky-600 px-3 py-1.5 text-xs font-medium text-white hover:bg-sky-500 disabled:opacity-50"
                 >
                   {decoding ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <DownloadCloud className="h-3.5 w-3.5" />}

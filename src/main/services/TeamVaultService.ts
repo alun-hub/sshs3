@@ -659,6 +659,10 @@ export class TeamVaultService {
     return this.cryptoService.enrollOwnPivRecipient(this.identityDirFor(vaultId), this.buildPtyCallbacks(undefined, contextLabel));
   }
 
+  /** Team Vault IDs already on the YubiKey (no PIN), and one of them saved to create or join a vault with. */
+  listCardIdentities = () => this.cryptoService.listCardIdentities();
+  useCardIdentity = (recipient: string) => this.cryptoService.saveCardIdentity(recipient, this.identityDirFor());
+
   private identityDirFor(vaultId?: string): string {
     return vaultId ? path.join(this.identitiesBaseDir, vaultId) : this.identitiesBaseDir;
   }
