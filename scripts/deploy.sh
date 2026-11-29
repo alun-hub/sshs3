@@ -185,15 +185,15 @@ prune_releases() {
 
   local listing
   if ! listing="$(gh api --paginate 'repos/{owner}/{repo}/releases?per_page=100' \
-      --jq '.[] | [.id, .tag_name, (.draft | tostring), ([.assets[].download_count] | add // 0)] | @tsv' 2>/dev/null)"; then
+      --jq '.[] | [.id, .tag_name, (.draft | tostring), ([.assets[].download_count] | add // 0), (.assets | map({name, download_count}) | tojson)] | @tsv' 2>/dev/null)"; then
     PRUNE_RESULT="skipped (could not list releases)"
     echo -e "${YELLOW}Warning: could not list GitHub releases; skipping prune.${RESET}"
     return 0
   fi
 
   local drafts older
-  drafts="$(awk -F'\t' -v tag="$TAG" '$3 == "true" && $2 != tag { print $1 "\t" $2 "\t" $4 }' <<<"$listing")"
-  older="$(awk -F'\t' -v tag="$TAG" '$3 == "false" && $2 != tag { print $1 "\t" $2 "\t" $4 }' <<<"$listing" \
+  drafts="$(awk -F'\t' -v tag="$TAG" '$3 == "true" && $2 != tag { print $1 "\t" $2 "\t" $4 "\t" $5 }' <<<"$listing")"
+  older="$(awk -F'\t' -v tag="$TAG" '$3 == "false" && $2 != tag { print $1 "\t" $2 "\t" $4 "\t" $5 }' <<<"$listing" \
     | sort -t $'\t' -k2,2Vr | tail -n +"$KEEP_RELEASES")"
 
   local n_drafts=0 n_old=0
@@ -211,12 +211,14 @@ prune_releases() {
     return 0
   fi
 
-  local id dl deleted=0 failed=0 pruned_downloads=0
-  while IFS=$'\t' read -r id _ dl; do
+  local id dl assets deleted=0 failed=0 pruned_downloads=0 pruned_assets
+  pruned_assets="$(mktemp)"
+  while IFS=$'\t' read -r id _ dl assets; do
     [[ -z "$id" ]] && continue
     if gh api -X DELETE "repos/{owner}/{repo}/releases/${id}" >/dev/null 2>&1; then
       deleted=$((deleted + 1))
       pruned_downloads=$((pruned_downloads + ${dl:-0}))
+      printf '%s\n' "${assets:-[]}" >>"$pruned_assets"
     else
       failed=$((failed + 1))
     fi
@@ -231,7 +233,16 @@ prune_releases() {
     if ! gh variable set DOWNLOADS_PRUNED_BASE --body "$((base + pruned_downloads))" >/dev/null 2>&1; then
       echo -e "${YELLOW}⚠ Could not bank ${pruned_downloads} pruned downloads: add them to the DOWNLOADS_PRUNED_BASE repo variable by hand.${RESET}"
     fi
+    # The same per platform (packages only), for the Linux/Windows/macOS badges.
+    local platforms
+    if platforms="$(node scripts/download-counts.mjs bank "$pruned_assets" "$(gh variable get DOWNLOADS_PRUNED_PLATFORMS 2>/dev/null || echo '{}')")" \
+      && gh variable set DOWNLOADS_PRUNED_PLATFORMS --body "$platforms" >/dev/null 2>&1; then
+      :
+    else
+      echo -e "${YELLOW}⚠ Could not bank the pruned downloads per platform in DOWNLOADS_PRUNED_PLATFORMS.${RESET}"
+    fi
   fi
+  rm -f "$pruned_assets"
 
   PRUNE_RESULT="deleted ${deleted} (${n_drafts} draft(s), ${n_old} older), ${failed} failed; newest ${KEEP_RELEASES} kept"
   if (( failed > 0 )); then
