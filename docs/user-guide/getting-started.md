@@ -33,6 +33,10 @@ curl -LO https://github.com/alun-hub/sshs3/releases/download/v{{APP_VERSION}}/ss
 ```powershell
 Invoke-WebRequest -Uri "https://github.com/alun-hub/sshs3/releases/download/v{{APP_VERSION}}/sshs3-Setup-{{APP_VERSION}}.exe" -OutFile "sshs3-Setup-{{APP_VERSION}}.exe"; Start-Process ".\sshs3-Setup-{{APP_VERSION}}.exe"
 ```
+<!-- tab:macOS (Homebrew) -->
+```bash
+brew install --cask alun-hub/sshs3/sshs3
+```
 <!-- tabs:end -->
 
 ### Installation Characteristics & Paths
@@ -42,9 +46,13 @@ Invoke-WebRequest -Uri "https://github.com/alun-hub/sshs3/releases/download/v{{A
 | **RPM / DEB** | `/opt/sshs3/sshs3` | Full application menu, icons, desktop entry | `--portable-data-dir <path>` |
 | **AppImage** | Self-contained executable | Direct execution (runs in place) | `--portable-data-dir <path>` |
 | **Windows Installer** | `%LocalAppData%\Programs\sshs3` | Start Menu shortcut, uninstaller | Bundled portable build writes to `<exe-dir>\data` |
+| **macOS (Homebrew cask)** | `/Applications/sshs3.app` | Dock, Launchpad, `brew uninstall` | `--portable-data-dir <path>` |
 
 > [!IMPORTANT]
 > **Fedora COPR:** The [COPR repository](https://copr.fedorainfracloud.org/coprs/alun-hub/sshs3/) provides Fedora 44 and 45 on x86_64 (built and, for the `.rpm`, tested on Fedora 45; other Fedora versions and architectures: use the `.rpm` from the GitHub release). It repackages the GitHub release (the release's checksum and build-provenance attestation are verified first), is signed by COPR, and every release is built there shortly after it is published, so `dnf upgrade` installs it. If you install from COPR, let `dnf` handle updates and switch the in-app update check off (*Settings → General → App Behavior*, or `SSHS3_DISABLE_UPDATES=1`).
+
+> [!IMPORTANT]
+> **macOS (experimental):** Apple silicon only, macOS 12 or later. The app is not notarized by Apple, so macOS blocks its first start: allow it once under *System Settings → Privacy & Security → Open Anyway*, or run `xattr -dr com.apple.quarantine /Applications/sshs3.app`. The app does not update itself on macOS; `brew upgrade --cask sshs3` does. The same zip is attached to every GitHub release (`sshs3-{{APP_VERSION}}-mac-arm64.zip`).
 
 > [!TIP]
 > **External Encrypted USB Drive:** Launch sshs3 with `--portable-data-dir <path>` (e.g. `sshs3 --portable-data-dir /media/usb/sshs3-data`) to isolate your profiles and keys entirely on an external encrypted volume.

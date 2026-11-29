@@ -184,11 +184,82 @@ jobs:
           if-no-files-found: error
           retention-days: 2
 
+
+  # macOS is experimental: its own job (the steps differ from the matrix), and a failure here does not hold back the
+  # Linux and Windows release. Apple silicon only, ad-hoc signed and not notarized (see macos-build.yml).
+  build-macos:
+    name: Build (macOS arm64)
+    runs-on: macos-15
+    timeout-minutes: 45
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v7
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v7
+        with:
+          node-version: 22
+          cache: 'npm'
+
+      - name: Install dependencies
+        run: npm ci
+
+      # node-pty 1.1.0 ships its prebuilt macOS spawn-helper without the executable bit; the tests spawn it before
+      # electron-builder rebuilds the module.
+      - name: Make node-pty's prebuilt spawn-helper executable
+        run: chmod +x node_modules/node-pty/prebuilds/darwin-*/spawn-helper
+
+      - name: Run tests & typecheck
+        run: |
+          npm run typecheck
+          npm run lint
+          npm run test
+
+      # Same versions as the Linux and Windows steps. age-plugin-yubikey v0.5.0 has no Intel binary for macOS.
+      - name: Prepare bundled age + age-plugin-yubikey for Team Vault (macOS)
+        run: |
+          set -euo pipefail
+          mkdir -p build-resources/age/mac
+
+          curl -sSfL -o age.tar.gz "https://github.com/FiloSottile/age/releases/download/v1.3.2/age-v1.3.2-darwin-arm64.tar.gz"
+          echo "e2020b073c44f692685a24d6abc378817eb81ffaaf49fd0531ef8565f767f2f5  age.tar.gz" | shasum -a 256 -c - # pragma: allowlist secret
+          tar xzf age.tar.gz
+          cp age/age age/age-keygen build-resources/age/mac/
+          rm -rf age age.tar.gz
+
+          curl -sSfL -o apy.tar.gz "https://github.com/str4d/age-plugin-yubikey/releases/download/v0.5.0/age-plugin-yubikey-v0.5.0-arm64-darwin.tar.gz"
+          echo "5080607cbbbd75953f9d50a54ce07da72c38d663783bfcc1843cab5be4be5400  apy.tar.gz" | shasum -a 256 -c - # pragma: allowlist secret
+          tar xzf apy.tar.gz
+          cp age-plugin-yubikey/age-plugin-yubikey build-resources/age/mac/
+          rm -rf age-plugin-yubikey apy.tar.gz
+
+          chmod +x build-resources/age/mac/*
+
+      - name: Build application bundle
+        run: |
+          npm run build
+          npx electron-builder --mac --arm64 --publish never
+
+      - name: Check the signature
+        run: codesign --verify --deep --strict --verbose=2 release/mac-arm64/sshs3.app
+
+      # Only the zip: in-app updating is off on macOS, so there is no latest-mac.yml to publish.
+      - name: Upload artifacts
+        uses: actions/upload-artifact@v7
+        with:
+          name: artifacts-mac
+          path: release/sshs3-*-mac-arm64.zip
+          if-no-files-found: error
+          retention-days: 2
+
   publish:
     name: Publish GitHub Release
-    needs: build
-    if: github.event_name != 'workflow_dispatch' || inputs.publish
+    needs: [build, build-macos]
+    # Runs when macOS failed too (its zip is then missing from the release), but never without Linux and Windows.
+    if: ${{ !cancelled() && needs.build.result == 'success' && (github.event_name != 'workflow_dispatch' || inputs.publish) }}
     runs-on: ubuntu-24.04
+    outputs:
+      tag: ${{ steps.get_tag.outputs.tag }}
     permissions:
       contents: write
       id-token: write
@@ -264,3 +335,55 @@ jobs:
             dist-artifacts/sbom.cdx.json
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+
+  # Points the Homebrew cask (alun-hub/homebrew-sshs3, Casks/sshs3.rb) at the new macOS zip. Needs the secret
+  # HOMEBREW_TAP_TOKEN: a fine-grained token with "Contents: read and write" on that repository only. Without it the
+  # job only warns.
+  update-homebrew-tap:
+    name: Update Homebrew tap
+    needs: [publish, build-macos]
+    if: ${{ !cancelled() && needs.publish.result == 'success' && needs.build-macos.result == 'success' }}
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: read
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v7
+
+      - name: Download the macOS zip
+        uses: actions/download-artifact@v8
+        with:
+          name: artifacts-mac
+          path: mac
+
+      - name: Update Casks/sshs3.rb
+        env:
+          TAP_TOKEN: ${{ secrets.HOMEBREW_TAP_TOKEN }}
+          TAG: ${{ needs.publish.outputs.tag }}
+        run: |
+          set -euo pipefail
+          if [ -z "$TAP_TOKEN" ]; then
+            echo "::warning::HOMEBREW_TAP_TOKEN is not set, so the Homebrew tap was not updated."
+            exit 0
+          fi
+          version="${TAG#v}"
+          zip="mac/sshs3-${version}-mac-arm64.zip"
+          if [ ! -f "$zip" ]; then
+            echo "::error::$zip not found (does the tag match the version in package.json?)"
+            ls -l mac
+            exit 1
+          fi
+          sha="$(sha256sum "$zip" | cut -d' ' -f1)"
+          git clone --depth 1 "https://x-access-token:${TAP_TOKEN}@github.com/alun-hub/homebrew-sshs3.git" tap
+          mkdir -p tap/Casks
+          sed -e "s/@VERSION@/${version}/" -e "s/@SHA256@/${sha}/" packaging/homebrew/sshs3.rb > tap/Casks/sshs3.rb
+          cd tap
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add Casks/sshs3.rb
+          if git diff --cached --quiet; then
+            echo "The cask already points at ${version}."
+            exit 0
+          fi
+          git commit -m "sshs3 ${version}"
+          git push
