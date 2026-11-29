@@ -501,6 +501,9 @@ export class TeamVaultCryptoService {
     const match = (await this.readCardIdentities()).find((identity) => identity.recipient === recipient);
     if (!match) throw new Error('That Team Vault ID is not on the connected YubiKey.');
     await fs.mkdir(identityOutDir, { recursive: true });
+    // Picking the same ID again (or after an abandoned join) reuses its file rather than leaving another copy.
+    const existing = await findIdentityFile(identityOutDir, match.stanza);
+    if (existing) return { recipient: match.recipient, identityFilePath: existing };
     const identityFilePath = path.join(identityOutDir, `${crypto.randomUUID()}.txt`);
     await fs.writeFile(identityFilePath, match.stanza, { mode: 0o600 });
     return { recipient: match.recipient, identityFilePath };
@@ -714,6 +717,17 @@ function dirnameOf(p: string): string {
 
 /** Runs an `age`-family binary, feeding `input` on stdin and collecting stdout as a Buffer.
  * Mirrors the defensive timeout/maxBuffer style already used for `certWorker.cjs` invocations. */
+/** A `.txt` file directly in `dir` whose content is exactly `stanza`, or undefined. */
+async function findIdentityFile(dir: string, stanza: string): Promise<string | undefined> {
+  for (const name of await fs.readdir(dir).catch(() => [] as string[])) {
+    if (!name.endsWith('.txt')) continue;
+    const file = path.join(dir, name);
+    const content = await fs.readFile(file, 'utf8').catch(() => undefined);
+    if (content === stanza) return file;
+  }
+  return undefined;
+}
+
 function runAgeCommand(
   binary: string,
   args: string[],

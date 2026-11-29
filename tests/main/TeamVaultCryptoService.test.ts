@@ -462,6 +462,14 @@ describe('TeamVaultCryptoService', () => {
       if (process.platform !== 'win32') expect(fs.statSync(result.identityFilePath).mode & 0o777).toBe(0o600);
     });
 
+    it('reuses the file when the same ID is picked again', async () => {
+      const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'sshs3-vault-card-'));
+      const first = await service.saveCardIdentity(REC, dir);
+      const second = await service.saveCardIdentity(REC, dir);
+      expect(second.identityFilePath).toBe(first.identityFilePath);
+      expect(fs.readdirSync(dir)).toHaveLength(1);
+    });
+
     it('refuses a recipient that is not on the card', async () => {
       const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'sshs3-vault-card-'));
       await expect(service.saveCardIdentity(`age1yubikey1${'z'.repeat(58)}`, dir)).rejects.toThrow(/not on the connected YubiKey/);

@@ -54,6 +54,22 @@ describe('parseCardIdentities', () => {
     expect(parseCardIdentities('No YubiKeys detected\n')).toEqual([]);
   });
 
+  it('skips a block without its serial and slot line instead of showing "Slot 0"', () => {
+    expect(parseCardIdentities(`#    Recipient: ${R1}\nAGE-PLUGIN-YUBIKEY-1NOSLOT\n`)).toEqual([]);
+  });
+
+  it('reads the recipient from its own line, not from a slot name that contains one', () => {
+    const tricky = [
+      '#       Serial: 1, Slot: 4',
+      `#         Name: Recipient: ${R2}`,
+      `#    Recipient: ${R1}`,
+      'AGE-PLUGIN-YUBIKEY-1TRICKY',
+    ].join('\n');
+    const [identity] = parseCardIdentities(tricky);
+    expect(identity.recipient).toBe(R1);
+    expect(identity.name).toBe(`Recipient: ${R2}`);
+  });
+
   it('never hands the stanza to the renderer', () => {
     expect(Object.keys(publicCardIdentity(parseCardIdentities(OUTPUT)[0]))).not.toContain('stanza');
   });

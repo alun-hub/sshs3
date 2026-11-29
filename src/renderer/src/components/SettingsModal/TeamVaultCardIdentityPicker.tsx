@@ -1,7 +1,8 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { KeyRound, Loader2 } from 'lucide-react';
 import type { TeamVaultCardIdentity } from '@shared/types/teamVault';
 import { describeIpcError } from '../../lib/format';
+import { defaultCardIdentity } from '../../lib/teamVaultCardIdentity';
 
 export interface PickedCardIdentity {
   recipient: string;
@@ -14,11 +15,30 @@ export interface PickedCardIdentity {
  * removed from this one), so they keep their membership and no new retired slot is used up. Lists the age identities
  * on the card (no PIN needed) and adopts the chosen one as step 1's result, like "Generate my Team Vault ID".
  */
-export const TeamVaultCardIdentityPicker: React.FC<{ onPicked: (picked: PickedCardIdentity) => void }> = ({ onPicked }) => {
+export interface TeamVaultCardIdentityPickerProps {
+  onPicked: (picked: PickedCardIdentity) => void;
+  /** While "Generate my Team Vault ID" runs: the two must not race, or a pick could be overwritten by a new slot. */
+  disabled?: boolean;
+  /** Told when the picker opens or closes, or starts or stops working, so the panel can hold Generate meanwhile. */
+  onActiveChange?: (active: boolean) => void;
+}
+
+export const TeamVaultCardIdentityPicker: React.FC<TeamVaultCardIdentityPickerProps> = ({
+  onPicked,
+  disabled = false,
+  onActiveChange,
+}) => {
   const [identities, setIdentities] = useState<TeamVaultCardIdentity[] | null>(null);
   const [chosen, setChosen] = useState('');
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const active = busy || identities !== null;
+
+  useEffect(() => {
+    onActiveChange?.(active);
+  }, [active, onActiveChange]);
+  // Picking an ID removes the picker from the panel; it must not leave Generate held.
+  useEffect(() => () => onActiveChange?.(false), [onActiveChange]);
 
   const run = async (action: () => Promise<void>, failure: string) => {
     setBusy(true);
@@ -36,8 +56,7 @@ export const TeamVaultCardIdentityPicker: React.FC<{ onPicked: (picked: PickedCa
     run(async () => {
       const list = await window.multissh.teamVaultListCardIdentities();
       setIdentities(list);
-      // Newest last on the card; preselect it, the likeliest to be the current one.
-      setChosen(list.length > 0 ? list[list.length - 1].recipient : '');
+      setChosen(defaultCardIdentity(list));
     }, 'Could not read the YubiKey');
 
   const use = () =>
@@ -52,7 +71,7 @@ export const TeamVaultCardIdentityPicker: React.FC<{ onPicked: (picked: PickedCa
         <button
           type="button"
           onClick={() => void load()}
-          disabled={busy}
+          disabled={busy || disabled}
           className="flex items-center gap-1.5 rounded-lg border border-border-subtle bg-app-surface px-3 py-1.5 text-xs font-medium text-txt-secondary hover:bg-app-surface-hover disabled:opacity-50"
         >
           {busy ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <KeyRound className="h-3.5 w-3.5 text-sky-400" />}
@@ -88,7 +107,7 @@ export const TeamVaultCardIdentityPicker: React.FC<{ onPicked: (picked: PickedCa
                 />
                 <span className="min-w-0">
                   <span className="text-txt-primary">
-                    Slot {identity.slot} · {identity.name || 'unnamed'}
+                    YubiKey {identity.serial} · Slot {identity.slot} · {identity.name || 'unnamed'}
                   </span>
                   <span className="block text-txt-muted">{identity.created}</span>
                   <span className="block truncate font-mono text-2xs text-txt-muted" title={identity.recipient}>
@@ -105,7 +124,7 @@ export const TeamVaultCardIdentityPicker: React.FC<{ onPicked: (picked: PickedCa
           <button
             type="button"
             onClick={() => void use()}
-            disabled={busy || !chosen}
+            disabled={busy || disabled || !chosen}
             className="flex items-center gap-1.5 rounded-lg bg-sky-600 px-3 py-1.5 text-xs font-medium text-white hover:bg-sky-500 disabled:opacity-50"
           >
             {busy && <Loader2 className="h-3.5 w-3.5 animate-spin" />}
@@ -115,6 +134,7 @@ export const TeamVaultCardIdentityPicker: React.FC<{ onPicked: (picked: PickedCa
         <button
           type="button"
           onClick={() => setIdentities(null)}
+          disabled={busy}
           className="rounded-lg border border-border-subtle px-3 py-1.5 text-xs text-txt-secondary hover:bg-app-surface-hover"
         >
           Cancel

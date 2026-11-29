@@ -121,7 +121,7 @@ sequenceDiagram
 Your Team Vault ID lives on the YubiKey, not on the computer, so with the same card you are still a member and nobody has to add you again:
 
 1. On the new computer, open **Settings → Team Vault → Join an existing team**.
-2. In **Step 1**, click **Use a Team Vault ID already on this YubiKey** instead of generating one. sshs3 lists the IDs on the card (slot, name and creation date; no PIN needed); pick the one your team knows you by (an admin sees it in the member list) and click **Use this ID**.
+2. In **Step 1**, click **Use a Team Vault ID already on this YubiKey** instead of generating one. sshs3 lists the IDs on the card (card serial, slot, name and creation date; no PIN needed); pick the one your team knows you by (an admin sees it in the member list) and click **Use this ID**.
 3. Ask an admin for a new invite: **Copy invite** next to your existing name in the member list. Paste it in **Step 2** and join as above.
 
 Without an admin at hand, use the manual configuration under **Step 2** with the Team ID and S3 target from your old computer instead of an invite. The same button also appears when you create a team, so an ID you already have is reused rather than another slot filled.

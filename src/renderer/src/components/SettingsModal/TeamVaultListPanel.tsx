@@ -59,6 +59,8 @@ export const TeamVaultListPanel: React.FC = () => {
   // will use, either to create a brand-new vault as its first admin, or to send to an existing
   // team's admin so they can add this device as a member.
   const [enrolling, setEnrolling] = useState(false);
+  // The "already on this YubiKey" picker is open or working: Generate waits, so it cannot fill a slot meanwhile.
+  const [picking, setPicking] = useState(false);
   const [myRecipient, setMyRecipient] = useState<{ recipient: string; identityFilePath: string } | null>(null);
   const [selfRecipientId, setSelfRecipientId] = useState('');
   const [joinInfoCopied, setJoinInfoCopied] = useState(false);
@@ -561,13 +563,13 @@ export const TeamVaultListPanel: React.FC = () => {
           <button
             type="button"
             onClick={() => void handleEnroll()}
-            disabled={enrolling}
+            disabled={enrolling || picking}
             className="flex items-center gap-1.5 rounded-lg border border-border-subtle bg-app-surface px-3 py-1.5 text-xs font-medium text-txt-secondary hover:bg-app-surface-hover disabled:opacity-50"
           >
             {enrolling ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Fingerprint className="h-3.5 w-3.5 text-sky-400" />}
             Generate my Team Vault ID
           </button>
-          {!myRecipient && <TeamVaultCardIdentityPicker onPicked={adoptRecipient} />}
+          {!myRecipient && <TeamVaultCardIdentityPicker onPicked={adoptRecipient} disabled={enrolling} onActiveChange={setPicking} />}
 
           {myRecipient && (
             <div className="space-y-2 rounded-lg border border-emerald-900/50 bg-emerald-950/20 p-3">
@@ -632,13 +634,13 @@ export const TeamVaultListPanel: React.FC = () => {
             <button
               type="button"
               onClick={() => void handleEnroll()}
-              disabled={enrolling}
+              disabled={enrolling || picking}
               className="flex items-center gap-1.5 rounded-lg border border-border-subtle bg-app-surface px-3 py-1.5 text-xs font-medium text-txt-secondary hover:bg-app-surface-hover disabled:opacity-50"
             >
               {enrolling ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Fingerprint className="h-3.5 w-3.5 text-sky-400" />}
               Generate my Team Vault ID
             </button>
-            {!myRecipient && <TeamVaultCardIdentityPicker onPicked={adoptRecipient} />}
+            {!myRecipient && <TeamVaultCardIdentityPicker onPicked={adoptRecipient} disabled={enrolling} onActiveChange={setPicking} />}
             {myRecipient && (
               <div className="space-y-2 rounded-lg border border-emerald-900/50 bg-emerald-950/20 p-3">
                 <p className="break-all text-xs text-emerald-300">{myRecipient.recipient}</p>
