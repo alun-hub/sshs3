@@ -197,6 +197,18 @@ export function registerTeamVaultHandlers(bridge: TeamVaultHost): void {
     return bridge.buildAllTeamVaultStatuses();
   });
 
+  bridge.registerHandler(IPC_CHANNELS.TEAM_VAULT_LIST_CARD_IDENTITIES, async () => bridge.teamVaultService.listCardIdentities());
+
+  // Like ENROLL_RECIPIENT without a vaultId, but with an identity already on the card. The renderer only names the
+  // recipient; main reads the card again and writes the identity file itself.
+  bridge.registerHandler(IPC_CHANNELS.TEAM_VAULT_USE_CARD_IDENTITY, async (_event, recipient: unknown) => {
+    if (typeof recipient !== 'string' || !/^age1yubikey1[0-9a-z]+$/.test(recipient)) {
+      throw new Error('Invalid Team Vault ID');
+    }
+    const result = await bridge.teamVaultService.useCardIdentity(recipient);
+    return { ...result, suggestedLabel: await suggestLabelFromSmartcard(bridge) };
+  });
+
   bridge.registerHandler(IPC_CHANNELS.TEAM_VAULT_ENROLL_RECIPIENT, async (_event, vaultId?: string) => {
     // Deliberately optional/unvalidated-as-path-segment here: enrolling a recipient for a vault
     // this machine is about to CREATE or JOIN has no real vaultId to pass yet (see

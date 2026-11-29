@@ -16,6 +16,7 @@ import {
 import type { TeamVaultStatus, TeamVaultSyncPreview } from '@shared/types/teamVault';
 import type { StorageConnectConfig } from '@shared/types/ipc';
 import { TeamVaultDetailPanel } from './TeamVaultDetailPanel';
+import { TeamVaultCardIdentityPicker, type PickedCardIdentity } from './TeamVaultCardIdentityPicker';
 import { SyncTargetForm, emptySyncTargetDraft, buildSyncTarget, type SyncTargetDraft } from './SyncTargetForm';
 import { describeIpcError } from '../../lib/format';
 import { buildTeamVaultJoinInfo } from '../../lib/teamVaultJoinInfo';
@@ -143,6 +144,11 @@ export const TeamVaultListPanel: React.FC = () => {
     setDecodedInvite(null);
   };
 
+  const adoptRecipient = (result: PickedCardIdentity) => {
+    setMyRecipient(result);
+    if (result.suggestedLabel) setSelfRecipientId((prev) => prev || result.suggestedLabel || '');
+  };
+
   const handleEnroll = async () => {
     setEnrolling(true);
     setError(null);
@@ -150,11 +156,7 @@ export const TeamVaultListPanel: React.FC = () => {
       // No vaultId: this identity is for a vault that doesn't exist locally yet, either because
       // we're about to create it or because we're about to ask an existing team's admin to add
       // us — see TeamVaultService.enrollOwnPivRecipient's doc comment.
-      const result = await window.multissh.teamVaultEnrollRecipient();
-      setMyRecipient(result);
-      if (result.suggestedLabel) {
-        setSelfRecipientId((prev) => prev || result.suggestedLabel || '');
-      }
+      adoptRecipient(await window.multissh.teamVaultEnrollRecipient());
     } catch (err) {
       setError(describeIpcError(err, 'Failed to generate a recipient from this PIV card'));
     } finally {
@@ -565,6 +567,7 @@ export const TeamVaultListPanel: React.FC = () => {
             {enrolling ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Fingerprint className="h-3.5 w-3.5 text-sky-400" />}
             Generate my Team Vault ID
           </button>
+          {!myRecipient && <TeamVaultCardIdentityPicker onPicked={adoptRecipient} />}
 
           {myRecipient && (
             <div className="space-y-2 rounded-lg border border-emerald-900/50 bg-emerald-950/20 p-3">
@@ -624,7 +627,7 @@ export const TeamVaultListPanel: React.FC = () => {
 
           <div className="space-y-2">
             <p className="text-xs text-txt-secondary">
-              Step 1 — generate your recipient and send it to that team's admin.
+              Step 1 — generate your recipient, or use the one already on your YubiKey, and send it to that team's admin.
             </p>
             <button
               type="button"
@@ -635,6 +638,7 @@ export const TeamVaultListPanel: React.FC = () => {
               {enrolling ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Fingerprint className="h-3.5 w-3.5 text-sky-400" />}
               Generate my Team Vault ID
             </button>
+            {!myRecipient && <TeamVaultCardIdentityPicker onPicked={adoptRecipient} />}
             {myRecipient && (
               <div className="space-y-2 rounded-lg border border-emerald-900/50 bg-emerald-950/20 p-3">
                 <p className="break-all text-xs text-emerald-300">{myRecipient.recipient}</p>

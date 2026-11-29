@@ -117,6 +117,15 @@ sequenceDiagram
 
 *(If preferred, teams can bypass invite blobs and configure S3 targets manually via the collapsed fallback options).*
 
+### Back on a New Computer With the Same YubiKey
+Your Team Vault ID lives on the YubiKey, not on the computer, so with the same card you are still a member and nobody has to add you again:
+
+1. On the new computer, open **Settings → Team Vault → Join an existing team**.
+2. In **Step 1**, click **Use a Team Vault ID already on this YubiKey** instead of generating one. sshs3 lists the IDs on the card (slot, name and creation date; no PIN needed); pick the one your team knows you by (an admin sees it in the member list) and click **Use this ID**.
+3. Ask an admin for a new invite: **Copy invite** next to your existing name in the member list. Paste it in **Step 2** and join as above.
+
+Without an admin at hand, use the manual configuration under **Step 2** with the Team ID and S3 target from your old computer instead of an invite. The same button also appears when you create a team, so an ID you already have is reused rather than another slot filled.
+
 ---
 
 ## 4. Roles & Secret Protection
@@ -262,6 +271,7 @@ sshs3 never stores the recovery key on disk; the pasted text is piped to `age` o
 | *This YubiKey still has its factory-default PIN/PUK. Change them yourself first…* | The card still has its factory PIN and PUK, and `age-plugin-yubikey` would force a card-wide migration that sshs3 never runs for you | Change them yourself with `ykman piv access change-pin` and `ykman piv access change-puk`, then retry. |
 | Generating your Team Vault ID fails on a card with a custom Management Key | The Management Key is not PIN-protected, and sshs3 does not know a custom key | Run `ykman piv access change-management-key --generate --protect` once, then retry (see the table in section 1). |
 | *This Team Vault is unlocked with the YubiKey that has serial number … but that YubiKey was not found.* | The YubiKey that belongs to this vault identity is not plugged in | Insert that YubiKey and unplug other YubiKeys if you have several, then unlock again. |
+| Generating your Team Vault ID fails although the PIN is right | Every generated ID takes one of the YubiKey's 20 retired slots, and all of them are in use | Use **Use a Team Vault ID already on this YubiKey** instead; it reuses an ID on the card. |
 | Unlock or ID generation finds no card on Linux | The smartcard daemon `pcscd` is not installed or not running | Install and start `pcscd` (see [Installation](/docs/get-started/installation/)), then retry. |
 | **Remote has a newer version — pull first**, or *A newer version is available — your unsynced changes here will be lost.* | Another member pushed since this machine last pulled | Press **Pull** (or **Get latest**). This discards unsynced local changes, so copy anything you want to keep first. |
 | *The remote Team Vault's access header is shorter than the local copy's, but the Vault Key rotation isn't provably linked…* | This machine was offline through more than one member removal and key rotation | Use **Remove vault from this machine**, then pull fresh after confirming the member list with an admin. |

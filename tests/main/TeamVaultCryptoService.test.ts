@@ -427,6 +427,48 @@ describe('TeamVaultCryptoService', () => {
     });
   });
 
+  describe('listCardIdentities / saveCardIdentity (age-plugin-yubikey --identity, mocked)', () => {
+    const REC = 'age1yubikey1qg69g6anlkd8w9ql0ugvyahm3ex8qd0v6v2n5l5w6rr0pq0wjxs8nqg6c2a'; // pragma: allowlist secret
+    const STANZA =
+      '#       Serial: 31310420, Slot: 7\n' +
+      '#         Name: age identity 1af01861\n' +
+      '#      Created: Fri, 20 Nov 2026 15:02:02 +0000\n' +
+      `#    Recipient: ${REC}\n` +
+      'AGE-PLUGIN-YUBIKEY-1QG69G6ANLKD8W9QL0UGVYAHM3EX8QD0V6V2N5L5W6RR0PQ0WJXS8NQG6C2A\n'; // pragma: allowlist secret
+
+    beforeEach(() => {
+      mockExecFile.mockReset();
+      mockExecFile.mockImplementation((_bin: string, args: string[], _opts: unknown, cb: (...a: unknown[]) => void) => {
+        expect(args).toEqual(['--identity']);
+        cb(null, Buffer.from(`Recipient: ${REC}\n${STANZA}\nGenerated identities for 1 slot.\n`), Buffer.alloc(0));
+        return { stdin: { end: vi.fn() } };
+      });
+    });
+
+    it('lists the identities on the card without their stanzas, and needs no pty (no PIN)', async () => {
+      const list = await service.listCardIdentities();
+      expect(list).toEqual([
+        { serial: '31310420', slot: 7, name: 'age identity 1af01861', created: 'Fri, 20 Nov 2026 15:02:02 +0000', recipient: REC },
+      ]);
+      expect(mockRunAgeCommandViaPty).not.toHaveBeenCalled();
+    });
+
+    it('saves the chosen identity as a private file with exactly its stanza', async () => {
+      const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'sshs3-vault-card-'));
+      const result = await service.saveCardIdentity(REC, dir);
+      expect(result.recipient).toBe(REC);
+      expect(path.dirname(result.identityFilePath)).toBe(dir);
+      expect(fs.readFileSync(result.identityFilePath, 'utf8')).toBe(STANZA);
+      if (process.platform !== 'win32') expect(fs.statSync(result.identityFilePath).mode & 0o777).toBe(0o600);
+    });
+
+    it('refuses a recipient that is not on the card', async () => {
+      const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'sshs3-vault-card-'));
+      await expect(service.saveCardIdentity(`age1yubikey1${'z'.repeat(58)}`, dir)).rejects.toThrow(/not on the connected YubiKey/);
+      expect(fs.readdirSync(dir)).toEqual([]);
+    });
+  });
+
   describe('enrollOwnPivRecipient (mocked, pty path)', () => {
     beforeEach(() => {
       mockRunAgeCommandViaPty.mockReset();

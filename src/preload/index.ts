@@ -113,7 +113,13 @@ import type { AppSettings } from '../shared/types/settings';
 import type { PolicyInfo } from '../shared/types/policy';
 import type { PerfK8sResult, PerfK8sTarget, PerfSshResult } from '../shared/types/perf';
 import type { ProfileSyncStatus, ProfileSyncPullResult, SyncComparisonResult } from '../shared/types/sync';
-import type { TeamVaultPayload, TeamVaultRole, TeamVaultStatus, TeamVaultSyncPreview } from '../shared/types/teamVault';
+import type {
+  TeamVaultCardIdentity,
+  TeamVaultPayload,
+  TeamVaultRole,
+  TeamVaultStatus,
+  TeamVaultSyncPreview,
+} from '../shared/types/teamVault';
 import type {
   SearchDoneEvent,
   SearchErrorEvent,
@@ -589,6 +595,12 @@ export const api: MultiSSHApi = {
     vaultId?: string
   ): Promise<{ recipient: string; identityFilePath: string; suggestedLabel?: string }> =>
     ipcRenderer.invoke(IPC_CHANNELS.TEAM_VAULT_ENROLL_RECIPIENT, vaultId),
+  teamVaultListCardIdentities: (): Promise<TeamVaultCardIdentity[]> =>
+    ipcRenderer.invoke(IPC_CHANNELS.TEAM_VAULT_LIST_CARD_IDENTITIES),
+  teamVaultUseCardIdentity: (
+    recipient: string
+  ): Promise<{ recipient: string; identityFilePath: string; suggestedLabel?: string }> =>
+    ipcRenderer.invoke(IPC_CHANNELS.TEAM_VAULT_USE_CARD_IDENTITY, recipient),
   teamVaultCreate: (
     selfRecipientId: string,
     selfAgeRecipient: string,

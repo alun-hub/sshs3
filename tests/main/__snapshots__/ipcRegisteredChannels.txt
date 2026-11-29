@@ -202,6 +202,7 @@ team-vault:get-status
 team-vault:get-sync-preview
 team-vault:has-remote-vault
 team-vault:list
+team-vault:list-card-identities
 team-vault:lock
 team-vault:pull
 team-vault:push
@@ -219,6 +220,7 @@ team-vault:set-target
 team-vault:test-target
 team-vault:unlock
 team-vault:unlock-with-recovery-text
+team-vault:use-card-identity
 terminal:attach
 terminal:create
 terminal:getCwd
