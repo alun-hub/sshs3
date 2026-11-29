@@ -3,6 +3,7 @@ import { promisify } from 'node:util';
 import { AgentLifecycleManager } from '../ssh/AgentLifecycleManager';
 import { AskpassServer, type AskpassPromptHandler, type AskpassPromptRetryContext } from './AskpassServer';
 import { withPkcs11Lock } from './Pkcs11Lock';
+import { explainMacFido2Failure, isMacFido2Unsupported, macSshAddEnv } from './macFido2';
 import { createLogger } from '../log';
 const agentLoaderLog = createLogger('agent-loader');
 
@@ -366,6 +367,7 @@ async function runAddIntoPrivateAgent(
       ...process.env,
       SSH_AUTH_SOCK: socketPath,
       ...askpassServer.getEnv(),
+      ...macSshAddEnv(addArgs),
     };
     // Microsoft's Win32-OpenSSH build has no default security-key provider, so a bare
     // `ssh-add -K` fails with "Cannot download keys without provider" — it must be told to use
@@ -462,7 +464,8 @@ async function runAddIntoPrivateAgent(
       // confirmed-correct PIN (6 chars entered, still failed), so treating it as retryable just
       // told the user "Incorrect PIN" when that wasn't actually established. Until the real cause
       // is root-caused, surface it as-is (fatal, no PIN re-prompt) rather than guessing.
-      const isFatalNonRetryableError = errMsg.includes('pin blocked') || errMsg.includes('invalid format');
+      const isFatalNonRetryableError =
+        errMsg.includes('pin blocked') || errMsg.includes('invalid format') || isMacFido2Unsupported(errMsg);
 
       if (isWrongPinError) {
         pinAttempts++;
@@ -491,7 +494,7 @@ async function runAddIntoPrivateAgent(
       }
       await new Promise((resolve) => setTimeout(resolve, retryDelayMs));
     }
-    if (lastErr) throw lastErr;
+    if (lastErr) throw explainMacFido2Failure(lastErr);
   } catch (err) {
     if (!target) {
       if (pid) AgentLifecycleManager.killPrivateAgent(pid);
