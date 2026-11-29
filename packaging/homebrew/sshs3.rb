@@ -17,7 +17,7 @@ cask "sshs3" do
   # Only Apple silicon: age-plugin-yubikey, which the app bundles, has no Intel build for macOS.
   depends_on arch: :arm64
   # Electron 45 needs macOS 12 or later.
-  depends_on macos: ">= :monterey"
+  depends_on macos: :monterey
 
   app "sshs3.app"
 
