@@ -6,6 +6,13 @@ import { resolveSshConfigForConnect } from './sshConfigResolve';
 import type { SSHConnectionConfig, PtyOptions } from '../../shared/types/ssh';
 import type { IpcBridge } from '../IpcBridge';
 import type { SmartcardCoordinator } from '../smartcard/SmartcardCoordinator';
+import { macHasSshChild, macShellCwd } from '../ssh/macProcessInfo';
+
+/** The process of a local shell session (the only kind with a cwd of its own), for the macOS lookups. */
+function localShellPid(bridge: Pick<IpcBridge, 'sshPtyManager'>, sessionId: string): number | null {
+  const session = bridge.sshPtyManager.getSession(sessionId);
+  return session && 'getCwd' in session && session.pid ? session.pid : null;
+}
 
 /** The part of IpcBridge this handler group may use. */
 export type TerminalHost = Pick<
@@ -162,6 +169,8 @@ export function registerTerminalHandlers(bridge: TerminalHost): void {
     IPC_CHANNELS.TERMINAL_GET_CWD,
     async (_event, sessionId: string): Promise<string | null> => {
       if (typeof sessionId !== 'string') return null;
+      // macOS has no /proc: ask lsof/pgrep there, asynchronously (see macProcessInfo).
+      if (process.platform === 'darwin') return macShellCwd(localShellPid(bridge, sessionId));
       return bridge.sshPtyManager.getSessionCwd(sessionId);
     }
   );
@@ -170,6 +179,10 @@ export function registerTerminalHandlers(bridge: TerminalHost): void {
     IPC_CHANNELS.TERMINAL_HAS_SSH_CLIENT,
     async (_event, sessionId: string): Promise<boolean> => {
       if (typeof sessionId !== 'string') return false;
+      if (process.platform === 'darwin') {
+        const pid = localShellPid(bridge, sessionId);
+        return pid ? macHasSshChild(pid) : false;
+      }
       return bridge.sshPtyManager.sessionHasSshClient(sessionId);
     }
   );
