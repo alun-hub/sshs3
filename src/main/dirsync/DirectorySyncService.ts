@@ -1,5 +1,6 @@
 import { transferFile, joinPaths, getBaseName } from '../transfer/TransferPipeline';
-import type { IStorageProvider, FileEntry, TransferProgress } from '../../shared/types/storage';
+import { alignTargetPaths } from './targetNameAliases';
+import type { IStorageProvider, FileEntry, StorageType, TransferProgress } from '../../shared/types/storage';
 import type { DirectoryDiffEntry, DirectoryDiffResult, DirectorySyncApplyResult } from '../../shared/types/dirsync';
 
 /** Tolerance for mtime comparisons (filesystem/SFTP clock drift, sub-second truncation). */
@@ -14,6 +15,23 @@ function isNotFoundError(err: unknown): boolean {
   // The OpenSSH SFTP engine reports SSH_FX_NO_SUCH_FILE as SftpError.statusCode 2 and sets no `code`.
   if (e?.name === 'SftpError' && e.statusCode === 2) return true;
   return e?.code === 'ENOENT' || e?.code === 'NoSuchKey' || e?.code === 2;
+}
+
+/** Target types whose file system may ignore case. S3 keys never do, and pods are Linux. */
+const CASE_INSENSITIVE_CAPABLE: ReadonlySet<StorageType> = new Set<StorageType>(['local', 'sftp']);
+
+/**
+ * Whether the provider has an entry at `fullPath`. A symlink counts as itself and is never followed: a broken or
+ * looping link is there too. Any failure other than "not found" aborts: "no" could lead to a delete.
+ */
+async function pathExists(provider: IStorageProvider, fullPath: string): Promise<boolean> {
+  try {
+    await (provider.lstat ? provider.lstat(fullPath) : provider.stat(fullPath));
+    return true;
+  } catch (err) {
+    if (isNotFoundError(err)) return false;
+    throw err;
+  }
 }
 
 /** True when `relativePath` is one of `skipped` or lies below one of them. */
@@ -110,13 +128,26 @@ export async function computeDiff(
   const unreadableTarget: string[] = [];
   const symlinksSource: string[] = [];
   const symlinksTarget: string[] = [];
-  const [sourceMap, targetMap] = await Promise.all([
+  const [sourceMap, scannedTargetMap] = await Promise.all([
     buildTree(sourceProvider, sourcePath, (count, item) => onScanProgress?.('source', count, item), { count: 0 }, unreadableSource, symlinksSource),
     buildTree(targetProvider, targetPath, (count, item) => onScanProgress?.('target', count, item), { count: 0 }, unreadableTarget, symlinksTarget),
   ]);
   // For the "unknown, not new/extraneous" rule an unreadable folder and a symlink behave the same.
   const skippedSource = [...unreadableSource, ...symlinksSource];
-  const skippedTarget = [...unreadableTarget, ...symlinksTarget];
+  const scannedSkippedTarget = [...unreadableTarget, ...symlinksTarget];
+
+  // Names that differ only in case (or Unicode form) are one file on some targets: compare such entries as one.
+  // The entries keep their real paths; skipped paths take part, so the skip rules hold across spellings too.
+  const aligned = CASE_INSENSITIVE_CAPABLE.has(targetProvider.type)
+    ? await alignTargetPaths(
+        [...sourceMap.keys(), ...skippedSource],
+        [...scannedTargetMap.keys(), ...scannedSkippedTarget],
+        (relativePath) => pathExists(targetProvider, joinPaths(targetProvider.type, targetPath, relativePath))
+      )
+    : new Map<string, string>();
+  const comparedAs = (relativePath: string): string => aligned.get(relativePath) ?? relativePath;
+  const targetMap = new Map([...scannedTargetMap].map(([relativePath, entry]) => [comparedAs(relativePath), entry]));
+  const skippedTarget = scannedSkippedTarget.map(comparedAs);
 
   const entries: DirectoryDiffEntry[] = [];
   const counts = { new: 0, changed: 0, onlyTarget: 0, same: 0, conflict: 0 };

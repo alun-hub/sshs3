@@ -165,6 +165,48 @@ describe('DirectorySyncService', () => {
   });
 });
 
+describe('computeDiff: names that differ only in case', () => {
+  const source = () => fakeProvider({ '/src': [file('/src', 'README.md')] });
+  const targetOfType = (type: StorageType, stat: (p: string) => Promise<FileEntry>) =>
+    Object.assign(fakeProvider({ '/dst': [file('/dst', 'Readme.md')] }), { type, stat: vi.fn(stat) });
+  const statuses = (entries: DirectoryDiffEntry[]) => entries.map((e) => [e.status, e.relativePath]);
+  const separate = [
+    ['new', 'README.md'],
+    ['only-target', 'Readme.md'],
+  ];
+
+  it('still mirrors the rename on a case-sensitive SFTP server', async () => {
+    const target = targetOfType('sftp', async () => {
+      throw Object.assign(new Error('No such file'), { name: 'SftpError', statusCode: 2 });
+    });
+
+    const diff = await computeDiff(source(), '/src', target, '/dst');
+
+    expect(statuses(diff.entries).sort()).toEqual(separate);
+    expect(target.stat).toHaveBeenCalledWith('/dst/README.md');
+  });
+
+  it('compares them as one on an SFTP server that finds the file by either name', async () => {
+    const target = targetOfType('sftp', async () => file('/dst', 'README.md'));
+
+    const diff = await computeDiff(source(), '/src', target, '/dst');
+
+    expect(diff.counts.onlyTarget).toBe(0);
+    expect(diff.entries.filter((e) => e.status === 'only-target')).toEqual([]);
+  });
+
+  it('does not ask S3, whose keys are always case-sensitive', async () => {
+    const target = targetOfType('s3', async () => {
+      throw new Error('Path not found');
+    });
+
+    const diff = await computeDiff(source(), '/src', target, '/dst');
+
+    expect(statuses(diff.entries).sort()).toEqual(separate);
+    expect(target.stat).not.toHaveBeenCalled();
+  });
+});
+
 describe('buildTree with names chosen by a hostile server', () => {
   it('never lets a listed name leave the tree: the key is the last path segment, and . / .. are skipped', async () => {
     // A real provider normalises `path` (path.posix.join) but passes the server's `name` through untouched.

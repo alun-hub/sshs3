@@ -59,6 +59,19 @@ describe('OpenSshSftpClientAdapter.list', () => {
   });
 });
 
+describe('OpenSshSftpClientAdapter.lstat', () => {
+  it('asks the server about the link itself, never what it points to', async () => {
+    const adapter = new OpenSshSftpClientAdapter({ id: 'a', host: 'h', port: 22, username: 'u', authType: 'agent' });
+    const stat = vi.fn();
+    const lstat = vi.fn().mockResolvedValue({ size: 4, isDirectory: false, isSymlink: true, mtime: 5, mode: 0o120777 });
+    (adapter as unknown as { protocol: unknown }).protocol = { stat, lstat };
+
+    await expect(adapter.lstat('/data/link')).resolves.toMatchObject({ isSymlink: true, size: 4, modifyTime: 5000 });
+    expect(lstat).toHaveBeenCalledWith('/data/link');
+    expect(stat).not.toHaveBeenCalled();
+  });
+});
+
 describe('OpenSshSftpClientAdapter.mkdir (recursive)', () => {
   /** `existing` maps a path to what stat sees there; mkdir fails for a path in `denied` or already in `existing`. */
   function adapterWith(existing: Record<string, { isDirectory: boolean }>, denied: string[] = []) {

@@ -75,6 +75,8 @@ export interface IStorageProvider {
   readonly type: StorageType;
   list(remotePath: string, options?: { force?: boolean }): Promise<FileEntry[]>;
   stat(remotePath: string): Promise<FileEntry>;
+  /** Like `stat`, but a symbolic link is described itself, whatever it points to. Only where links exist. */
+  lstat?(remotePath: string): Promise<FileEntry>;
   createFolder(remotePath: string): Promise<void>;
   delete(remotePath: string, isDirectory: boolean): Promise<void>;
   rename(oldPath: string, newPath: string): Promise<void>;

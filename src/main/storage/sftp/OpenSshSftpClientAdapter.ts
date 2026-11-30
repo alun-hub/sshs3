@@ -4,13 +4,14 @@ import path from 'node:path';
 import { OpenSshSftpProcess } from './OpenSshSftpProcess';
 import { SftpPacketProtocol } from './SftpPacketProtocol';
 import { SftpReadStream, SftpWriteStream } from './SftpStreams';
-import { FXF } from './SftpConstants';
+import { FXF, type SftpFileStats } from './SftpConstants';
 import type { SFTPConfig } from '../../../shared/types/storage';
 
 export interface ISftpBackendClient extends EventEmitter {
   connect(options?: any): Promise<void>;
   list(path: string): Promise<any[]>;
   stat(path: string): Promise<any>;
+  lstat(path: string): Promise<any>;
   mkdir(path: string, recursive?: boolean): Promise<void>;
   rmdir(path: string, recursive?: boolean): Promise<void>;
   delete(path: string): Promise<void>;
@@ -111,7 +112,15 @@ export class OpenSshSftpClientAdapter extends EventEmitter implements ISftpBacke
 
   public async stat(remotePath: string): Promise<any> {
     if (!this.protocol) throw new Error('Not connected');
-    const s = await this.protocol.stat(remotePath);
+    return this.toClientStats(await this.protocol.stat(remotePath));
+  }
+
+  public async lstat(remotePath: string): Promise<any> {
+    if (!this.protocol) throw new Error('Not connected');
+    return this.toClientStats(await this.protocol.lstat(remotePath));
+  }
+
+  private toClientStats(s: SftpFileStats) {
     return {
       size: s.size,
       isDirectory: s.isDirectory,

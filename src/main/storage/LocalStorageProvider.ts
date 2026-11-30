@@ -207,8 +207,17 @@ export class LocalStorageProvider extends BaseStorageProvider {
 
   async stat(remotePath: string): Promise<FileEntry> {
     const fullPath = this.resolvePath(remotePath);
-    const stats = await fsp.stat(fullPath);
+    return this.entryFromStats(remotePath, fullPath, await fsp.stat(fullPath));
+  }
+
+  async lstat(remotePath: string): Promise<FileEntry> {
+    const fullPath = this.resolvePath(remotePath);
+    return this.entryFromStats(remotePath, fullPath, await fsp.lstat(fullPath));
+  }
+
+  private entryFromStats(remotePath: string, fullPath: string, stats: fs.Stats): FileEntry {
     const isDir = stats.isDirectory();
+    const isSymlink = stats.isSymbolicLink();
     const name = path.basename(fullPath) || fullPath;
 
     return {
@@ -216,7 +225,8 @@ export class LocalStorageProvider extends BaseStorageProvider {
       path: remotePath,
       size: stats.size,
       isDirectory: isDir,
-      isSpecial: !isDir && !stats.isFile(),
+      ...(isSymlink ? { isSymlink } : {}),
+      isSpecial: !isDir && !isSymlink && !stats.isFile(),
       mtime: formatDate(stats.mtime),
       mtimeMs: stats.mtime.getTime(),
       mimeType: isDir ? undefined : getMimeType(name),
