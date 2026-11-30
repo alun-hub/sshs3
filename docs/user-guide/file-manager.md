@@ -82,6 +82,7 @@ flowchart LR
 - **Default Action:** Configure your preferred collision policy under *Settings → Files & Storage*.
 - **A Failed or Cancelled Transfer Keeps Your Original:** sshs3 only removes a partly written target when the transfer had already opened (and so replaced) it. A transfer that fails or is cancelled before that leaves an existing file untouched. A size or checksum mismatch after a complete write still removes the bad copy.
 - **Same File:** Copying a file onto itself is refused ("Source and target are the same file"), including through a hard link or symbolic link on a local disk. **Rename** still copies into the same folder as a duplicate.
+- **Broken Symbolic Links at the Destination:** On a local disk or over SFTP, a link that leads nowhere (or loops) counts as a taken name: **Skip** and **Rename** work as usual, while **Overwrite** fails with a message naming the link, so nothing is created wherever it points. In a folder copy only that file fails. A link to an existing file is written through when you choose **Overwrite**.
 - **Special Files:** Named pipes (FIFOs), sockets and devices are skipped when copying folders, and a single one fails with "Not a regular file", instead of hanging the transfer.
 - **Write Errors on Close:** If the server reports a failed write only when the file is closed (disk full, quota), the transfer fails instead of looking successful.
 
