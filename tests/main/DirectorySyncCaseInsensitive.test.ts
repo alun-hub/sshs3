@@ -156,6 +156,30 @@ describe('directory sync onto a case-insensitive target', () => {
 
     expect(fs.readdirSync(outside)).toEqual([]);
   });
+
+  it.skipIf(process.platform === 'win32')('does not write through a broken target symlink that the source names in another case', async () => {
+    const outsideFile = path.join(tmp, 'new-file.txt');
+    fs.symlinkSync(outsideFile, path.join(targetDir, 'link'));
+    write(sourceDir, 'Link', 'from the source');
+
+    const { diff } = await mirror();
+
+    expect(fs.existsSync(outsideFile)).toBe(false);
+    expect(fs.readlinkSync(path.join(targetDir, 'link'))).toBe(outsideFile);
+    expect(diff.entries).toEqual([]);
+  });
+
+  it.skipIf(process.platform === 'win32')('compares and leaves alone a looping target symlink that the source names in another case', async () => {
+    fs.symlinkSync('link', path.join(targetDir, 'link'));
+    write(sourceDir, 'Link', 'from the source');
+
+    const { diff, result } = await mirror();
+
+    expect(diff.entries).toEqual([]);
+    expect(diff.skippedSymlinks.target).toEqual(['link']);
+    expect(result).toMatchObject({ copied: 0, deleted: 0, failed: 0 });
+    expect(fs.readlinkSync(path.join(targetDir, 'link'))).toBe('link');
+  });
 });
 
 describe('directory sync onto this machine’s own disk', () => {
