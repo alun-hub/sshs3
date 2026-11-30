@@ -30,7 +30,7 @@ flowchart LR
 
 ### System Requirements
 - **YubiKey with PIV support** for every member (YubiKey 4 or 5 series). Other smartcards (Gemalto, Thales, SafeNet, SITHS, etc.) cannot be used: Team Vault relies on `age-plugin-yubikey`, which communicates directly with the YubiKey's hardware management protocol rather than a generic PKCS#11/PIV middleware.
-- **Operating System:** Linux, Windows or macOS (Apple silicon, experimental). YubiKey 4 and 5 series keys work on all three.
+- **Operating System:** Linux, Windows or macOS (Apple silicon, experimental, macOS 14 or later). YubiKey 4 and 5 series keys work on all three.
 - **Smartcard Subsystem:** On Linux, `pcscd` must be installed and running on the host (the standard smartcard daemon already used for smartcard SSH authentication). Windows and macOS use their built-in smartcard service without extra installation.
 - **S3-Compatible Storage:** An S3-compatible bucket accessible by all team members (AWS S3, MinIO, Ceph, Wasabi, Cloudflare R2). SFTP is not supported as a Team Vault storage target.
 - **Vault File Size Limit (10 MB):** To protect members from remote denial-of-service (DoS) or memory exhaustion attacks via compromised S3 buckets, remote `vault.json` files exceeding 10 MB are strictly rejected with an error before download.
