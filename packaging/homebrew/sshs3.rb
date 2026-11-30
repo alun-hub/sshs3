@@ -16,8 +16,9 @@ cask "sshs3" do
 
   # Only Apple silicon: age-plugin-yubikey, which the app bundles, has no Intel build for macOS.
   depends_on arch: :arm64
-  # Electron 45 needs macOS 12 or later.
-  depends_on macos: :monterey
+  # Electron 45 builds the app for macOS 13 or later. Team Vault needs 14: the bundled age-plugin-yubikey is built
+  # for that, but the rest of the app works on 13.
+  depends_on macos: :ventura
 
   app "sshs3.app"
 
