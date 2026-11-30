@@ -5,6 +5,13 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.98.8] - 2026-11-30
+
+### Fixed
+- **Directory Sync no longer deletes a file whose name differs only in case.** On macOS and Windows disks, also over SFTP, `Readme.md` and `README.md` are one file: **Mirror** copied the source over it and then deleted it as extraneous. The two are now compared as one file. The target keeps its spelling, so a rename that only changes case is not carried over. On macOS the same applies to accented names that are encoded differently.
+- **Copying onto a broken symbolic link no longer creates a file outside the destination folder.** On local disks and over SFTP such a name now counts as taken: **Skip** and **Rename** work as usual, and **Overwrite** fails with a message naming the link.
+- **macOS:** the Homebrew cask now requires macOS 13, the oldest release the app starts on (it said 12). Team Vault needs macOS 14.
+
 ## [0.98.7] - 2026-11-29
 
 ### Added
