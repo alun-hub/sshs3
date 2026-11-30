@@ -114,6 +114,28 @@ describe('directory sync onto a case-insensitive target', () => {
     expect(diff.counts).toMatchObject({ new: 0, changed: 1, onlyTarget: 0 });
   });
 
+  it('treats a source file against a target folder in another case as a conflict, and deletes nothing in it', async () => {
+    write(sourceDir, 'notes', 'a file here');
+    write(targetDir, 'Notes/keep.txt', 'keep');
+
+    const { diff, result } = await mirror();
+
+    expect(diff.entries.map((e) => [e.status, e.relativePath])).toEqual([['conflict', 'notes']]);
+    expect(filesIn(targetDir)).toEqual({ 'Notes/keep.txt': 'keep' });
+    expect(result).toMatchObject({ copied: 0, deleted: 0, failed: 0 });
+  });
+
+  it('stops the comparison when it cannot tell whether two spellings are one file', async () => {
+    write(sourceDir, 'README.md', 'new content from the source');
+    write(targetDir, 'Readme.md', 'old');
+    const target = new CaseInsensitiveProvider(targetDir);
+    target.stat = async () => {
+      throw Object.assign(new Error('Permission denied'), { code: 'EACCES' });
+    };
+
+    await expect(computeDiff(new LocalStorageProvider('source'), sourceDir, target, targetDir)).rejects.toThrow('Permission denied');
+  });
+
   it.skipIf(process.platform === 'win32')('keeps a target folder that the source has as a symlink in another case', async () => {
     fs.symlinkSync(tmp, path.join(sourceDir, 'Link'));
     write(targetDir, 'link/keep.txt', 'keep');
