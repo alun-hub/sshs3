@@ -9,6 +9,9 @@ import type {
   TransferProgress,
 } from '../../shared/types/storage';
 import { settleTargetTouched, wasTargetTouched, whenTargetSettledLater } from '../storage/targetTouched';
+import { assertNotBrokenSymlink, pathExists } from './targetProbe';
+
+export { pathExists };
 
 /**
  * Controller to pause and resume streaming in TransferPipeline.
@@ -326,21 +329,6 @@ export function dirName(providerType: StorageType, filePath: string): string {
 }
 
 /**
- * Whether a path already exists on a storage provider.
- */
-export async function pathExists(
-  provider: IStorageProvider,
-  targetPath: string
-): Promise<boolean> {
-  try {
-    await provider.stat(targetPath);
-    return true;
-  } catch {
-    return false;
-  }
-}
-
-/**
  * Finds a sibling path that does not yet exist by appending " (1)", " (2)",
  * etc. before the file extension (e.g. "report.pdf" -> "report (1).pdf"),
  * used to resolve transfer conflicts with the "rename" policy.
@@ -462,6 +450,7 @@ async function executeTransferFile(options: TransferOptions): Promise<void> {
       fileName
     );
   }
+  await assertNotBrokenSymlink(options.targetProvider, resolvedTargetPath);
 
   let totalBytes = options.totalBytes;
   if (totalBytes === undefined || totalBytes < 0) {
