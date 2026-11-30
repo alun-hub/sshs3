@@ -353,9 +353,17 @@ export class SFTPStorageProvider extends BaseStorageProvider implements IStorage
   }
 
   async stat(remotePath: string): Promise<FileEntry> {
+    return this.describePath(remotePath, 'stat');
+  }
+
+  async lstat(remotePath: string): Promise<FileEntry> {
+    return this.describePath(remotePath, 'lstat');
+  }
+
+  private describePath(remotePath: string, request: 'stat' | 'lstat'): Promise<FileEntry> {
     return this.executeWithReconnect(async () => {
       const resolved = await this.resolveRemotePath(remotePath);
-      const stats = await this.client.stat(resolved);
+      const stats = await this.client[request](resolved);
       const isDir = Boolean(stats.isDirectory);
       const name = path.posix.basename(resolved) || resolved;
       const mtime = parseModifyTime(stats);

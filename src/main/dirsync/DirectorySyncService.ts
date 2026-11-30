@@ -20,10 +20,13 @@ function isNotFoundError(err: unknown): boolean {
 /** Target types whose file system may ignore case. S3 keys never do, and pods are Linux. */
 const CASE_INSENSITIVE_CAPABLE: ReadonlySet<StorageType> = new Set<StorageType>(['local', 'sftp']);
 
-/** Whether the provider finds anything at `fullPath`. Any other failure aborts: "no" could lead to a delete. */
+/**
+ * Whether the provider has an entry at `fullPath`. A symlink counts as itself and is never followed: a broken or
+ * looping link is there too. Any failure other than "not found" aborts: "no" could lead to a delete.
+ */
 async function pathExists(provider: IStorageProvider, fullPath: string): Promise<boolean> {
   try {
-    await provider.stat(fullPath);
+    await (provider.lstat ? provider.lstat(fullPath) : provider.stat(fullPath));
     return true;
   } catch (err) {
     if (isNotFoundError(err)) return false;

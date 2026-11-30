@@ -12,6 +12,7 @@ const {
   mockConnect,
   mockList,
   mockStat,
+  mockLstat,
   mockMkdir,
   mockRmdir,
   mockDelete,
@@ -30,6 +31,7 @@ const {
     mockConnect: vi.fn(),
     mockList: vi.fn(),
     mockStat: vi.fn(),
+    mockLstat: vi.fn(),
     mockMkdir: vi.fn(),
     mockRmdir: vi.fn(),
     mockDelete: vi.fn(),
@@ -59,6 +61,7 @@ vi.mock('../../src/main/storage/sftp/OpenSshSftpClientAdapter', () => {
     public connect = mockConnect;
     public list = mockList;
     public stat = mockStat;
+    public lstat = mockLstat;
     public mkdir = mockMkdir;
     public rmdir = mockRmdir;
     public delete = mockDelete;
@@ -289,6 +292,16 @@ describe('SFTPStorageProvider', () => {
       expect(entries).toHaveLength(1);
       expect(entries[0].isSymlink).toBe(true);
       expect(entries[0].isDirectory).toBe(false);
+    });
+
+    it('lstat describes a symlink itself and does not follow it', async () => {
+      mockLstat.mockResolvedValue({ size: 7, isDirectory: false, isSymlink: true });
+
+      const entry = await new SFTPStorageProvider(baseConfig).lstat('/folder/link');
+
+      expect(entry).toMatchObject({ name: 'link', path: '/folder/link', isSymlink: true });
+      expect(mockLstat).toHaveBeenCalledWith('/folder/link');
+      expect(mockStat).not.toHaveBeenCalled();
     });
 
     // M7 (code review 2026-11-03): a FIFO or device on the server must be flagged so transfers skip it

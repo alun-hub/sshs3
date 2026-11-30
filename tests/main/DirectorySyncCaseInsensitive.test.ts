@@ -129,7 +129,7 @@ describe('directory sync onto a case-insensitive target', () => {
     write(sourceDir, 'README.md', 'new content from the source');
     write(targetDir, 'Readme.md', 'old');
     const target = new CaseInsensitiveProvider(targetDir);
-    target.stat = async () => {
+    target.lstat = async () => {
       throw Object.assign(new Error('Permission denied'), { code: 'EACCES' });
     };
 
