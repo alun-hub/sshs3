@@ -587,6 +587,69 @@ describe('TerminalView Component', () => {
     selectionSpy.mockRestore();
   });
 
+  describe('right-click menu', () => {
+    afterEach(() => {
+      vi.restoreAllMocks();
+    });
+
+    async function openMenu(props: Record<string, unknown> = {}, selection = 'tail -f /var/log/syslog') {
+      const { Terminal } = await import('@xterm/xterm');
+      vi.spyOn(Terminal.prototype, 'getSelection').mockReturnValue(selection);
+      const selectAll = vi.spyOn(Terminal.prototype, 'selectAll').mockImplementation(() => {});
+      const paste = vi.spyOn(Terminal.prototype, 'paste').mockImplementation(() => {});
+      const writeText = vi.fn().mockResolvedValue(undefined);
+      const readText = vi.fn().mockResolvedValue('pwd');
+      Object.defineProperty(navigator, 'clipboard', { value: { writeText, readText }, configurable: true, writable: true });
+      render(<TerminalView config={sampleConfig} {...props} />);
+      await act(async () => {
+        await Promise.resolve();
+      });
+      fireEvent.contextMenu(screen.getByTestId('terminal-container'), { clientX: 30, clientY: 40 });
+      return { writeText, selectAll, paste };
+    }
+
+    it('offers Copy, Paste and Select all, also when copy on select is off', async () => {
+      const { writeText, selectAll, paste } = await openMenu();
+      expect(await screen.findByRole('menu', { name: 'Terminal actions' })).toBeInTheDocument();
+      expect(screen.queryByRole('menuitem', { name: /clipboard history/i })).not.toBeInTheDocument();
+
+      fireEvent.click(screen.getByRole('menuitem', { name: /^Copy/ }));
+      expect(writeText).toHaveBeenCalledWith('tail -f /var/log/syslog');
+      expect(screen.queryByRole('menu')).not.toBeInTheDocument();
+
+      fireEvent.contextMenu(screen.getByTestId('terminal-container'), { clientX: 30, clientY: 40 });
+      fireEvent.click(await screen.findByRole('menuitem', { name: /^Select all/ }));
+      expect(selectAll).toHaveBeenCalled();
+
+      fireEvent.contextMenu(screen.getByTestId('terminal-container'), { clientX: 30, clientY: 40 });
+      fireEvent.click(await screen.findByRole('menuitem', { name: /^Paste/ }));
+      await act(async () => {
+        await Promise.resolve();
+      });
+      expect(paste).toHaveBeenCalledWith('pwd');
+    });
+
+    it('disables Copy when nothing is selected', async () => {
+      await openMenu({}, '');
+      expect(await screen.findByRole('menuitem', { name: /^Copy/ })).toBeDisabled();
+    });
+
+    it('closes on Escape', async () => {
+      await openMenu();
+      const menu = await screen.findByRole('menu');
+      fireEvent.keyDown(menu, { key: 'Escape' });
+      expect(screen.queryByRole('menu')).not.toBeInTheDocument();
+    });
+
+    it('lists the clipboard history as a menu item when copy on select is on', async () => {
+      window.multissh.clipboardHistoryList = vi.fn().mockResolvedValue([]);
+      await openMenu({ copyOnSelect: true });
+      fireEvent.click(await screen.findByRole('menuitem', { name: /clipboard history/i }));
+      expect(screen.queryByRole('menu')).not.toBeInTheDocument();
+      expect(await screen.findByTestId('clipboard-history-modal')).toBeInTheDocument();
+    });
+  });
+
   it('suppresses hover card preview when pathHoverPreview is false', async () => {
     let capturedHandlers: any;
     const registerSpy = vi.spyOn(terminalLinksModule, 'registerTerminalLinks').mockImplementation((_term, handlers) => {
