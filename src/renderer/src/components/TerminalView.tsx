@@ -18,6 +18,7 @@ import {
 import { useTerminalPathHover } from '../lib/useTerminalPathHover';
 import { CommandOutputTracker, isAtEmptyPrompt } from '../lib/terminalOutput';
 import { useSudoRetry } from '../lib/useSudoRetry';
+import { copyToClipboard, isTerminalCopyKey, pasteFromClipboard as pasteFromClipboardText } from '../lib/terminalClipboard';
 import { isTerminalReply, printableInput } from '../lib/terminalInput';
 import { hasControlChars } from '../lib/shellSafety';
 import { IS_WINDOWS } from '../lib/platform';
@@ -608,33 +609,22 @@ export const TerminalView: React.FC<TerminalViewProps> = ({
 
     // Shift+Insert, Ctrl+Shift+V and middle-click paste from the system clipboard,
     // falling back to the most recent encrypted history entry if clipboard access is denied.
-    const pasteFromClipboard = (): void => {
-      const fallbackToHistory = (): void => {
-        if (!window.multissh?.clipboardHistoryList) return;
-        window.multissh
-          .clipboardHistoryList(historyScope())
-          .then((entries) => {
-            if (entries.length > 0) term.paste(entries[0].text);
-          })
-          .catch(() => {});
-      };
+    const pasteFromClipboard = (): void =>
+      pasteFromClipboardText(term.paste.bind(term), async () => {
+        const entries = await window.multissh?.clipboardHistoryList?.(historyScope());
+        return entries?.[0]?.text;
+      });
 
-      if (typeof navigator !== 'undefined' && navigator.clipboard?.readText) {
-        navigator.clipboard
-          .readText()
-          .then((text) => {
-            if (text) {
-              term.paste(text);
-            } else {
-              fallbackToHistory();
-            }
-          })
-          .catch(() => {
-            fallbackToHistory();
-          });
-      } else {
-        fallbackToHistory();
-      }
+    const copySelectionToClipboard = (): void => {
+      const selection = term.getSelection();
+      if (!selection) return;
+      void copyToClipboard(selection).then((ok) => {
+        if (!ok) return showNotice('Could not access the clipboard');
+        if (copyOnSelectRef.current) {
+          void window.multissh?.clipboardHistoryAdd(selection, hostKeyRef.current, hostLabelRef.current).catch(() => {});
+        }
+        showNotice(`Copied ${selection.length} character${selection.length === 1 ? '' : 's'}`);
+      });
     };
 
     const handleMiddleClick = (e: MouseEvent) => {
@@ -760,6 +750,12 @@ export const TerminalView: React.FC<TerminalViewProps> = ({
       }
       if (e.type === 'keydown' && e.key === 'Escape' && pathHoverRef.current.dismissCardOnEscape()) {
         e.preventDefault();
+        return false;
+      }
+      // Copy: Ctrl+Shift+C (Cmd+Shift+C on macOS) and Ctrl+Insert. Plain Ctrl+C stays the shell's interrupt.
+      if (e.type === 'keydown' && isTerminalCopyKey(e)) {
+        e.preventDefault();
+        copySelectionToClipboard();
         return false;
       }
       if (
