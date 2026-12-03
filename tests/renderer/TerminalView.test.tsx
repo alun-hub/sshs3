@@ -647,6 +647,20 @@ describe('TerminalView Component', () => {
       expect(screen.queryByRole('menu')).not.toBeInTheDocument();
     });
 
+    it('closes on Tab and Shift+Tab and gives the focus back to the terminal', async () => {
+      const { Terminal } = await import('@xterm/xterm');
+      const focus = vi.spyOn(Terminal.prototype, 'focus').mockImplementation(() => {});
+      await openMenu();
+      for (const shiftKey of [false, true]) {
+        fireEvent.contextMenu(screen.getByTestId('terminal-container'), { clientX: 30, clientY: 40 });
+        const menu = await screen.findByRole('menu', { name: 'Terminal actions' });
+        focus.mockClear();
+        fireEvent.keyDown(menu, { key: 'Tab', shiftKey });
+        expect(screen.queryByRole('menu')).not.toBeInTheDocument();
+        expect(focus).toHaveBeenCalled();
+      }
+    });
+
     it('lists the clipboard history as a menu item when copy on select is on', async () => {
       window.multissh.clipboardHistoryList = vi.fn().mockResolvedValue([]);
       await openMenu({ copyOnSelect: true });
