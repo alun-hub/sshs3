@@ -52,6 +52,12 @@ export const TerminalContextMenu: React.FC<TerminalContextMenuProps> = ({ x, y, 
       onClose();
       return;
     }
+    // Like a native menu: Tab leaves it, so it cannot stay open over the terminal with the focus somewhere else.
+    if (e.key === 'Tab') {
+      e.preventDefault();
+      onClose();
+      return;
+    }
     if (e.key !== 'ArrowDown' && e.key !== 'ArrowUp') return;
     e.preventDefault();
     const items = Array.from(menuRef.current?.querySelectorAll<HTMLButtonElement>('button:not(:disabled)') ?? []);
