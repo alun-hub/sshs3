@@ -185,6 +185,9 @@ export const TerminalSettingsSection: React.FC<{ form: SettingsForm }> = ({ form
         />
         <span className="text-xs text-txt-primary">Copy text automatically on selection</span>
       </label>
+      <p className="text-xs text-txt-muted pl-6">
+        Without it, {IS_MAC ? '⇧⌘C' : 'Ctrl+Shift+C'} or Ctrl+Insert copies the selection.
+      </p>
       <p className="text-xs text-txt-muted -mt-1 pl-6">
         Selections are kept in an encrypted history. {IS_MAC ? '⇧⌘V' : 'Ctrl+Shift+V'}, Shift+Insert and middle-click paste from the clipboard;
         right-click opens the full history.
