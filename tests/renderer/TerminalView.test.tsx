@@ -602,7 +602,7 @@ describe('TerminalView Component', () => {
       const writeText = vi.fn().mockResolvedValue(undefined);
       const readText = vi.fn().mockResolvedValue('pwd');
       Object.defineProperty(navigator, 'clipboard', { value: { writeText, readText }, configurable: true, writable: true });
-      render(
+      const { rerender } = render(
         <ConfirmProvider>
           <TerminalView config={sampleConfig} {...props} />
         </ConfirmProvider>
@@ -611,7 +611,7 @@ describe('TerminalView Component', () => {
         await Promise.resolve();
       });
       fireEvent.contextMenu(screen.getByTestId('terminal-container'), { clientX: 30, clientY: 40 });
-      return { writeText, selectAll, paste };
+      return { writeText, selectAll, paste, rerender };
     }
 
     it('offers Copy, Paste and Select all, also when copy on select is off', async () => {
@@ -653,6 +653,22 @@ describe('TerminalView Component', () => {
       fireEvent.click(await screen.findByRole('menuitem', { name: /clipboard history/i }));
       expect(screen.queryByRole('menu')).not.toBeInTheDocument();
       expect(await screen.findByTestId('clipboard-history-modal')).toBeInTheDocument();
+    });
+
+    it('keeps keyboard focus on the navigated item when TerminalView re-renders', async () => {
+      const { rerender } = await openMenu({ fontSize: 13 });
+      const menu = await screen.findByRole('menu', { name: 'Terminal actions' });
+      const pasteItem = screen.getByRole('menuitem', { name: /^Paste/ });
+
+      fireEvent.keyDown(menu, { key: 'ArrowDown' });
+      expect(pasteItem).toHaveFocus();
+
+      rerender(
+        <ConfirmProvider>
+          <TerminalView config={sampleConfig} fontSize={14} />
+        </ConfirmProvider>
+      );
+      expect(pasteItem).toHaveFocus();
     });
   });
 

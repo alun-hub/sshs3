@@ -11,6 +11,10 @@ export function useTerminalContextMenu(termRef: React.RefObject<Terminal | null>
   const [menu, setMenu] = useState<{ x: number; y: number; hasSelection: boolean } | null>(null);
   const actionsRef = useRef<(action: TerminalMenuAction) => void>(() => {});
   const open = useCallback((x: number, y: number, hasSelection: boolean) => setMenu({ x, y, hasSelection }), []);
+  const close = useCallback(() => {
+    setMenu(null);
+    termRef.current?.focus();
+  }, [termRef]);
   const element = menu && (
     <TerminalContextMenu
       {...menu}
@@ -21,10 +25,7 @@ export function useTerminalContextMenu(termRef: React.RefObject<Terminal | null>
         if (action !== 'history') termRef.current?.focus();
         actionsRef.current(action);
       }}
-      onClose={() => {
-        setMenu(null);
-        termRef.current?.focus();
-      }}
+      onClose={close}
     />
   );
   return { element, open, actionsRef };

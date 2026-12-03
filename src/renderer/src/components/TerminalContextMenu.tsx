@@ -35,6 +35,9 @@ export const TerminalContextMenu: React.FC<TerminalContextMenuProps> = ({ x, y, 
 
   useEffect(() => {
     menuRef.current?.querySelector<HTMLButtonElement>('button:not(:disabled)')?.focus();
+  }, []);
+
+  useEffect(() => {
     const onMouseDown = (e: MouseEvent) => {
       if (menuRef.current && !menuRef.current.contains(e.target as Node)) onClose();
     };
@@ -54,7 +57,7 @@ export const TerminalContextMenu: React.FC<TerminalContextMenuProps> = ({ x, y, 
     const items = Array.from(menuRef.current?.querySelectorAll<HTMLButtonElement>('button:not(:disabled)') ?? []);
     if (items.length === 0) return;
     const index = items.indexOf(document.activeElement as HTMLButtonElement);
-    const next = e.key === 'ArrowDown' ? (index + 1) % items.length : (index - 1 + items.length) % items.length;
+    const next = e.key === 'ArrowDown' ? (index + 1) % items.length : index <= 0 ? items.length - 1 : index - 1;
     items[next].focus();
   };
 
