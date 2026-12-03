@@ -184,8 +184,9 @@ Hold <kbd>Ctrl</kbd> (<kbd>Cmd</kbd> on macOS) and click:
 
 ### 5.4 Encrypted Clipboard History (<kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>R</kbd>)
 - When *Copy text automatically on selection* is active, copied strings are stored in an encrypted ring buffer.
-- Press <kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>R</kbd> or right-click to search and paste previous clippings (<kbd>Up</kbd>/<kbd>Down</kbd> to navigate, <kbd>Enter</kbd> to paste).
+- Press <kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>R</kbd>, or right-click and choose **Clipboard history…**, to search and paste previous clippings (<kbd>Up</kbd>/<kbd>Down</kbd> to navigate, <kbd>Enter</kbd> to paste).
 - <kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>V</kbd>, <kbd>Shift</kbd>+<kbd>Insert</kbd>, and middle-click paste directly.
+- Right-click also offers **Copy**, **Paste** and **Select all**, with or without automatic copying. <kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>C</kbd> and <kbd>Ctrl</kbd>+<kbd>Insert</kbd> copy the selection; plain <kbd>Ctrl</kbd>+<kbd>C</kbd> still interrupts the running command.
 - Encrypted at rest via OS Keyring (`safeStorage`). If the OS keyring is unavailable, history is retained in volatile memory only. Can be scoped per connection or configured to purge on application exit.
 
 ### 5.5 Saved Snippets Palette (<kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>L</kbd>)

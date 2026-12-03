@@ -22,6 +22,7 @@ import { copyToClipboard, isTerminalCopyKey, pasteFromClipboard as pasteFromClip
 import { isTerminalReply, printableInput } from '../lib/terminalInput';
 import { hasControlChars } from '../lib/shellSafety';
 import { IS_WINDOWS } from '../lib/platform';
+import { useTerminalContextMenu } from '../lib/useTerminalContextMenu';
 import { SudoRetryPrompt } from './SudoRetryPrompt';
 import { TERMINAL_ACTION_EVENT, type TerminalAction } from '../lib/terminalActionEvents';
 import { SnippetPaletteModal } from './SnippetPaletteModal';
@@ -300,6 +301,7 @@ export const TerminalView: React.FC<TerminalViewProps> = ({
   const [searchResults, setSearchResults] = useState<{ index: number; count: number } | null>(null);
   const [snippetsOpen, setSnippetsOpen] = useState(false);
   const [historyOpen, setHistoryOpen] = useState(false);
+  const terminalMenu = useTerminalContextMenu(termRef, copyOnSelect);
   const [copyNotice, setCopyNotice] = useState<string | null>(null);
   const notifyTimerRef = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
   const notify = useCallback((message: string, durationMs = 2000) => {
@@ -615,16 +617,18 @@ export const TerminalView: React.FC<TerminalViewProps> = ({
         return entries?.[0]?.text;
       });
 
-    const copySelectionToClipboard = (): void => {
-      const selection = term.getSelection();
-      if (!selection) return;
-      void copyToClipboard(selection).then((ok) => {
+    const copyText = (text: string, done: string): void => {
+      void copyToClipboard(text).then((ok) => {
         if (!ok) return showNotice('Could not access the clipboard');
         if (copyOnSelectRef.current) {
-          void window.multissh?.clipboardHistoryAdd(selection, hostKeyRef.current, hostLabelRef.current).catch(() => {});
+          void window.multissh?.clipboardHistoryAdd(text, hostKeyRef.current, hostLabelRef.current).catch(() => {});
         }
-        showNotice(`Copied ${selection.length} character${selection.length === 1 ? '' : 's'}`);
+        showNotice(done);
       });
+    };
+    const copySelectionToClipboard = (): void => {
+      const selection = term.getSelection();
+      if (selection) copyText(selection, `Copied ${selection.length} character${selection.length === 1 ? '' : 's'}`);
     };
 
     const handleMiddleClick = (e: MouseEvent) => {
@@ -638,9 +642,14 @@ export const TerminalView: React.FC<TerminalViewProps> = ({
     container.addEventListener('auxclick', handleMiddleClick, true);
 
     const handleContextMenu = (e: MouseEvent) => {
-      if (!copyOnSelectRef.current) return;
       e.preventDefault();
-      setHistoryOpen(true);
+      terminalMenu.open(e.clientX, e.clientY, term.hasSelection());
+    };
+    terminalMenu.actionsRef.current = (action) => {
+      if (action === 'copy') copySelectionToClipboard();
+      else if (action === 'paste') pasteFromClipboard();
+      else if (action === 'selectAll') term.selectAll();
+      else setHistoryOpen(true);
     };
     // Keyboard shortcut (dispatched by App): only the terminal that currently has focus reacts.
     const handleOpenHistory = () => {
@@ -699,14 +708,7 @@ export const TerminalView: React.FC<TerminalViewProps> = ({
         return;
       }
       const lines = output.split('\n').length;
-      (navigator.clipboard ? navigator.clipboard.writeText(output) : Promise.reject(new Error('no clipboard')))
-        .then(() => {
-          if (copyOnSelectRef.current) {
-            void window.multissh?.clipboardHistoryAdd(output, hostKeyRef.current, hostLabelRef.current).catch(() => {});
-          }
-          showNotice(`Copied last output (${lines} line${lines === 1 ? '' : 's'})`);
-        })
-        .catch(() => showNotice('Could not access the clipboard'));
+      copyText(output, `Copied last output (${lines} line${lines === 1 ? '' : 's'})`);
     };
 
     window.addEventListener(TERMINAL_ACTION_EVENT, handleTerminalAction);
@@ -1250,6 +1252,8 @@ export const TerminalView: React.FC<TerminalViewProps> = ({
           }}
         />
       )}
+
+      {terminalMenu.element}
 
       {historyOpen && (
         <ClipboardHistoryModal
