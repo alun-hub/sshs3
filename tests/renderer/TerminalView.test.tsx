@@ -547,6 +547,46 @@ describe('TerminalView Component', () => {
     pasteSpy.mockRestore();
   });
 
+  it('copies the terminal selection on Ctrl+Shift+C and Ctrl+Insert without sending anything to the shell', async () => {
+    let capturedKeyHandler: any = null;
+    const { Terminal } = await import('@xterm/xterm');
+    const selectionSpy = vi.spyOn(Terminal.prototype, 'getSelection').mockReturnValue('ls -la /var/log');
+    const attachSpy = vi.spyOn(Terminal.prototype, 'attachCustomKeyEventHandler').mockImplementation(function (this: any, handler: any) {
+      capturedKeyHandler = handler;
+    });
+    const writeText = vi.fn().mockResolvedValue(undefined);
+    Object.defineProperty(navigator, 'clipboard', { value: { writeText }, configurable: true, writable: true });
+
+    render(<TerminalView config={sampleConfig} />);
+    await act(async () => {
+      await Promise.resolve();
+    });
+
+    const ctrlShiftC = { type: 'keydown', ctrlKey: true, shiftKey: true, key: 'C', code: 'KeyC', preventDefault: vi.fn() };
+    expect(capturedKeyHandler(ctrlShiftC)).toBe(false);
+    expect(ctrlShiftC.preventDefault).toHaveBeenCalled();
+    expect(writeText).toHaveBeenCalledWith('ls -la /var/log');
+
+    writeText.mockClear();
+    const ctrlInsert = { type: 'keydown', ctrlKey: true, shiftKey: false, key: 'Insert', code: 'Insert', preventDefault: vi.fn() };
+    expect(capturedKeyHandler(ctrlInsert)).toBe(false);
+    expect(writeText).toHaveBeenCalledWith('ls -la /var/log');
+
+    // Plain Ctrl+C must still reach the shell (SIGINT).
+    writeText.mockClear();
+    const ctrlC = { type: 'keydown', ctrlKey: true, shiftKey: false, key: 'c', code: 'KeyC', preventDefault: vi.fn() };
+    expect(capturedKeyHandler(ctrlC)).toBe(true);
+    expect(writeText).not.toHaveBeenCalled();
+
+    // Nothing selected: the shortcut is still swallowed, but the clipboard is left alone.
+    selectionSpy.mockReturnValue('');
+    expect(capturedKeyHandler(ctrlShiftC)).toBe(false);
+    expect(writeText).not.toHaveBeenCalled();
+
+    attachSpy.mockRestore();
+    selectionSpy.mockRestore();
+  });
+
   it('suppresses hover card preview when pathHoverPreview is false', async () => {
     let capturedHandlers: any;
     const registerSpy = vi.spyOn(terminalLinksModule, 'registerTerminalLinks').mockImplementation((_term, handlers) => {
