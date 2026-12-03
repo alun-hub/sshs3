@@ -3,6 +3,7 @@ import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { render, screen, cleanup, act, fireEvent } from '@testing-library/react';
 import '@testing-library/jest-dom/vitest';
 import type { SSHConnectionConfig } from '../../src/shared/types/ssh';
+import { ConfirmProvider } from '../../src/renderer/src/components/ConfirmDialog';
 import { TerminalView } from '../../src/renderer/src/components/TerminalView';
 import * as terminalLinksModule from '../../src/renderer/src/lib/terminalLinks';
 
@@ -595,12 +596,17 @@ describe('TerminalView Component', () => {
     async function openMenu(props: Record<string, unknown> = {}, selection = 'tail -f /var/log/syslog') {
       const { Terminal } = await import('@xterm/xterm');
       vi.spyOn(Terminal.prototype, 'getSelection').mockReturnValue(selection);
+      vi.spyOn(Terminal.prototype, 'hasSelection').mockReturnValue(selection !== '');
       const selectAll = vi.spyOn(Terminal.prototype, 'selectAll').mockImplementation(() => {});
       const paste = vi.spyOn(Terminal.prototype, 'paste').mockImplementation(() => {});
       const writeText = vi.fn().mockResolvedValue(undefined);
       const readText = vi.fn().mockResolvedValue('pwd');
       Object.defineProperty(navigator, 'clipboard', { value: { writeText, readText }, configurable: true, writable: true });
-      render(<TerminalView config={sampleConfig} {...props} />);
+      render(
+        <ConfirmProvider>
+          <TerminalView config={sampleConfig} {...props} />
+        </ConfirmProvider>
+      );
       await act(async () => {
         await Promise.resolve();
       });
