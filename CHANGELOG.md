@@ -5,6 +5,18 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.98.9] - 2026-12-03
+
+### Added
+- **Copy the terminal selection from the keyboard:** `Ctrl+Shift+C` (`⇧⌘C` on macOS) and `Ctrl+Insert` copy the selection, with or without *Copy text automatically on selection*. Plain `Ctrl+C` still interrupts the running command. A "Copied N characters" notice confirms, and with copy on select on the text also goes into the clipboard history.
+- **Right-click menu in the terminal:** **Copy**, **Paste**, **Select all** and, with copy on select on, **Clipboard history…**. Arrow keys move through it, `Enter` runs an item, and `Escape` or `Tab` closes it and returns to the terminal.
+
+### Changed
+- Right-click in the terminal opens the menu. Before, it did nothing with copy on select off, and opened the clipboard history directly with it on; the history is now one item in the menu (`Ctrl+Shift+R` is unchanged).
+
+### Security
+- Dependencies: `cross-spawn` (critical) and `ws` (high) updated in the lockfile. `tar` 7.x, used only by the build tooling (`electron-builder`, `node-gyp`), still has open advisories; the fix needs `tar` 8, which `node-gyp` does not support yet. It is not part of the packaged app.
+
 ## [0.98.8] - 2026-11-30
 
 ### Fixed
