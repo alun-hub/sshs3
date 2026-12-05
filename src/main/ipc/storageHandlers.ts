@@ -37,10 +37,41 @@ function baseName(p: string): string {
   return p.slice(Math.max(p.lastIndexOf('/'), p.lastIndexOf('\\')) + 1);
 }
 
+/**
+ * The login secrets a connect request carries, as one string; undefined when it carries none. A terminal connects
+ * the same provider id from a whole profile that holds no secret, and the pane and the terminal describe the same
+ * host with different fields, so only a secret that is sent and differs counts as a change.
+ */
+function connectCredential(config: StorageConnectConfig): string | undefined {
+  const parts =
+    config.type === 'sftp'
+      ? [config.sftpConfig?.password, config.sftpConfig?.passphrase]
+      : config.type === 's3'
+        ? [config.s3Config?.accessKeyId, config.s3Config?.secretAccessKey, config.s3Config?.sessionToken]
+        : [];
+  return parts.some(Boolean) ? JSON.stringify(parts.map((part) => part ?? '')) : undefined;
+}
+
 export function registerStorageHandlers(bridge: StorageHost): void {
+  /**
+   * The login secrets each provider id was created or last replaced with. A provider connects lazily, so a wrong
+   * password only shows on the first listing; a connect that then sends a different secret must not be answered
+   * with the connection that still holds the old one.
+   */
+  const connectCredentials = new Map<string, string | undefined>();
+
   bridge.registerHandler(
     IPC_CHANNELS.STORAGE_CONNECT,
     async (_event, config: StorageConnectConfig) => {
+      const credential = connectCredential(config);
+      const existed = bridge.storageRegistry.has(config.id);
+      const replace = existed && credential !== undefined && credential !== connectCredentials.get(config.id);
+      if (replace) {
+        // Same teardown as STORAGE_DISCONNECT, finished before the new connection is resolved and prepared below
+        // (the old agent and the new one use the same card).
+        await bridge.storageRegistry.disconnect(config.id);
+        await bridge.smartcard.cleanupSmartcardSessionAgent(config.id).catch(() => undefined);
+      }
       let resolvedConfig = config;
       if (config.type === 'sftp') {
         // A startup unlock error does not block a background connect.
@@ -90,6 +121,7 @@ export function registerStorageHandlers(bridge: StorageHost): void {
             )
           : undefined;
       await bridge.storageRegistry.getOrCreate(resolvedConfig, { controlPath: terminalControlPath });
+      if (!existed || replace) connectCredentials.set(config.id, credential);
       return { id: config.id };
     }
   );
@@ -98,6 +130,7 @@ export function registerStorageHandlers(bridge: StorageHost): void {
     IPC_CHANNELS.STORAGE_DISCONNECT,
     async (_event, providerId: string) => {
       await bridge.storageRegistry.disconnect(providerId);
+      connectCredentials.delete(providerId);
       void bridge.smartcard.cleanupSmartcardSessionAgent(providerId);
     }
   );
