@@ -19,6 +19,8 @@ export interface RunningApp {
   page: Page;
   /** URLs the app asked the OS to open. `shell.openExternal` is replaced, so nothing really opens. */
   openedUrls: () => Promise<string[]>;
+  /** Everything the app process wrote to stdout/stderr so far; attached to the report when a test fails. */
+  output: () => string;
   close: () => Promise<void>;
 }
 
@@ -47,6 +49,9 @@ export async function launchApp(sandbox: Sandbox): Promise<RunningApp> {
       SSHS3_DISABLE_UPDATES: '1',
     },
   });
+  let output = '';
+  app.process().stdout?.on('data', (chunk: Buffer) => (output += chunk.toString()));
+  app.process().stderr?.on('data', (chunk: Buffer) => (output += chunk.toString()));
   await app.evaluate(({ shell }) => {
     const opened: string[] = [];
     (globalThis as { __e2eOpened?: string[] }).__e2eOpened = opened;
@@ -66,6 +71,7 @@ export async function launchApp(sandbox: Sandbox): Promise<RunningApp> {
     app,
     page,
     openedUrls: () => app.evaluate(() => (globalThis as { __e2eOpened?: string[] }).__e2eOpened ?? []),
+    output: () => output,
     close: () => app.close(),
   };
 }
@@ -83,14 +89,22 @@ export const test = base.extend<Fixtures>({
     await use(sandbox);
     rmSync(sandbox.root, { recursive: true, force: true });
   },
-  launch: async ({ sandbox }, use) => {
+  launch: async ({ sandbox }, use, testInfo) => {
     const started: RunningApp[] = [];
     await use(async (box = sandbox) => {
       const running = await launchApp(box);
       started.push(running);
       return running;
     });
-    for (const running of started) await running.close().catch(() => undefined);
+    for (const [index, running] of started.entries()) {
+      if (testInfo.status !== testInfo.expectedStatus) {
+        const screenText = await running.page.locator('body').innerText({ timeout: 2000 }).catch(() => '(page not readable)');
+        const rows = await running.page.locator('.xterm-rows').allInnerTexts().catch(() => []);
+        await testInfo.attach(`app-${index}-output.txt`, { body: running.output() || '(no output)', contentType: 'text/plain' });
+        await testInfo.attach(`app-${index}-page-text.txt`, { body: `${screenText}\n--- xterm rows ---\n${rows.join('\n')}`, contentType: 'text/plain' });
+      }
+      await running.close().catch(() => undefined);
+    }
   },
 });
 
