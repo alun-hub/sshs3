@@ -175,10 +175,6 @@ jobs:
       - name: Build
         run: npm run build
 
-      - name: Diagnose shell spawn (temporary)
-        run: bash tests/e2e-ui/diag-shell.sh
-        continue-on-error: true
-
       # Playwright drives the Electron binary from node_modules, so no browser download is needed.
       - name: Run E2E tests
         run: xvfb-run --auto-servernum npm run test:e2e
