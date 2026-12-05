@@ -105,3 +105,53 @@ jobs:
       - name: Headless Smoke Test
         if: runner.os == 'Linux'
         run: xvfb-run --auto-servernum npm run test:smoke
+
+  verify-fix:
+    name: Verify Fix (advisory)
+    if: github.event_name == 'pull_request' && startsWith(github.event.pull_request.title, 'fix')
+    runs-on: ubuntu-24.04
+    continue-on-error: true
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+          ref: ${{ github.event.pull_request.head.sha }}
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v7
+        with:
+          node-version-file: '.nvmrc'
+          cache: 'npm'
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Run verify-fix
+        env:
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+        run: |
+          set +e
+          node scripts/verify-fix.mjs "${BASE_SHA}...${HEAD_SHA}" > verify-fix-report.json
+          EXIT_CODE=$?
+          cat verify-fix-report.json
+          node -e '
+            const fs = require("node:fs");
+            const r = JSON.parse(fs.readFileSync("verify-fix-report.json", "utf8"));
+            const lines = [
+              "### verify-fix (advisory)",
+              `- **Verdict:** \`${r.verdict}\` (${r.verdictSv})`,
+              `- **Reason:** \`${r.reason}\``,
+              `- **Changed source files (${r.changedSourceFiles.length}):** ${r.changedSourceFiles.map((f) => "`" + f + "`").join(", ") || "none"}`,
+              `- **Changed test files (${r.changedTestFiles.length}):** ${r.changedTestFiles.map((f) => "`" + f + "`").join(", ") || "none"}`,
+            ];
+            if (r.warnings?.length) {
+              lines.push("- **Warnings (mocked changed modules):**");
+              for (const w of r.warnings) {
+                lines.push(`  - \`${w.testFile}\` mocks \`${w.mockedSpecifier}\` (\`${w.matchedSourceFile}\`)`);
+              }
+            }
+            fs.appendFileSync(process.env.GITHUB_STEP_SUMMARY, lines.join("\n") + "\n");
+          '
+          exit "$EXIT_CODE"
