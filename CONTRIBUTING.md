@@ -58,7 +58,7 @@ Feature requests are very welcome! Please use our [Feature Request Template](.gi
 
 2. **Install dependencies**:
    ```bash
-   npm install
+   npm ci
    ```
 
 3. **Start development mode**:
@@ -100,16 +100,15 @@ We adhere to the [Conventional Commits](https://www.conventionalcommits.org/) sp
 
 ### Linting & Formatting
 
-Always ensure your code passes static checks before opening a pull request:
+Always ensure your code passes static checks and tests before opening a pull request:
 
 ```bash
-# Verify TypeScript types
+# Run the full verification suite (typecheck, lint, tests with coverage, build)
+npm run verify
+
+# Or run individual checks:
 npm run typecheck
-
-# Run ESLint
 npm run lint
-
-# Run all automated tests
 npm run test
 ```
 
@@ -130,7 +129,7 @@ npm run package:win        # Windows (needs a Windows build environment)
 #### Building on Windows
 - `node-pty` and `pkcs11js` are native modules. A full rebuild needs **Python** and the **Visual C++ build tools**; without them `electron-builder` stops at `Could not find any Python installation to use`.
 - `node-pty` ships prebuilt Windows binaries, so `npx electron-builder --win --config.npmRebuild=false` works, but `pkcs11js` is then *not* built. Smartcard certificate details fall back to OpenSC's `pkcs11-tool.exe` (see the Windows page of the user guide).
-- `npm install --ignore-scripts` skips these native builds too.
+- `npm ci --ignore-scripts` skips these native builds too.
 
 ### Automated Releases
 
@@ -150,7 +149,7 @@ npm run deploy
    git checkout -b feat/my-new-feature
    ```
 2. Implement your changes, adding automated unit or integration tests wherever applicable.
-3. Verify that `npm run typecheck`, `npm run lint`, and `npm run test` pass with 0 errors.
+3. Verify that `npm run verify` (typecheck, lint, tests with coverage, and build) passes with 0 errors and 0 warnings.
 4. Push your branch to your fork and submit a Pull Request to `master`.
 5. Fill out the [Pull Request Template](.github/pull_request_template.md) describing the changes, tests performed, and any related issues.
 6. Address review comments promptly. Once approved and CI checks pass, your changes will be merged!

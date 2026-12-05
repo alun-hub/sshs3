@@ -16,18 +16,27 @@ Fixes #(issue)
 ## Areas Affected
 
 - [ ] SSH / PTY Terminal & Askpass
+- [ ] IPC / Preload
 - [ ] File Manager & Storage Providers (Local / SFTP / S3)
 - [ ] Transfer Pipeline & Transfer Queue
 - [ ] Smartcard / PKCS#11 Detection
+- [ ] Team Vault / Profile Sync
+- [ ] AWS (SSM / Identity Center)
+- [ ] Kubernetes (K8s)
+- [ ] Git
 - [ ] UI / Styling / React Components
 - [ ] Build / Packaging / Electron configuration
+
+## Review Context
+
+- **Where does the input come from?** <!-- e.g., local user, remote server, synced profile, Team Vault member, N/A -->
+- **Does this change remove or restrict any existing feature?** <!-- No, or explain in plain language what changes for the user -->
+- **Have you searched for the same pattern elsewhere in the codebase?** <!-- Sibling occurrences fixed, listed, or N/A -->
 
 ## Verification Checklist
 
 - [ ] My code follows the project's coding standards.
-- [ ] I have executed `npm run typecheck` and verified 0 TypeScript errors.
-- [ ] I have executed `npm run lint` and verified 0 ESLint warnings/errors.
-- [ ] I have run `npm run test` and all existing & new unit tests pass.
+- [ ] I have executed `npm run verify` (typecheck, lint, tests with coverage, and build) and verified 0 errors and 0 warnings.
 - [ ] I have added appropriate automated tests for any new behavior or bug fixes.
 - [ ] User documentation in `docs/user-guide/` has been updated (if user-facing change).
 - [ ] Any public documentation or architectural changes have been updated.

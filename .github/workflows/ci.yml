@@ -25,10 +25,22 @@ jobs:
       - name: Checkout repository
         uses: actions/checkout@v7
 
+      - name: Reject internal files
+        if: runner.os == 'Linux'
+        run: |
+          set -euo pipefail
+          FILES=$(git -c core.quotepath=false ls-files)
+          BAD=$(printf '%s\n' "$FILES" | grep -E '(^|/)(CLAUDE|GEMINI|AGENTS)\.md$|(^|/)\.(claude|gemini|agents)/|^docs/[^/]*plan[^/]*\.md$|^docs/audit/|(^|/)todo\.md$' || true)
+          if [ -n "$BAD" ]; then
+            echo "::error::Internal files must not be committed:"
+            printf '%s\n' "$BAD"
+            exit 1
+          fi
+
       - name: Setup Node.js
         uses: actions/setup-node@v7
         with:
-          node-version: 22
+          node-version-file: '.nvmrc'
           cache: 'npm'
 
       - name: Start Windows OpenSSH Agent
@@ -68,21 +80,26 @@ jobs:
           Copy-Item "age-extract/age/age.exe", "age-extract/age/age-keygen.exe" "build-resources/age/win/"
           Remove-Item -Recurse -Force "age-extract", "age.zip"
 
+      # Linux runs the full verify script (typecheck, lint, test:coverage, build).
+      # Windows runs the same checks without coverage thresholds because POSIX-only tests skip on win32.
+      - name: Verify (typecheck, lint, test:coverage, build)
+        if: runner.os == 'Linux'
+        run: npm run verify
+
       - name: Typecheck
+        if: runner.os != 'Linux'
         run: npm run typecheck
 
       - name: Lint
+        if: runner.os != 'Linux'
         run: npm run lint
 
       - name: Run Tests
         if: runner.os != 'Linux'
         run: npm run test
 
-      - name: Run Tests with coverage thresholds
-        if: runner.os == 'Linux'
-        run: npm run test:coverage
-
       - name: Build
+        if: runner.os != 'Linux'
         run: npm run build
 
       - name: Headless Smoke Test
