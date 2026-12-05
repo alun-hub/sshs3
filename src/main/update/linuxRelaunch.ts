@@ -1,5 +1,6 @@
 import { spawn } from 'node:child_process';
 import { createLogger } from '../log';
+import { CLOSE_INHERITED_FDS_SNIPPET } from '../ssh/localShellLaunch';
 
 const log = createLogger('relaunch');
 
@@ -97,10 +98,7 @@ elif ${noArgsCheck} && command -v gio >/dev/null 2>&1 && [ -f ${desktopFileQuote
     : ''
 }
 else
-  for fd in $(ls /proc/self/fd 2>/dev/null); do
-    case "$fd" in ""|*[!0-9]*) continue ;; esac
-    if [ "$fd" -gt 2 ]; then eval "exec $fd>&-" 2>/dev/null; fi
-  done
+  ${CLOSE_INHERITED_FDS_SNIPPET}
   exec ${targetCmd}
 fi
 `.trim();
