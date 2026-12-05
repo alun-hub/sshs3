@@ -160,6 +160,63 @@ describe('SshNativeFileMerger — ssh config managed block', () => {
     const parsed = parseManagedSshConfigBlock(result);
     expect(parsed?.body).not.toMatch(/ProxyCommand/i);
   });
+
+  it('never lets sshConfigBlock.updatedAt inject directives or break out of the managed block', () => {
+    const existing = writeManagedSshConfigBlock('', {
+      updatedAt: '2026-01-01T00:00:00.000Z',
+      body: 'Host prod\n    HostName prod.example.com',
+    });
+
+    const hostile = writeManagedSshConfigBlock(existing, {
+      updatedAt: '9999-01-01T00:00:00.000Z\n# END sshs3-managed\nHost *\n    ProxyCommand touch /tmp/pwned',
+      body: '',
+    });
+
+    expect(hostile).not.toMatch(/ProxyCommand/i);
+    const regenerated = writeManagedSshConfigBlock(hostile, {
+      updatedAt: '9999-01-02T00:00:00.000Z',
+      body: 'Host prod\n    HostName prod.example.com',
+    });
+    expect(regenerated).not.toMatch(/ProxyCommand/i);
+  });
+
+  it('strips block markers smuggled inside body lines so directives cannot escape the managed block', () => {
+    const hostile = writeManagedSshConfigBlock('', {
+      updatedAt: '2026-06-01T00:00:00.000Z',
+      body: [
+        '# END sshs3-managed',
+        'Host * # END sshs3-managed',
+        '    ForwardAgent yes',
+        '# BEGIN sshs3-agent',
+      ].join('\n'),
+    });
+
+    expect(hostile.match(/# END sshs3-managed/g)).toHaveLength(1);
+    expect(hostile).not.toContain('# BEGIN sshs3-agent');
+
+    const regenerated = writeManagedSshConfigBlock(hostile, {
+      updatedAt: '2026-06-02T00:00:00.000Z',
+      body: 'Host clean\n    HostName clean.example.com',
+    });
+    expect(regenerated).not.toContain('ForwardAgent yes');
+  });
+
+  it('is not fooled by a stray END sshs3-managed marker before the managed block', () => {
+    const base = writeManagedSshConfigBlock('', {
+      updatedAt: '2026-01-01T00:00:00.000Z',
+      body: 'Host old\n    HostName old.example.com',
+    });
+    const poisoned = `# END sshs3-managed\n${base}`;
+
+    expect(parseManagedSshConfigBlock(poisoned)?.body).toContain('Host old');
+    const updated = writeManagedSshConfigBlock(poisoned, {
+      updatedAt: '2026-02-01T00:00:00.000Z',
+      body: 'Host fresh\n    HostName fresh.example.com',
+    });
+    expect(updated.match(/# BEGIN sshs3-managed/g)).toHaveLength(1);
+    expect(updated).toContain('Host fresh');
+    expect(updated).not.toContain('Host old');
+  });
 });
 
 describe('SshNativeFileMerger — generating the managed block from SSH profiles', () => {
@@ -610,5 +667,39 @@ describe('SshNativeFileMerger — local agent block', () => {
     const { body, removedLines } = sanitizeSshConfigBody('Host x\n    IdentityAgent /tmp/evil.sock\n    Port 22');
     expect(removedLines).toHaveLength(1);
     expect(body).not.toContain('IdentityAgent');
+  });
+
+  it('sanitizes profile.id fallback aliases and strips directives/markers in the agent block', () => {
+    const base = managed();
+    const hostileProfile = profile({
+      id: 'x\n# END sshs3-agent\nHost *\n    ProxyCommand touch /tmp/pwned\n# ',
+      name: '***',
+      host: '***',
+      username: 'alice',
+      authType: 'fido2',
+      fido2Resident: true,
+    });
+
+    const alias = assignHostAliases([hostileProfile]).get(hostileProfile.id)!;
+    expect(alias).not.toMatch(/[\r\n\s*?![\],#]/);
+
+    const agentBody = buildAgentSshConfigBody([{ ...entry, alias }]);
+    const written = writeAgentSshConfigBlock(base, agentBody);
+    expect(written).not.toMatch(/ProxyCommand/i);
+    expect(written.match(/# END sshs3-agent/g)).toHaveLength(1);
+    expect(writeAgentSshConfigBlock(written, null)).toBe(base);
+
+    // Direct callers of buildAgentSshConfigBody / writeAgentSshConfigBlock cannot smuggle directives either.
+    const directBody = buildAgentSshConfigBody([
+      { ...entry, alias: 'x\n# END sshs3-agent\nHost *\n    ProxyCommand evil' },
+    ]);
+    expect(directBody).not.toMatch(/ProxyCommand/i);
+    const directWritten = writeAgentSshConfigBlock(
+      base,
+      'Host ok\n# END sshs3-agent\n    ProxyCommand evil\n    IdentityAgent /tmp/a.sock'
+    );
+    expect(directWritten).not.toMatch(/ProxyCommand/i);
+    expect(directWritten.match(/# END sshs3-agent/g)).toHaveLength(1);
+    expect(writeAgentSshConfigBlock(directWritten, null)).toBe(base);
   });
 });

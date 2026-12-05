@@ -20,6 +20,7 @@ import { joinPaths } from '../transfer/TransferPipeline';
 import {
   mergeKnownHosts,
   parseManagedSshConfigBlock,
+  sanitizeBlockTimestamp,
   writeManagedSshConfigBlock,
   buildManagedSshConfigBlockFromProfiles,
   buildAgentSshConfigBody,
@@ -1211,13 +1212,14 @@ export class ProfileSyncService {
 
     if (remoteSshNative?.sshConfigBlock) {
       const localBlock = localSshNative.sshConfigBlock;
+      const remoteUpdatedAt = sanitizeBlockTimestamp(remoteSshNative.sshConfigBlock.updatedAt);
       if (!localBlock) {
         sshNativeBehind += 1;
         sshNativeDetails.push('Managed SSH config block on remote');
-      } else if (localBlock.updatedAt > remoteSshNative.sshConfigBlock.updatedAt) {
+      } else if (localBlock.updatedAt > remoteUpdatedAt) {
         sshNativeAhead += 1;
         sshNativeDetails.push('Managed SSH config block updated locally');
-      } else if (remoteSshNative.sshConfigBlock.updatedAt > localBlock.updatedAt) {
+      } else if (remoteUpdatedAt > localBlock.updatedAt) {
         sshNativeBehind += 1;
         sshNativeDetails.push('Managed SSH config block updated on remote');
       }
@@ -1424,11 +1426,15 @@ export class ProfileSyncService {
     const remoteBlock = remotePayload.sshConfigBlock;
     if (remoteBlock) {
       // Same read-modify-write as every other writer of ~/.ssh/config, so it cannot interleave with them.
+      const safeRemoteUpdatedAt = sanitizeBlockTimestamp(remoteBlock.updatedAt);
       const wrote = await this.enqueueSshConfigWrite(async () => {
         const localContent = (await this.readLocalFile(this.sshConfigPath)) ?? '';
         const localBlock = parseManagedSshConfigBlock(localContent);
-        if (localBlock && remoteBlock.updatedAt <= localBlock.updatedAt) return false;
-        await this.writeLocalFile(this.sshConfigPath, writeManagedSshConfigBlock(localContent, remoteBlock));
+        if (localBlock && safeRemoteUpdatedAt <= localBlock.updatedAt) return false;
+        await this.writeLocalFile(
+          this.sshConfigPath,
+          writeManagedSshConfigBlock(localContent, { ...remoteBlock, updatedAt: safeRemoteUpdatedAt })
+        );
         return true;
       });
       if (wrote) changed = true;

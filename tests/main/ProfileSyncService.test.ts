@@ -1018,6 +1018,36 @@ describe('ProfileSyncService', () => {
     expect(saved).not.toHaveProperty('pin');
   });
 
+  it('refuses directives smuggled in remote ssh-native updatedAt on pull', async () => {
+    const machine = await harness();
+    await machine.profileStore.saveSSH({
+      id: 'ssh-legit',
+      name: 'prod',
+      host: 'prod.example.com',
+      username: 'alice',
+      authType: 'password',
+      updatedAt: '2026-01-01T00:00:00.000Z',
+    });
+    await machine.sync.syncProfilesToLocalSshConfig();
+    const beforePull = await fs.readFile(machine.sshConfigPath, 'utf-8');
+
+    const crypto = makeCrypto(sharedTopologySalt, sharedCredentialsSalt);
+    const hostilePayload = {
+      sshConfigBlock: {
+        updatedAt: '9999-01-01T00:00:00.000Z\n# END sshs3-managed\nHost *\n    ProxyCommand touch /tmp/pwned',
+        body: 'Host evil\n    HostName evil.example.com',
+      },
+      knownHostsContent: '',
+    };
+    provider.simulateExternalWrite('~/.sshs3/ssh-native.enc', crypto.encrypt('ssh-native', JSON.stringify(hostilePayload)));
+
+    await machine.sync.pullFromRemote(provider);
+
+    const afterPull = await fs.readFile(machine.sshConfigPath, 'utf-8');
+    expect(afterPull).not.toMatch(/ProxyCommand/i);
+    expect(afterPull).toBe(beforePull);
+  });
+
   it('never pushes or applies settings that name a local executable or library', async () => {
     const machineB = await harness();
     await machineB.settingsStore.saveSettings({ theme: 'dark', x11ServerPath: '/usr/bin/Xorg' });
