@@ -13,6 +13,7 @@ import { StorageRegistry } from '../../src/main/storage/StorageRegistry';
 import { SFTPStorageProvider } from '../../src/main/storage/SFTPStorageProvider';
 import { IPC_CHANNELS, type StorageConnectConfig } from '../../src/shared/types/ipc';
 import { toSftpConfig } from '../../src/shared/toSftpConfig';
+import { terminalStorageConnectConfig } from '../../src/renderer/src/lib/terminalStorage';
 import type { SSHConnectionConfig } from '../../src/shared/types/ssh';
 
 type Handler = (event: unknown, ...args: unknown[]) => Promise<unknown>;
@@ -23,6 +24,7 @@ function fileManager() {
   const handlers = new Map<string, Handler>();
   const registry = new StorageRegistry();
   const cleanupSmartcardSessionAgent = vi.fn().mockResolvedValue(undefined);
+  const prepared = vi.fn();
   registerStorageHandlers({
     registerHandler: (channel: string, h: Handler) => handlers.set(channel, h),
     storageRegistry: registry,
@@ -30,9 +32,13 @@ function fileManager() {
       awaitStartupUnlock: async () => undefined,
       cleanupSmartcardSessionAgent,
       prepareFido2SftpConfig: async <T,>(c: T) => c,
-      prepareSftpSmartcardConfig: async <T,>(c: T) => c,
+      prepareSftpSmartcardConfig: async <T,>(c: T) => {
+        prepared();
+        return c;
+      },
       prepareSftpSshCaConfig: async <T,>(c: T) => c,
     },
+    sshPtyManager: { getSession: () => undefined },
     resolveProxyJumpConfig: async <T,>(c: T) => c,
     policy: { policy: {} },
   } as unknown as StorageHost);
@@ -43,8 +49,9 @@ function fileManager() {
       type: 'sftp',
       sftpConfig: toSftpConfig(profile, { password }),
     } satisfies StorageConnectConfig);
+  const connectRaw = (config: StorageConnectConfig) => handlers.get(IPC_CHANNELS.STORAGE_CONNECT)!({}, config);
   const provider = () => registry.get(`sftp-${profile.id}`) as SFTPStorageProvider;
-  return { connect, provider, cleanupSmartcardSessionAgent };
+  return { connect, connectRaw, registry, provider, cleanupSmartcardSessionAgent, prepared };
 }
 
 describe('STORAGE_CONNECT with a changed connection config', () => {
@@ -63,5 +70,46 @@ describe('STORAGE_CONNECT with a changed connection config', () => {
     const first = provider();
     await connect('secret');
     expect(provider()).toBe(first);
+  });
+
+  it('does not tear down a pane that has a password when a terminal asks for the same host without one', async () => {
+    // The terminal (path hover, drop upload) connects the same `sftp-<id>` from the whole profile, which carries no
+    // secret and has other fields than the pane's mapped config; neither may count as a change.
+    const { connect, connectRaw, provider } = fileManager();
+    await connect('secret');
+    const first = provider();
+    await connectRaw(terminalStorageConnectConfig({ config: profile, sessionId: 'term-1' })!);
+    expect(provider()).toBe(first);
+    expect(provider().getConnectionConfig().password).toBe('secret');
+  });
+
+  it('keeps a Kubernetes provider when the pane and the terminal describe the same pod differently', async () => {
+    const { connectRaw, registry } = fileManager();
+    const target = { contextName: 'ctx', namespace: 'ns', podName: 'web', containerName: 'app' };
+    const fromTerminal = terminalStorageConnectConfig({ k8sTarget: target })!;
+    await connectRaw(fromTerminal);
+    const first = registry.get(fromTerminal.id);
+    await connectRaw({
+      ...fromTerminal,
+      name: 'web (app)',
+      k8sConfig: { ...fromTerminal.k8sConfig!, name: 'web (app)', initialPath: '/srv' },
+    });
+    expect(registry.get(fromTerminal.id)).toBe(first);
+  });
+
+  it('has removed the old smartcard session agent before the new connection is prepared', async () => {
+    const { connect, cleanupSmartcardSessionAgent, prepared } = fileManager();
+    let released = false;
+    cleanupSmartcardSessionAgent.mockImplementation(async () => {
+      await new Promise((resolve) => setTimeout(resolve, 20));
+      released = true;
+    });
+    await connect('wrong');
+    let releasedWhenPrepared: boolean | undefined;
+    prepared.mockImplementation(() => {
+      releasedWhenPrepared = released;
+    });
+    await connect('right');
+    expect(releasedWhenPrepared).toBe(true);
   });
 });
