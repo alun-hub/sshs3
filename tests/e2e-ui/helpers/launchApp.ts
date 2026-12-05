@@ -17,6 +17,8 @@ export interface Sandbox {
 export interface RunningApp {
   app: ElectronApplication;
   page: Page;
+  /** URLs the app asked the OS to open. `shell.openExternal` is replaced, so nothing really opens. */
+  openedUrls: () => Promise<string[]>;
   /** Everything the app process wrote to stdout/stderr so far; attached to the report when a test fails. */
   output: () => string;
   close: () => Promise<void>;
@@ -50,6 +52,13 @@ export async function launchApp(sandbox: Sandbox): Promise<RunningApp> {
   let output = '';
   app.process().stdout?.on('data', (chunk: Buffer) => (output += chunk.toString()));
   app.process().stderr?.on('data', (chunk: Buffer) => (output += chunk.toString()));
+  await app.evaluate(({ shell }) => {
+    const opened: string[] = [];
+    (globalThis as { __e2eOpened?: string[] }).__e2eOpened = opened;
+    shell.openExternal = async (url: string) => {
+      opened.push(url);
+    };
+  });
   const page = await app.firstWindow();
   await page.getByTestId('landing-view').waitFor();
   // Without an OS keyring the app shows a warning toast that covers the toolbar; dismiss it if it appears.
@@ -61,6 +70,7 @@ export async function launchApp(sandbox: Sandbox): Promise<RunningApp> {
   return {
     app,
     page,
+    openedUrls: () => app.evaluate(() => (globalThis as { __e2eOpened?: string[] }).__e2eOpened ?? []),
     output: () => output,
     close: () => app.close(),
   };

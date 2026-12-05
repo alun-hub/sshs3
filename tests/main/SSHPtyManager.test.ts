@@ -1,5 +1,6 @@
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 import fs from 'node:fs';
+import { spawnSync } from 'node:child_process';
 import type { IPty, IDisposable } from 'node-pty';
 import { SmartcardDetector } from '../../src/main/smartcard/SmartcardDetector';
 import { SSHPtyManager } from '../../src/main/ssh/SSHPtyManager';
@@ -914,6 +915,56 @@ describe('SSHPtyManager', () => {
       expect(exitSpy).toHaveBeenCalledTimes(1);
 
       vi.useRealTimers();
+    });
+  });
+
+  describe('createShellSession file descriptor wrapper', () => {
+    // The wrapper that createShellSession puts in front of the shell is run for real here: node-pty is the only
+    // thing mocked. Only the command after `--` is swapped for a probe, so the script under test is the shipped one.
+    const findShell = (candidates: string[]) => candidates.find((c) => fs.existsSync(c));
+    const dash = findShell(['/usr/bin/dash', '/bin/dash']);
+    const bash = findShell(['/bin/bash', '/usr/bin/bash']);
+    const onLinux = process.platform === 'linux';
+
+    /** Runs the shipped wrapper under `shell`, with fds 3..(openUpTo) inherited, and then runs `probe`. */
+    async function runWrapper(shell: string, openUpTo: number, probe: string[]) {
+      await manager.createShellSession({ cols: 80, rows: 24, cwd: '/tmp' });
+      const { args } = (mockPtyInstances[0] as any)._spawnArgs as { args: string[] };
+      const dashes = args.indexOf('--');
+      // Real descriptors, not 'ignore' (which closes them in the child): fd N in the child is a copy of opened[N-3].
+      const opened: number[] = [];
+      try {
+        for (let fd = 3; fd <= openUpTo; fd++) opened.push(fs.openSync('/dev/null', 'r'));
+        const stdio: Array<'ignore' | 'pipe' | number> = ['ignore', 'pipe', 'pipe', ...opened];
+        return spawnSync(shell, [...args.slice(0, dashes + 1), ...probe], { encoding: 'utf8', stdio, timeout: 10_000 });
+      } finally {
+        for (const fd of opened) fs.closeSync(fd);
+      }
+    }
+    const openFds = (out: string) => out.split('\n').filter((l) => /^\d+$/.test(l)).map(Number);
+    const listOwnFds = ['/bin/sh', '-c', 'ls /proc/$$/fd; :'];
+
+    it.skipIf(!onLinux || !dash)('starts the shell under dash when an inherited fd is numbered 10 or higher', async () => {
+      // Hosts such as a CI runner leave fds like 142 open. dash cannot redirect a two-digit fd, so closing them
+      // with `exec N>&-` used to run the command "142" and end the session with exit code 127.
+      const res = await runWrapper(dash!, 12, ['/bin/sh', '-c', 'echo started']);
+      expect(res.stderr).toBe('');
+      expect(res.stdout.trim()).toBe('started');
+      expect(res.status).toBe(0);
+    });
+
+    it.skipIf(!onLinux || !dash)('still closes inherited fds 3-9 under dash', async () => {
+      const res = await runWrapper(dash!, 12, listOwnFds);
+      expect(res.status).toBe(0);
+      const fds = openFds(res.stdout);
+      expect(fds).toEqual(expect.arrayContaining([0, 1, 2]));
+      expect(fds.filter((fd) => fd >= 3 && fd <= 9)).toEqual([]);
+    });
+
+    it.skipIf(!onLinux || !bash)('closes every inherited fd above stderr under bash, including two-digit ones', async () => {
+      const res = await runWrapper(bash!, 12, listOwnFds);
+      expect(res.status).toBe(0);
+      expect(openFds(res.stdout).filter((fd) => fd > 2)).toEqual([]);
     });
   });
 
