@@ -1,5 +1,4 @@
 import { assertSsmSignedIn } from './ssmPreflight';
-import { createHash } from 'node:crypto';
 import fs from 'node:fs';
 import os from 'node:os';
 import { IPC_CHANNELS, type StorageConnectConfig } from '../../shared/types/ipc';
@@ -39,28 +38,39 @@ function baseName(p: string): string {
 }
 
 /**
- * What a connect request asks to connect with (the per-request terminal id left out), as a hash. A provider
- * connects lazily, so a wrong password only shows on the first listing; the next connect with a corrected one must
- * not be answered with the connection that still holds the old one.
+ * The login secrets a connect request carries, as one string; undefined when it carries none. A terminal connects
+ * the same provider id from a whole profile that holds no secret, and the pane and the terminal describe the same
+ * host with different fields, so only a secret that is sent and differs counts as a change.
  */
-function connectFingerprint(config: StorageConnectConfig): string {
-  const parts = [config.type, config.sftpConfig ?? null, config.s3Config ?? null, config.k8sConfig ?? null];
-  return createHash('sha256').update(JSON.stringify(parts)).digest('hex');
+function connectCredential(config: StorageConnectConfig): string | undefined {
+  const parts =
+    config.type === 'sftp'
+      ? [config.sftpConfig?.password, config.sftpConfig?.passphrase]
+      : config.type === 's3'
+        ? [config.s3Config?.accessKeyId, config.s3Config?.secretAccessKey, config.s3Config?.sessionToken]
+        : [];
+  return parts.some(Boolean) ? JSON.stringify(parts.map((part) => part ?? '')) : undefined;
 }
 
 export function registerStorageHandlers(bridge: StorageHost): void {
-  /** The fingerprint each provider id was last connected with. */
-  const connectFingerprints = new Map<string, string>();
+  /**
+   * The login secrets each provider id was created or last replaced with. A provider connects lazily, so a wrong
+   * password only shows on the first listing; a connect that then sends a different secret must not be answered
+   * with the connection that still holds the old one.
+   */
+  const connectCredentials = new Map<string, string | undefined>();
 
   bridge.registerHandler(
     IPC_CHANNELS.STORAGE_CONNECT,
     async (_event, config: StorageConnectConfig) => {
-      const fingerprint = connectFingerprint(config);
-      const previous = connectFingerprints.get(config.id);
-      if (previous !== undefined && previous !== fingerprint && bridge.storageRegistry.has(config.id)) {
-        // Same teardown as STORAGE_DISCONNECT, so the new connection is resolved and prepared from scratch below.
+      const credential = connectCredential(config);
+      const existed = bridge.storageRegistry.has(config.id);
+      const replace = existed && credential !== undefined && credential !== connectCredentials.get(config.id);
+      if (replace) {
+        // Same teardown as STORAGE_DISCONNECT, finished before the new connection is resolved and prepared below
+        // (the old agent and the new one use the same card).
         await bridge.storageRegistry.disconnect(config.id);
-        void bridge.smartcard.cleanupSmartcardSessionAgent(config.id);
+        await bridge.smartcard.cleanupSmartcardSessionAgent(config.id).catch(() => undefined);
       }
       let resolvedConfig = config;
       if (config.type === 'sftp') {
@@ -111,7 +121,7 @@ export function registerStorageHandlers(bridge: StorageHost): void {
             )
           : undefined;
       await bridge.storageRegistry.getOrCreate(resolvedConfig, { controlPath: terminalControlPath });
-      connectFingerprints.set(config.id, fingerprint);
+      if (!existed || replace) connectCredentials.set(config.id, credential);
       return { id: config.id };
     }
   );
@@ -120,6 +130,7 @@ export function registerStorageHandlers(bridge: StorageHost): void {
     IPC_CHANNELS.STORAGE_DISCONNECT,
     async (_event, providerId: string) => {
       await bridge.storageRegistry.disconnect(providerId);
+      connectCredentials.delete(providerId);
       void bridge.smartcard.cleanupSmartcardSessionAgent(providerId);
     }
   );

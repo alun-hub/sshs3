@@ -182,6 +182,7 @@ describe('IpcBridge', () => {
         return mockProvider;
       }),
       get: vi.fn().mockImplementation((id: string) => mockStorageRegistry.providers.get(id)),
+      has: vi.fn().mockImplementation((id: string) => mockStorageRegistry.providers.has(id)),
       disconnect: vi.fn().mockResolvedValue(undefined),
       disconnectAll: vi.fn().mockResolvedValue(undefined),
     };
