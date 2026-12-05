@@ -10,5 +10,8 @@ echo "== B: wrapper under a pty"
 script -qec "/bin/sh -c '$WRAP' -- /bin/bash" /dev/null <<< $'echo B-hi\nexit\n'; echo "rc=$?"
 echo "== C: wrapper, bash -c (no interactive)"
 /bin/sh -c "$WRAP" -- /bin/bash -c 'echo C-hi'; echo "rc=$?"
+echo "== C2: open fds seen by sh"; /bin/sh -c 'ls -l /proc/self/fd'
+echo "== C3: wrapper with sh -x"; /bin/sh -x -c "$WRAP" -- /bin/bash -c 'echo C3-hi' 2>&1 | head -40; echo "rc=${PIPESTATUS[0]}"
+echo "== C4: which dash/ls"; ls -l /bin/sh /bin/ls /usr/bin/ls; type ls; alias | head -3
 echo "== D: bash -i verbose startup files"
 script -qec "/bin/bash -i -x" /dev/null <<< $'exit\n' 2>&1 | head -30; echo "rc=$?"
