@@ -32,3 +32,5 @@ docs/audit/
 
 # Test coverage output
 coverage/
+test-results/
+playwright-report/
