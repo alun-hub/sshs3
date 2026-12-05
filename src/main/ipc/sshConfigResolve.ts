@@ -9,10 +9,8 @@ export type SshConfigResolveHost = Pick<IpcBridge, 'restoreSavedSecrets' | 'team
  * shared profile is looked up by its reference, and a saved password or key passphrase is restored.
  * The renderer's own copy may have had both stripped (a Team Vault member never receives the real
  * secrets, and the secrets of saved profiles never leave main), so a connection has to be resolved here
- * rather than trusting `config.password`. Used by the terminal and tunnel handlers. Not yet by the file
- * manager (`storageHandlers`, which has its own Team Vault lookup), git (`gitHandlers`) or key
- * installation (`keyInstallHandlers`); the last two restore saved secrets but ignore a Team Vault
- * reference, which has not been checked against a shared profile.
+ * rather than trusting `config.password`. Used by the terminal, tunnel, key-installation and Git handlers. Not yet by
+ * the file manager (`storageHandlers`), which has its own Team Vault lookup.
  */
 export async function resolveSshConfigForConnect(
   bridge: SshConfigResolveHost,

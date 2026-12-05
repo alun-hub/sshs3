@@ -11,13 +11,14 @@ import type { SSHConnectionConfig } from '../../shared/types/ssh';
 import type { IpcBridge } from '../IpcBridge';
 import type { SmartcardCoordinator } from '../smartcard/SmartcardCoordinator';
 import { isFeatureAllowed } from '../policy/policyApply';
+import { resolveSshConfigForConnect } from './sshConfigResolve';
 
 const DISABLED_BY_POLICY = 'Disabled by your administrator.';
 
 /** The part of IpcBridge this handler group may use. */
 export type GitHost = Pick<
   IpcBridge,
-  'dotfilePoolStore' | 'makePresenceNotifier' | 'policy' | 'promptForPinDirect' | 'promptHostKeyTrust' | 'registerHandler' | 'resolveProxyJumpConfig' | 'restoreSavedSecrets' | 'scheduleAutoSync' | 'storageRegistry'
+  'dotfilePoolStore' | 'makePresenceNotifier' | 'policy' | 'promptForPinDirect' | 'promptHostKeyTrust' | 'registerHandler' | 'resolveProxyJumpConfig' | 'restoreSavedSecrets' | 'scheduleAutoSync' | 'storageRegistry' | 'teamVaultService'
 > & {
   smartcard: Pick<SmartcardCoordinator, 'prepareSshCaConfig'>;
 };
@@ -25,7 +26,7 @@ export type GitHost = Pick<
 export function registerGitHandlers(bridge: GitHost): void {
   /** A connection for Git's own ssh commands: saved secrets, the jump host and, as for a terminal, the SSH CA session. */
   const prepareSshConfig = async (config: SSHConnectionConfig): Promise<SSHConnectionConfig> => {
-    const withSecrets = await bridge.restoreSavedSecrets(config);
+    const withSecrets = await resolveSshConfigForConnect(bridge, config);
     return bridge.smartcard.prepareSshCaConfig(await bridge.resolveProxyJumpConfig(withSecrets));
   };
 
