@@ -14,6 +14,7 @@ build-resources/age/
 .agents/
 CLAUDE.md
 GEMINI.md
+AGENTS.md
 *.gemini*
 *.claude*
 .antigravity/
