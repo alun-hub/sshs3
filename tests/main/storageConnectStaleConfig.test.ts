@@ -49,10 +49,12 @@ function fileManager() {
 
 describe('STORAGE_CONNECT with a changed connection config', () => {
   it('replaces the provider that holds a wrong password when the corrected one is sent', async () => {
-    const { connect, provider } = fileManager();
+    const { connect, provider, cleanupSmartcardSessionAgent } = fileManager();
     await connect('wrong');
     await connect('right');
     expect(provider().getConnectionConfig().password).toBe('right');
+    // The old connection's per-session smartcard agent goes with it, as on an explicit disconnect.
+    expect(cleanupSmartcardSessionAgent).toHaveBeenCalledWith('sftp-p1');
   });
 
   it('keeps the same provider when the same config is sent again (a second pane on the same server)', async () => {

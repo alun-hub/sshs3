@@ -1,4 +1,5 @@
 import { assertSsmSignedIn } from './ssmPreflight';
+import { createHash } from 'node:crypto';
 import fs from 'node:fs';
 import os from 'node:os';
 import { IPC_CHANNELS, type StorageConnectConfig } from '../../shared/types/ipc';
@@ -37,10 +38,30 @@ function baseName(p: string): string {
   return p.slice(Math.max(p.lastIndexOf('/'), p.lastIndexOf('\\')) + 1);
 }
 
+/**
+ * What a connect request asks to connect with (the per-request terminal id left out), as a hash. A provider
+ * connects lazily, so a wrong password only shows on the first listing; the next connect with a corrected one must
+ * not be answered with the connection that still holds the old one.
+ */
+function connectFingerprint(config: StorageConnectConfig): string {
+  const parts = [config.type, config.sftpConfig ?? null, config.s3Config ?? null, config.k8sConfig ?? null];
+  return createHash('sha256').update(JSON.stringify(parts)).digest('hex');
+}
+
 export function registerStorageHandlers(bridge: StorageHost): void {
+  /** The fingerprint each provider id was last connected with. */
+  const connectFingerprints = new Map<string, string>();
+
   bridge.registerHandler(
     IPC_CHANNELS.STORAGE_CONNECT,
     async (_event, config: StorageConnectConfig) => {
+      const fingerprint = connectFingerprint(config);
+      const previous = connectFingerprints.get(config.id);
+      if (previous !== undefined && previous !== fingerprint && bridge.storageRegistry.has(config.id)) {
+        // Same teardown as STORAGE_DISCONNECT, so the new connection is resolved and prepared from scratch below.
+        await bridge.storageRegistry.disconnect(config.id);
+        void bridge.smartcard.cleanupSmartcardSessionAgent(config.id);
+      }
       let resolvedConfig = config;
       if (config.type === 'sftp') {
         // A startup unlock error does not block a background connect.
@@ -90,6 +111,7 @@ export function registerStorageHandlers(bridge: StorageHost): void {
             )
           : undefined;
       await bridge.storageRegistry.getOrCreate(resolvedConfig, { controlPath: terminalControlPath });
+      connectFingerprints.set(config.id, fingerprint);
       return { id: config.id };
     }
   );
