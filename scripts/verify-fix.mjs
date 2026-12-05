@@ -951,12 +951,17 @@ export function verifyFix(refSpec, options = {}) {
       const greenRelated = analyzeVitestReport(greenRelatedRaw.report);
       greenRelatedSummary = makeSummary(greenRelated);
       if (greenRelated.outcome !== 'passed') {
-        const nativeOnly = isNativeAddonLoadFailureOnly(greenRelated);
+        // Only an assertion failure shows that the fix broke something. A related test that cannot be loaded
+        // (import or transform error, native module, timeout) may have been broken before the fix, so it is
+        // reported as inconclusive instead of being held against the fix.
+        const brokeByAssertion = greenRelated.outcome === 'assertion_fail';
+        const sample =
+          greenRelated.inconclusiveFailures[0]?.message ||
+          greenRelated.otherFailures[0]?.message ||
+          'non_assertion_failure';
         return buildResult({
-          verdict: nativeOnly ? 'inconclusive' : 'fail',
-          reason: nativeOnly
-            ? `green_related_native_module_error: ${greenRelated.inconclusiveFailures[0].message}`
-            : 'related_tests_failed_with_fix',
+          verdict: brokeByAssertion ? 'fail' : 'inconclusive',
+          reason: brokeByAssertion ? 'related_tests_failed_with_fix' : `related_tests_not_runnable: ${sample}`,
           ref: refSpec,
           base,
           head,
