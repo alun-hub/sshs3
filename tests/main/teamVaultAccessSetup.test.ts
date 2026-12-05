@@ -61,6 +61,39 @@ describe('Team Vault shared profiles in access setup and the Git connection test
     expect(vi.mocked(probeHost).mock.calls[0][0]).toMatchObject({ id: 'p1', host: 'prod.example.com', password: 'vault-secret' }); // pragma: allowlist secret
   });
 
+  it('tests the edited draft, and sends no vault secret, when the host was changed before saving', async () => {
+    const { handlers } = host();
+    await handlers.get(IPC_CHANNELS.SSH_PROBE_HOST)!({}, { ...memberCopy, host: 'other.example.com' });
+    const used = vi.mocked(probeHost).mock.calls[0][0];
+    expect(used.host).toBe('other.example.com');
+    expect(used.password).toBeUndefined();
+  });
+
+  it('tests a password typed into the draft instead of the one in the vault', async () => {
+    const { handlers } = host();
+    await handlers.get(IPC_CHANNELS.SSH_PROBE_HOST)!({}, { ...memberCopy, password: 'typed' }); // pragma: allowlist secret
+    expect(vi.mocked(probeHost).mock.calls[0][0].password).toBe('typed'); // pragma: allowlist secret
+  });
+
+  it('fills the vault proxy password only while the draft still uses the same proxy', async () => {
+    const proxy = { type: 'http', host: 'proxy.example.com', port: 3128, username: 'px' } as const;
+    const shared = { ...sharedProfile, proxy: { ...proxy, password: 'proxy-secret' } }; // pragma: allowlist secret
+    const { handlers, resolveProfileForConnect } = host();
+    resolveProfileForConnect.mockResolvedValue(shared);
+    await handlers.get(IPC_CHANNELS.SSH_PROBE_HOST)!({}, { ...memberCopy, proxy });
+    expect(vi.mocked(probeHost).mock.calls[0][0].proxy?.password).toBe('proxy-secret'); // pragma: allowlist secret
+    await handlers.get(IPC_CHANNELS.SSH_PROBE_HOST)!({}, { ...memberCopy, proxy: { ...proxy, host: 'evil.example.com' } });
+    expect(vi.mocked(probeHost).mock.calls[1][0].proxy?.password).toBeUndefined();
+  });
+
+  it('still tests the draft when the vault cannot be read', async () => {
+    const { handlers, resolveProfileForConnect } = host();
+    resolveProfileForConnect.mockRejectedValue(new Error('vault locked'));
+    await handlers.get(IPC_CHANNELS.SSH_PROBE_HOST)!({}, memberCopy);
+    expect(vi.mocked(probeHost).mock.calls[0][0]).toMatchObject({ host: 'prod.example.com' });
+    expect(vi.mocked(probeHost).mock.calls[0][0].password).toBeUndefined();
+  });
+
   it('never takes an agent path from the shared profile', async () => {
     const { handlers, resolveProfileForConnect } = host();
     resolveProfileForConnect.mockResolvedValue({ ...sharedProfile, agentPath: '/tmp/evil-agent.sock' });
