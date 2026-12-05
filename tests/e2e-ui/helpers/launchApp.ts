@@ -47,6 +47,8 @@ export async function launchApp(sandbox: Sandbox): Promise<RunningApp> {
       USERPROFILE: sandbox.home,
       SSHS3_KEYRING_BACKEND: 'basic',
       SSHS3_DISABLE_UPDATES: '1',
+      // The local terminal runs $SHELL; a runner's own value can point at nothing, which ends the session with 127.
+      ...(process.platform === 'win32' ? {} : { SHELL: '/bin/bash' }),
     },
   });
   let output = '';
