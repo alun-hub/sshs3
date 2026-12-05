@@ -506,4 +506,55 @@ describe('verifyFix end-to-end against temporary git repos', { timeout: 60_000 }
     expect(badRes.verdict).toBe('inconclusive');
     expect(badRes.reason).toMatch(/^invalid_ref:/);
   });
+
+  it('returns inconclusive, not fail, when a related test already could not be loaded before the fix', () => {
+    const { dir, commit } = createFixtureRepo({
+      'src/calc.ts': 'export function id(n: number) { return n; }\n',
+      'tests/calc.test.ts':
+        "import { it, expect } from 'vitest';\nimport { id } from '../src/calc';\nit('smoke', () => { expect(typeof id).toBe('function'); });\n",
+      // Broken before the fix and untouched by it: `await` outside an async function.
+      'tests/broken.test.ts':
+        "import { it, expect } from 'vitest';\nimport { id } from '../src/calc';\nit('broken', () => { const v = await Promise.resolve(id(1)); expect(v).toBe(1); });\n",
+    });
+
+    const fixSha = commit(
+      {
+        'src/calc.ts': 'export function id(n: number) { return n + 1; }\n',
+        'tests/calc.test.ts':
+          "import { it, expect } from 'vitest';\nimport { id } from '../src/calc';\nit('adds one', () => { expect(id(1)).toBe(2); });\n",
+      },
+      'fix: id adds one'
+    );
+
+    const result = verifyFix(fixSha, { repoRoot: dir });
+    expect(result.redPhase.run1?.outcome).toBe('assertion_fail');
+    expect(result.greenPhase.changedTests?.outcome).toBe('passed');
+    expect(result.greenPhase.relatedTests?.outcome).toBe('inconclusive');
+    expect(result.verdict).toBe('inconclusive');
+    expect(result.reason).toMatch(/^related_tests_not_runnable: /);
+  });
+
+  it('still fails when a related test that loads fine breaks with an assertion after the fix', () => {
+    const { dir, commit } = createFixtureRepo({
+      'src/calc.ts': 'export function id(n: number) { return n; }\n',
+      'tests/calc.test.ts':
+        "import { it, expect } from 'vitest';\nimport { id } from '../src/calc';\nit('smoke', () => { expect(typeof id).toBe('function'); });\n",
+      'tests/guard.test.ts':
+        "import { it, expect } from 'vitest';\nimport { id } from '../src/calc';\nit('keeps 5', () => { expect(id(5)).toBe(5); });\n",
+    });
+
+    const fixSha = commit(
+      {
+        'src/calc.ts': 'export function id(n: number) { return n + 1; }\n',
+        'tests/calc.test.ts':
+          "import { it, expect } from 'vitest';\nimport { id } from '../src/calc';\nit('adds one', () => { expect(id(1)).toBe(2); });\n",
+      },
+      'fix: id adds one'
+    );
+
+    const result = verifyFix(fixSha, { repoRoot: dir });
+    expect(result.greenPhase.relatedTests?.outcome).toBe('assertion_fail');
+    expect(result.verdict).toBe('fail');
+    expect(result.reason).toBe('related_tests_failed_with_fix');
+  });
 });
