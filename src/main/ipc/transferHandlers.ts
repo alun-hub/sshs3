@@ -1,5 +1,11 @@
 import { getBaseName, isDirectoryPath, pathExists, resolveNonConflictingPath, joinPaths } from '../transfer/TransferPipeline';
-import { SAME_FILE_ERROR, isSameFileOnProvider, resolverFor } from '../transfer/transferPaths';
+import {
+  SAME_FILE_ERROR,
+  SELF_COPY_DIR_ERROR,
+  isSameFileOnProvider,
+  isTargetInsideSourceDirOnProvider,
+  resolverFor,
+} from '../transfer/transferPaths';
 import { IPC_CHANNELS, type TransferConflictResolution } from '../../shared/types/ipc';
 import type { TransferProgress } from '../../shared/types/storage';
 import type { IpcBridge } from '../IpcBridge';
@@ -67,6 +73,21 @@ export function registerTransferHandlers(bridge: TransferHost): void {
         resolvedTargetPath = joinPaths(targetProvider.type, resolvedTargetPath, sourceBaseName);
       }
 
+      // Copying a folder into its own subfolder cannot be rescued by "rename" (the renamed copy
+      // would still sit inside the source), so fail before prompting about a conflict.
+      if (
+        isDirectory &&
+        options.sourceProviderId === options.targetProviderId &&
+        (await isTargetInsideSourceDirOnProvider(
+          sourceProvider.type,
+          options.sourcePath,
+          resolvedTargetPath,
+          resolverFor(sourceProvider)
+        ))
+      ) {
+        throw new Error(SELF_COPY_DIR_ERROR);
+      }
+
       let resolvedPolicy: TransferConflictResolution | undefined;
       let appliedToAll = false;
 
@@ -98,13 +119,13 @@ export function registerTransferHandlers(bridge: TransferHost): void {
         // 'overwrite' proceeds with resolvedTargetPath unchanged.
       }
 
-      // Overwriting a file with itself would truncate it while it is still being read ("rename" has already
-      // produced a different path by now, so copying into the same folder still works as a duplicate).
+      // Overwriting a file or folder with itself would corrupt it while it is still being read ("rename" has
+      // already produced a different path by now, so copying into the same parent still works as a duplicate).
       if (
         options.sourceProviderId === options.targetProviderId &&
         (await isSameFileOnProvider(sourceProvider.type, options.sourcePath, resolvedTargetPath, resolverFor(sourceProvider)))
       ) {
-        throw new Error(SAME_FILE_ERROR);
+        throw new Error(isDirectory ? SELF_COPY_DIR_ERROR : SAME_FILE_ERROR);
       }
 
       const settings = await bridge.settingsStore.getSettings();
