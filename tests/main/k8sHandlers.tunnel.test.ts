@@ -95,6 +95,49 @@ describe('SSH_TUNNEL_START handler', () => {
       expect(bridge.smartcard.cleanupSmartcardSessionAgent).toHaveBeenCalledWith(loadedUnder);
     });
 
+    it('has been removed when SSH_TUNNEL_STOP resolves, so an edit that restarts the tunnel does not race it', async () => {
+      const { handler, stop, bridge } = setup();
+      const active = await handler({}, card, tunnel);
+      let released = false;
+      vi.mocked(bridge.smartcard.cleanupSmartcardSessionAgent).mockImplementation(async () => {
+        await new Promise((resolve) => setTimeout(resolve, 20));
+        released = true;
+      });
+
+      await stop({}, active.id);
+
+      expect(released).toBe(true);
+    });
+
+    it('has been removed before a failed start reports its error', async () => {
+      const { handler, bridge, startTunnel } = setup();
+      let released = false;
+      vi.mocked(bridge.smartcard.cleanupSmartcardSessionAgent).mockImplementation(async () => {
+        await new Promise((resolve) => setTimeout(resolve, 20));
+        released = true;
+      });
+      startTunnel.mockRejectedValueOnce(new Error('bind failed'));
+
+      await expect(handler({}, card, tunnel)).rejects.toThrow('bind failed');
+
+      expect(released).toBe(true);
+    });
+
+    it('is removed when a later preparation step fails after the agent was loaded', async () => {
+      const { handler, bridge } = setup();
+      vi.mocked(bridge.smartcard.prepareSshCaConfig).mockRejectedValueOnce(new Error('CA session missing'));
+      await expect(handler({}, card, tunnel)).rejects.toThrow('CA session missing');
+      const loadedUnder = vi.mocked(bridge.smartcard.prepareSmartcardConfig).mock.calls[0][0].id;
+      expect(bridge.smartcard.cleanupSmartcardSessionAgent).toHaveBeenCalledWith(loadedUnder);
+    });
+
+    it('loads a security key under the same id as a card', async () => {
+      const { handler, bridge } = setup();
+      await handler({}, { ...card, authType: 'fido2', fido2Resident: true } as SSHConnectionConfig, tunnel);
+      const cardId = vi.mocked(bridge.smartcard.prepareSmartcardConfig).mock.calls[0][0].id;
+      expect(vi.mocked(bridge.smartcard.prepareFido2Config).mock.calls[0][0].id).toBe(cardId);
+    });
+
     it('is not shared with another tunnel or terminal of the same profile', async () => {
       const { handler, stop, bridge } = setup();
       const first = await handler({}, card, tunnel);
