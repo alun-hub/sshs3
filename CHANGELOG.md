@@ -7,26 +7,6 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [0.98.11] - 2026-12-06
 
-### Added
-- add advisory verify-fix script, tests and CI job (#190)
-
-### Fixed
-- buffer search events that arrive before searchStart resolves (#199)
-- block copying a folder into itself or its own subfolder (#198)
-- remove a tunnel's smartcard agent when the tunnel stops or fails to start (#197)
-- resolve a Team Vault reference in access setup and the Git connection test (#196)
-- reconnecting a file-manager pane with a changed config replaces the cached provider (#195)
-- block ssh_config directive injection via updatedAt, markers, and alias fallback (#194)
-- the local terminal no longer dies under dash with a high inherited fd (#193)
-- only an assertion failure in a related test fails the fix (#192)
-
-### Changed
-- add Playwright Electron tests for the main local flows (#191)
-- check each channel is wired on both sides in the right direction (#189)
-- add verify script, strict lint, code-line ceilings and PR guardrails (#188)
-
-## [0.98.10] - 2026-12-06
-
 ### Security
 - **Synced data can no longer write extra directives into `~/.ssh/config`.** A profile synced from another device could carry line breaks or a managed-block end marker in the block timestamp, the block text, or the host alias of a FIDO2 profile, and so add lines such as `ProxyCommand` outside the managed block. Those characters are now stripped before anything is written.
 
