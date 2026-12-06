@@ -1,3 +1,4 @@
+import crypto from 'node:crypto';
 import { shell as electronShell } from 'electron';
 import { isPasswordPrompt } from '../ssh/askpassPrompt';
 import { loginWithToken } from '../services/K8sAuthService';
@@ -16,7 +17,7 @@ export type K8sHost = Pick<
   IpcBridge,
   'assignSession' | 'broadcast' | 'k8sDebugService' | 'k8sDiscoveryService' | 'k8sLogManager' | 'k8sPortForwardManager' | 'k8sProfileStore' | 'k8sTerminalManager' | 'perfMetricsService' | 'promptForPinDirect' | 'registerHandler' | 'resolveProxyJumpConfig' | 'restoreSavedSecrets' | 'scheduleAutoSync' | 'sshTunnelManager' | 'teamVaultService'
 > & {
-  smartcard: Pick<SmartcardCoordinator, 'prepareFido2Config' | 'prepareSmartcardConfig' | 'prepareSshCaConfig'>;
+  smartcard: Pick<SmartcardCoordinator, 'cleanupSmartcardSessionAgent' | 'prepareFido2Config' | 'prepareSmartcardConfig' | 'prepareSshCaConfig'>;
 };
 
 export interface K8sHandlerDeps {
@@ -244,6 +245,9 @@ export function registerK8sHandlers(bridge: K8sHost, deps: K8sHandlerDeps = {}):
     }
   );
 
+  /** The id each running tunnel's smartcard / security-key agent was loaded under (see SSH_TUNNEL_START). */
+  const tunnelAgentIds = new Map<string, string>();
+
   bridge.registerHandler(
     IPC_CHANNELS.SSH_TUNNEL_START,
     async (
@@ -257,26 +261,43 @@ export function registerK8sHandlers(bridge: K8sHost, deps: K8sHandlerDeps = {}):
       // Same resolution as a terminal: a Team Vault reference and a saved password/passphrase live in main only.
       let config = await resolveSshConfigForConnect(bridge, rawConfig);
       config = await bridge.resolveProxyJumpConfig(config);
-      config = await bridge.smartcard.prepareSmartcardConfig(config);
+      // The agent is keyed by session id, and a profile's id is shared by its other tunnels: load it under an id of
+      // this tunnel's own, so stopping the tunnel can remove exactly this agent (and its cached PIN) and no other.
+      const agentId = `tunnel-agent-${crypto.randomUUID()}`;
+      const connectionId = config.id;
+      config = await bridge.smartcard.prepareSmartcardConfig({ ...config, id: agentId });
       config = await bridge.smartcard.prepareFido2Config(config);
-      config = await bridge.smartcard.prepareSshCaConfig(config);
+      config = await bridge.smartcard.prepareSshCaConfig({ ...config, id: connectionId });
       const hostLabel = config.name ? `${config.name} (${config.host})` : config.host;
-      return await bridge.sshTunnelManager.startTunnel(config, tunnel, (rawPrompt) => {
-        const isPassword = isPasswordPrompt(rawPrompt);
-        const promptText = isPassword
-          ? rawPrompt.trim()
-          : `Enter the passphrase/PIN to connect via SSH to ${hostLabel}:`;
-        return bridge.promptForPinDirect(
-          promptText,
-          isPassword ? 'password' : 'smartcard',
-          isPassword ? `SSH: ${hostLabel}` : `Smartcard: ${hostLabel}`
-        );
-      });
+      try {
+        const active = await bridge.sshTunnelManager.startTunnel(config, tunnel, (rawPrompt) => {
+          const isPassword = isPasswordPrompt(rawPrompt);
+          const promptText = isPassword
+            ? rawPrompt.trim()
+            : `Enter the passphrase/PIN to connect via SSH to ${hostLabel}:`;
+          return bridge.promptForPinDirect(
+            promptText,
+            isPassword ? 'password' : 'smartcard',
+            isPassword ? `SSH: ${hostLabel}` : `Smartcard: ${hostLabel}`
+          );
+        });
+        tunnelAgentIds.set(active.id, agentId);
+        return active;
+      } catch (err) {
+        void bridge.smartcard.cleanupSmartcardSessionAgent(agentId);
+        throw err;
+      }
     }
   );
 
   bridge.registerHandler(IPC_CHANNELS.SSH_TUNNEL_STOP, async (_event, id: string): Promise<boolean> => {
-    return await bridge.sshTunnelManager.stopTunnel(id);
+    const stopped = await bridge.sshTunnelManager.stopTunnel(id);
+    const agentId = tunnelAgentIds.get(id);
+    if (agentId) {
+      tunnelAgentIds.delete(id);
+      void bridge.smartcard.cleanupSmartcardSessionAgent(agentId);
+    }
+    return stopped;
   });
 
   bridge.registerHandler(IPC_CHANNELS.SSH_TUNNEL_LIST, async (): Promise<SSHActiveTunnel[]> => {
