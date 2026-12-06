@@ -12,7 +12,8 @@ const tunnel: SSHTunnelConfig = { id: 't1', type: 'local', localPort: 8080, remo
 
 function setup() {
   const handlers = new Map<string, Handler>();
-  const startTunnel = vi.fn(async (config: SSHConnectionConfig) => ({ id: 'tun-1', connectionId: config.id }));
+  let tunnelCount = 0;
+  const startTunnel = vi.fn(async (config: SSHConnectionConfig) => ({ id: `tun-${++tunnelCount}`, connectionId: config.id }));
   const bridge = {
     registerHandler: (channel: string, handler: Handler) => handlers.set(channel, handler),
     broadcast: vi.fn(),
@@ -36,12 +37,18 @@ function setup() {
       prepareSmartcardConfig: vi.fn(async (c: SSHConnectionConfig) => c),
       prepareFido2Config: vi.fn(async (c: SSHConnectionConfig) => c),
       prepareSshCaConfig: vi.fn(async (c: SSHConnectionConfig) => c),
+      cleanupSmartcardSessionAgent: vi.fn(async () => undefined),
     },
-    sshTunnelManager: { startTunnel },
+    sshTunnelManager: { startTunnel, stopTunnel: vi.fn(async () => true) },
     promptForPinDirect: vi.fn(),
   };
   registerK8sHandlers(bridge as never, { openShiftWebLogin: {} as never });
-  return { handler: handlers.get(IPC_CHANNELS.SSH_TUNNEL_START)!, bridge, startTunnel };
+  return {
+    handler: handlers.get(IPC_CHANNELS.SSH_TUNNEL_START)!,
+    stop: handlers.get(IPC_CHANNELS.SSH_TUNNEL_STOP)!,
+    bridge,
+    startTunnel,
+  };
 }
 
 describe('SSH_TUNNEL_START handler', () => {
@@ -72,5 +79,48 @@ describe('SSH_TUNNEL_START handler', () => {
     expect(bridge.teamVaultService.resolveProfileForConnect).toHaveBeenCalledWith('v1', 'ssh', 'shared-profile');
     const started = startTunnel.mock.calls[0][0];
     expect(started).toMatchObject({ id: 'conn-1', host: 'shared.example.com', password: 'team-pw' }); // pragma: allowlist secret
+  });
+
+  describe('the smartcard / security-key agent a tunnel loads', () => {
+    const card = { id: 'p1', name: 'Prod', host: 'h', username: 'u', authType: 'smartcard', pkcs11LibPath: '/lib/p11.so' } as SSHConnectionConfig;
+
+    it('is removed when the tunnel is stopped, under the id it was loaded with', async () => {
+      const { handler, stop, bridge } = setup();
+      const active = await handler({}, card, tunnel);
+      const loadedUnder = vi.mocked(bridge.smartcard.prepareSmartcardConfig).mock.calls[0][0].id;
+      expect(bridge.smartcard.cleanupSmartcardSessionAgent).not.toHaveBeenCalled();
+
+      await stop({}, active.id);
+
+      expect(bridge.smartcard.cleanupSmartcardSessionAgent).toHaveBeenCalledWith(loadedUnder);
+    });
+
+    it('is not shared with another tunnel or terminal of the same profile', async () => {
+      const { handler, stop, bridge } = setup();
+      const first = await handler({}, card, tunnel);
+      await handler({}, card, tunnel);
+      const [one, two] = vi.mocked(bridge.smartcard.prepareSmartcardConfig).mock.calls.map(([c]) => c.id);
+      expect(one).not.toBe(two);
+      expect(one).not.toBe(card.id);
+
+      await stop({}, first.id);
+
+      expect(bridge.smartcard.cleanupSmartcardSessionAgent).toHaveBeenCalledTimes(1);
+      expect(bridge.smartcard.cleanupSmartcardSessionAgent).toHaveBeenCalledWith(one);
+    });
+
+    it('is removed when the tunnel fails to start', async () => {
+      const { handler, bridge, startTunnel } = setup();
+      startTunnel.mockRejectedValueOnce(new Error('bind failed'));
+      await expect(handler({}, card, tunnel)).rejects.toThrow('bind failed');
+      const loadedUnder = vi.mocked(bridge.smartcard.prepareSmartcardConfig).mock.calls[0][0].id;
+      expect(bridge.smartcard.cleanupSmartcardSessionAgent).toHaveBeenCalledWith(loadedUnder);
+    });
+
+    it('does not change the connection id the tunnel is listed under', async () => {
+      const { handler, startTunnel } = setup();
+      await handler({}, card, tunnel);
+      expect(startTunnel.mock.calls[0][0].id).toBe('p1');
+    });
   });
 });
