@@ -11,18 +11,33 @@ import {
   Search,
   X,
 } from 'lucide-react';
-import type { SearchMatch, SearchMode, SearchSourceType } from '@shared/types/search';
+import type {
+  SearchDoneEvent,
+  SearchErrorEvent,
+  SearchMatch,
+  SearchMode,
+  SearchProgressEvent,
+  SearchResultEvent,
+  SearchSourceType,
+} from '@shared/types/search';
 import { classNames, describeIpcError } from '../../lib/format';
 import { SearchResultsList } from './SearchResultsList';
 import { SearchPreviewPane } from './SearchPreviewPane';
 import { useEscapeToClose } from '../../lib/useModalDismiss';
 import { useDialogFocus } from '../../lib/useDialogFocus';
 import { createRequestGuard, startGuarded } from '../../lib/requestGuard';
+import { createPendingEventBuffer } from '../../lib/pendingEventBuffer';
 
 interface SearchWarning {
   path?: string;
   message: string;
 }
+
+type BufferedSearchEvent =
+  | { kind: 'result'; event: SearchResultEvent }
+  | { kind: 'progress'; event: SearchProgressEvent }
+  | { kind: 'error'; event: SearchErrorEvent }
+  | { kind: 'done'; event: SearchDoneEvent };
 
 interface SearchModalProps {
   open: boolean;
@@ -67,38 +82,62 @@ export const SearchModal: React.FC<SearchModalProps> = ({
   const [isDragging, setIsDragging] = useState(false);
   const splitContainerRef = useRef<HTMLDivElement>(null);
 
-  const activeSearchIdRef = useRef<string | null>(null);
   const queryInputRef = useRef<HTMLInputElement>(null);
+
+  // Buffers push events that arrive before searchStart resolves so a fast local search
+  // cannot lose its results or done event and leave the spinner stuck (M10 follow-up).
+  const [eventBuffer] = useState(() => createPendingEventBuffer<BufferedSearchEvent>());
+
+  const applySearchEvent = useCallback(
+    (item: BufferedSearchEvent) => {
+      switch (item.kind) {
+        case 'result':
+          setMatches((prev) => [...prev, ...item.event.matches]);
+          break;
+        case 'progress':
+          setScannedCount(item.event.scannedCount);
+          setCurrentPath(item.event.currentPath);
+          break;
+        case 'error':
+          if (item.event.fatal) {
+            setError(item.event.message);
+          } else {
+            setWarnings((prev) => [...prev, { path: item.event.path, message: item.event.message }]);
+          }
+          break;
+        case 'done':
+          setSearching(false);
+          setTruncated(item.event.truncated);
+          setScannedCount(item.event.scannedCount);
+          setCurrentPath(undefined);
+          eventBuffer.complete(item.event.searchId);
+          break;
+      }
+    },
+    [eventBuffer]
+  );
 
   useEffect(() => {
     if (open) setTimeout(() => queryInputRef.current?.focus(), 50);
   }, [open]);
 
   useEffect(() => {
+    const dispatch = (searchId: string, item: BufferedSearchEvent) => {
+      if (eventBuffer.accept(searchId, item)) {
+        applySearchEvent(item);
+      }
+    };
     const unsubResult = window.multissh.onSearchResult((event) => {
-      if (event.searchId !== activeSearchIdRef.current) return;
-      setMatches((prev) => [...prev, ...event.matches]);
+      dispatch(event.searchId, { kind: 'result', event });
     });
     const unsubProgress = window.multissh.onSearchProgress((event) => {
-      if (event.searchId !== activeSearchIdRef.current) return;
-      setScannedCount(event.scannedCount);
-      setCurrentPath(event.currentPath);
+      dispatch(event.searchId, { kind: 'progress', event });
     });
     const unsubError = window.multissh.onSearchError((event) => {
-      if (event.searchId !== activeSearchIdRef.current) return;
-      if (event.fatal) {
-        setError(event.message);
-      } else {
-        setWarnings((prev) => [...prev, { path: event.path, message: event.message }]);
-      }
+      dispatch(event.searchId, { kind: 'error', event });
     });
     const unsubDone = window.multissh.onSearchDone((event) => {
-      if (event.searchId !== activeSearchIdRef.current) return;
-      setSearching(false);
-      setTruncated(event.truncated);
-      setScannedCount(event.scannedCount);
-      setCurrentPath(undefined);
-      activeSearchIdRef.current = null;
+      dispatch(event.searchId, { kind: 'done', event });
     });
     return () => {
       unsubResult();
@@ -106,18 +145,18 @@ export const SearchModal: React.FC<SearchModalProps> = ({
       unsubError();
       unsubDone();
     };
-  }, []);
+  }, [eventBuffer, applySearchEvent]);
 
   // A start that resolves after Cancel, close or unmount must stop its search instead of orphaning it (M10).
   const [startGuard] = useState(createRequestGuard);
 
   const stopActiveSearch = useCallback(() => {
     startGuard.invalidate();
-    if (activeSearchIdRef.current) {
-      void window.multissh.searchCancel(activeSearchIdRef.current);
-      activeSearchIdRef.current = null;
+    const activeId = eventBuffer.reset();
+    if (activeId) {
+      void window.multissh.searchCancel(activeId);
     }
-  }, [startGuard]);
+  }, [startGuard, eventBuffer]);
 
   useEffect(() => {
     if (!open) stopActiveSearch();
@@ -143,6 +182,7 @@ export const SearchModal: React.FC<SearchModalProps> = ({
       setSearching(true);
       setHasSearched(true);
 
+      eventBuffer.begin();
       try {
         const started = await startGuarded(
           startGuard,
@@ -167,13 +207,30 @@ export const SearchModal: React.FC<SearchModalProps> = ({
           ({ searchId }) => void window.multissh.searchCancel(searchId)
         );
         if (!started) return; // cancelled, closed or restarted while starting: whoever did that owns the state now
-        activeSearchIdRef.current = started.value.searchId;
+        for (const item of eventBuffer.bind(started.value.searchId)) {
+          applySearchEvent(item);
+        }
       } catch (err) {
+        eventBuffer.reset();
         setSearching(false);
         setError(describeIpcError(err, 'Failed to start search'));
       }
     },
-    [query, searching, providerId, sourceType, rootPath, mode, caseSensitive, includeGlobs, excludeGlobs, stopActiveSearch, startGuard]
+    [
+      query,
+      searching,
+      providerId,
+      sourceType,
+      rootPath,
+      mode,
+      caseSensitive,
+      includeGlobs,
+      excludeGlobs,
+      stopActiveSearch,
+      startGuard,
+      eventBuffer,
+      applySearchEvent,
+    ]
   );
 
   const handleCancel = useCallback(() => {
