@@ -8,7 +8,13 @@ import {
   joinPaths,
   type TransferOptions,
 } from './TransferPipeline';
-import { SAME_FILE_ERROR, isSameFileOnProvider, resolverFor } from './transferPaths';
+import {
+  SAME_FILE_ERROR,
+  SELF_COPY_DIR_ERROR,
+  isSameFileOnProvider,
+  isTargetInsideSourceDirOnProvider,
+  resolverFor,
+} from './transferPaths';
 import type {
   IStorageProvider,
   TransferProgress,
@@ -391,12 +397,18 @@ export class TransferQueue extends EventEmitter {
         resolvedTargetPath = joinPaths(job.targetProvider.type, resolvedTargetPath, baseName);
       }
 
-      // Same provider and same file: opening the target would truncate the source before it is read.
-      if (
-        job.sourceProvider === job.targetProvider &&
-        (await isSameFileOnProvider(job.sourceProvider.type, job.sourcePath, resolvedTargetPath, resolverFor(job.sourceProvider)))
-      ) {
-        throw new Error(SAME_FILE_ERROR);
+      // Same provider and same file (or folder copied into itself / its own subfolder).
+      if (job.sourceProvider === job.targetProvider) {
+        const resolve = resolverFor(job.sourceProvider);
+        if (await isSameFileOnProvider(job.sourceProvider.type, job.sourcePath, resolvedTargetPath, resolve)) {
+          throw new Error(job.isDirectory ? SELF_COPY_DIR_ERROR : SAME_FILE_ERROR);
+        }
+        if (
+          job.isDirectory &&
+          (await isTargetInsideSourceDirOnProvider(job.sourceProvider.type, job.sourcePath, resolvedTargetPath, resolve))
+        ) {
+          throw new Error(SELF_COPY_DIR_ERROR);
+        }
       }
 
       const transferOptions: TransferOptions = {

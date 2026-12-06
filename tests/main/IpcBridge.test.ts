@@ -1525,6 +1525,75 @@ describe('IpcBridge', () => {
       expect(mockTransferQueue.addJob).not.toHaveBeenCalled();
     });
 
+    it('rejects copying a folder into itself or its own subfolder in transferAdd before prompting for conflict', async () => {
+      const existingDirs = new Set(['/data', '/data/dir', '/data/dir/sub', '/data/dir/sub/dir', '/data/dir2']);
+      const folderProvider = {
+        ...mockStorageRegistry.providers.get('test-storage'),
+        type: 'sftp',
+        stat: vi.fn().mockImplementation(async (p: string) => {
+          if (existingDirs.has(p)) {
+            return { name: path.posix.basename(p), path: p, size: 0, isDirectory: true };
+          }
+          throw Object.assign(new Error(`Not found: ${p}`), { code: 'ENOENT' });
+        }),
+      };
+      mockStorageRegistry.providers.set('sftp-folder', folderProvider as any);
+      mockTransferQueue.addJob.mockClear();
+      const promptSpy = vi
+        .spyOn(bridge, 'promptTransferConflict')
+        .mockResolvedValue({ resolution: 'rename', applyToAll: false });
+
+      try {
+        // Copying /data/dir into /data/dir/sub (where /data/dir/sub/dir already exists):
+        // must fail immediately without prompting, since even "rename" stays inside /data/dir.
+        await expect(
+          mockIpc.invoke(IPC_CHANNELS.TRANSFER_ADD, {
+            sourceProviderId: 'sftp-folder',
+            sourcePath: '/data/dir',
+            targetProviderId: 'sftp-folder',
+            targetPath: '/data/dir/sub',
+            conflictPolicy: 'ask',
+          })
+        ).rejects.toThrow('Cannot copy a folder into itself');
+        expect(promptSpy).not.toHaveBeenCalled();
+        expect(mockTransferQueue.addJob).not.toHaveBeenCalled();
+
+        // Copying /data/dir directly into /data/dir (resolves to /data/dir/dir).
+        await expect(
+          mockIpc.invoke(IPC_CHANNELS.TRANSFER_ADD, {
+            sourceProviderId: 'sftp-folder',
+            sourcePath: '/data/dir',
+            targetProviderId: 'sftp-folder',
+            targetPath: '/data/dir',
+            conflictPolicy: 'overwrite',
+          })
+        ).rejects.toThrow('Cannot copy a folder into itself');
+        expect(mockTransferQueue.addJob).not.toHaveBeenCalled();
+
+        // Controls: copying /data/dir into sibling /data/dir2 (prefix collision) and
+        // duplicating /data/dir inside its own parent /data via "rename" must still succeed.
+        const siblingRes = await mockIpc.invoke(IPC_CHANNELS.TRANSFER_ADD, {
+          sourceProviderId: 'sftp-folder',
+          sourcePath: '/data/dir',
+          targetProviderId: 'sftp-folder',
+          targetPath: '/data/dir2',
+          conflictPolicy: 'overwrite',
+        });
+        expect(siblingRes).toMatchObject({ jobId: 'job-123', targetPath: '/data/dir2/dir' });
+
+        const dupRes = await mockIpc.invoke(IPC_CHANNELS.TRANSFER_ADD, {
+          sourceProviderId: 'sftp-folder',
+          sourcePath: '/data/dir',
+          targetProviderId: 'sftp-folder',
+          targetPath: '/data',
+          conflictPolicy: 'rename',
+        });
+        expect(dupRes).toMatchObject({ jobId: 'job-123', targetPath: '/data/dir (1)' });
+      } finally {
+        promptSpy.mockRestore();
+      }
+    });
+
     it('resolves targetPath when target is a directory in transferAdd', async () => {
       const dirProvider = {
         ...mockStorageRegistry.providers.get('test-storage'),

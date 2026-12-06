@@ -1274,6 +1274,84 @@ describe('TransferQueue', () => {
     expect(sourceProvider.files.get('same.txt')?.toString()).toBe('keep me');
   });
 
+  it('refuses to copy a folder into its own subfolder on the same provider without creating nested copies', async () => {
+    const tmpRoot = await fs.mkdtemp(path.join(os.tmpdir(), 'sshs3-selfcopy-'));
+    try {
+      const local = new LocalStorageProvider({ basePath: tmpRoot });
+      const srcDir = path.join(tmpRoot, 'dir');
+      const subDir = path.join(srcDir, 'sub');
+      await fs.mkdir(subDir, { recursive: true });
+      await fs.writeFile(path.join(srcDir, 'keep.txt'), 'original', 'utf-8');
+
+      const queue = new TransferQueue();
+      const job = queue.addJob({
+        sourceProvider: local,
+        sourcePath: 'dir',
+        targetProvider: local,
+        targetPath: path.join('dir', 'sub'),
+        isDirectory: true,
+      });
+
+      await queue.waitForJob(job.id);
+
+      expect(job.progress.status).toBe('failed');
+      expect(job.error).toBe('Cannot copy a folder into itself');
+      await expect(fs.access(path.join(subDir, 'dir'))).rejects.toThrow();
+    } finally {
+      await fs.rm(tmpRoot, { recursive: true, force: true });
+    }
+  });
+
+  it.skipIf(process.platform === 'win32')(
+    'refuses to copy a folder into a subfolder reached via a symlink on the same local provider',
+    async () => {
+      const tmpRoot = await fs.mkdtemp(path.join(os.tmpdir(), 'sshs3-selfcopy-link-'));
+      try {
+        const local = new LocalStorageProvider({ basePath: tmpRoot });
+        const srcDir = path.join(tmpRoot, 'dir');
+        const subDir = path.join(srcDir, 'sub');
+        await fs.mkdir(subDir, { recursive: true });
+        await fs.writeFile(path.join(srcDir, 'keep.txt'), 'original', 'utf-8');
+        await fs.symlink(srcDir, path.join(tmpRoot, 'alias'), 'dir');
+
+        const queue = new TransferQueue();
+        const job = queue.addJob({
+          sourceProvider: local,
+          sourcePath: 'dir',
+          targetProvider: local,
+          targetPath: path.join('alias', 'sub'),
+          isDirectory: true,
+        });
+
+        await queue.waitForJob(job.id);
+
+        expect(job.progress.status).toBe('failed');
+        expect(job.error).toBe('Cannot copy a folder into itself');
+        await expect(fs.access(path.join(subDir, 'dir'))).rejects.toThrow();
+      } finally {
+        await fs.rm(tmpRoot, { recursive: true, force: true });
+      }
+    }
+  );
+
+  it('refuses a direct transferDirectory call into a subfolder on the same provider', async () => {
+    const provider = new MemoryStorageProvider();
+    provider.folders.add('/data/dir');
+    provider.folders.add('/data/dir/sub');
+    provider.files.set('/data/dir/a.txt', Buffer.from('hello'));
+    const createFolderSpy = vi.spyOn(provider, 'createFolder');
+
+    await expect(
+      transferDirectory({
+        sourceProvider: provider,
+        sourcePath: '/data/dir',
+        targetProvider: provider,
+        targetPath: '/data/dir/sub/dir',
+      })
+    ).rejects.toThrow('Cannot copy a folder into itself');
+    expect(createFolderSpy).not.toHaveBeenCalled();
+  });
+
   it('should reject duplicate job IDs in addJob', () => {
     const queue = new TransferQueue();
     queue.addJob({

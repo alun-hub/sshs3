@@ -10,6 +10,12 @@ import type {
 } from '../../shared/types/storage';
 import { settleTargetTouched, wasTargetTouched, whenTargetSettledLater } from '../storage/targetTouched';
 import { assertNotBrokenSymlink, pathExists } from './targetProbe';
+import {
+  SELF_COPY_DIR_ERROR,
+  isSameFileOnProvider,
+  isTargetInsideSourceDirOnProvider,
+  resolverFor,
+} from './transferPaths';
 
 export { pathExists };
 
@@ -722,6 +728,16 @@ export async function transferDirectory(
     const err = new Error('Transfer aborted');
     err.name = 'AbortError';
     throw err;
+  }
+
+  if (options.sourceProvider === options.targetProvider) {
+    const resolve = resolverFor(options.sourceProvider);
+    if (
+      (await isSameFileOnProvider(options.sourceProvider.type, options.sourcePath, options.targetPath, resolve)) ||
+      (await isTargetInsideSourceDirOnProvider(options.sourceProvider.type, options.sourcePath, options.targetPath, resolve))
+    ) {
+      throw new Error(SELF_COPY_DIR_ERROR);
+    }
   }
 
   const rootName = getBaseName(options.sourcePath) || options.sourcePath || 'directory';
