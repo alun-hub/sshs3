@@ -5,6 +5,7 @@ import { installPublicKeys, probeHost, testLogin, verifyKeyLogin } from '../ssh/
 import { listFilePublicKeys, listAgentPublicKeys, dedupeKeys } from '../ssh/PublicKeyDiscovery';
 import { buildInstallCommand, parsePublicKeyLine } from '../ssh/PublicKeyUtils';
 import { IPC_CHANNELS } from '../../shared/types/ipc';
+import { resolveSshDraft } from './sshConfigResolve';
 import type { SSHConnectionConfig, LocalPublicKey, ListPublicKeysRequest, InstallPublicKeysRequest, InstallPublicKeysResult, ProbeHostResult, TestLoginResult } from '../../shared/types/ssh';
 import type { SFTPConfig } from '../../shared/types/storage';
 import type { IpcBridge } from '../IpcBridge';
@@ -13,7 +14,7 @@ import type { SmartcardCoordinator } from '../smartcard/SmartcardCoordinator';
 /** The part of IpcBridge this handler group may use. */
 export type KeyInstallHost = Pick<
   IpcBridge,
-  'makePresenceNotifier' | 'promptForPinDirect' | 'promptHostKeyTrust' | 'registerHandler' | 'resolveProxyJumpConfig' | 'restoreSavedSecrets'
+  'makePresenceNotifier' | 'promptForPinDirect' | 'promptHostKeyTrust' | 'registerHandler' | 'resolveProxyJumpConfig' | 'restoreSavedSecrets' | 'teamVaultService'
 > & {
   smartcard: Pick<
     SmartcardCoordinator,
@@ -53,9 +54,10 @@ export function registerKeyInstallHandlers(bridge: KeyInstallHost): void {
     if (c.authType === 'fido2' && !c.fido2Resident && !c.privateKeyPath?.trim()) {
       throw new Error('A key file is required for FIDO2 login (or use a resident key)');
     }
-    let config: SSHConnectionConfig = { ...(c as SSHConnectionConfig), agentPath: undefined };
-    config = await bridge.restoreSavedSecrets(config);
-    return bridge.resolveProxyJumpConfig(config);
+    // The draft may hold unsaved edits, so it is tested as it is; a Team Vault member's missing secrets come from the
+    // vault only while the target is unchanged. The agent path is main's to set.
+    const config = await resolveSshDraft(bridge, { ...(c as SSHConnectionConfig), agentPath: undefined });
+    return bridge.resolveProxyJumpConfig({ ...config, agentPath: undefined });
   };
 
   /** Laddar kortets/säkerhetsnyckelns agent (PIN/touch). Anropas först när profilens egen inloggning behövs. */
