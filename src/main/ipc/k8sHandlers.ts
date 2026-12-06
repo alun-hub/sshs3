@@ -265,11 +265,11 @@ export function registerK8sHandlers(bridge: K8sHost, deps: K8sHandlerDeps = {}):
       // this tunnel's own, so stopping the tunnel can remove exactly this agent (and its cached PIN) and no other.
       const agentId = `tunnel-agent-${crypto.randomUUID()}`;
       const connectionId = config.id;
-      config = await bridge.smartcard.prepareSmartcardConfig({ ...config, id: agentId });
-      config = await bridge.smartcard.prepareFido2Config(config);
-      config = await bridge.smartcard.prepareSshCaConfig({ ...config, id: connectionId });
-      const hostLabel = config.name ? `${config.name} (${config.host})` : config.host;
       try {
+        config = await bridge.smartcard.prepareSmartcardConfig({ ...config, id: agentId });
+        config = await bridge.smartcard.prepareFido2Config(config);
+        config = await bridge.smartcard.prepareSshCaConfig({ ...config, id: connectionId });
+        const hostLabel = config.name ? `${config.name} (${config.host})` : config.host;
         const active = await bridge.sshTunnelManager.startTunnel(config, tunnel, (rawPrompt) => {
           const isPassword = isPasswordPrompt(rawPrompt);
           const promptText = isPassword
@@ -284,7 +284,8 @@ export function registerK8sHandlers(bridge: K8sHost, deps: K8sHandlerDeps = {}):
         tunnelAgentIds.set(active.id, agentId);
         return active;
       } catch (err) {
-        void bridge.smartcard.cleanupSmartcardSessionAgent(agentId);
+        // Waited for: the card must be free again before the caller can try once more.
+        await bridge.smartcard.cleanupSmartcardSessionAgent(agentId).catch(() => undefined);
         throw err;
       }
     }
@@ -295,7 +296,9 @@ export function registerK8sHandlers(bridge: K8sHost, deps: K8sHandlerDeps = {}):
     const agentId = tunnelAgentIds.get(id);
     if (agentId) {
       tunnelAgentIds.delete(id);
-      void bridge.smartcard.cleanupSmartcardSessionAgent(agentId);
+      // Waited for: editing a running tunnel stops it and starts it again straight away, and the old agent's card
+      // unload must not race the new tunnel loading the same card.
+      await bridge.smartcard.cleanupSmartcardSessionAgent(agentId).catch(() => undefined);
     }
     return stopped;
   });
