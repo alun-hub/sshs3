@@ -1,5 +1,7 @@
 import { describe, it, expect, vi } from 'vitest';
+import { spawnSync } from 'node:child_process';
 import { createRequire } from 'node:module';
+import path from 'node:path';
 
 const require = createRequire(import.meta.url);
 const { runCertWorker, readCertificatesFromSlot } = require('../../src/main/smartcard/certWorker.cjs');
@@ -157,5 +159,26 @@ describe('certWorker.cjs', () => {
     expect(res.attempted).toBe(true);
     expect(res.objectCount).toBe(0);
     expect(res.error).toBeDefined();
+  });
+
+  describe('as a process', () => {
+    const worker = path.resolve(__dirname, '../../src/main/smartcard/certWorker.cjs');
+    const run = (args: string[]) =>
+      spawnSync(process.execPath, [worker, ...args], { encoding: 'utf8', timeout: 10000, env: { ...process.env, ELECTRON_RUN_AS_NODE: '1' } });
+
+    it('prints its one JSON line and exits 0 right away, so the parent is not held up', () => {
+      const res = run(['/nonexistent/libpkcs11.so']);
+      expect(res.error).toBeUndefined();
+      expect(res.status).toBe(0);
+      const lines = res.stdout.trim().split('\n');
+      expect(lines).toHaveLength(1);
+      expect(JSON.parse(lines[0]).error).toBeDefined();
+    });
+
+    it('exits 0 with an error line when no module path is given', () => {
+      const res = run([]);
+      expect(res.status).toBe(0);
+      expect(JSON.parse(res.stdout.trim())).toEqual({ error: 'missing pkcs11LibPath argument' });
+    });
   });
 });
