@@ -91,9 +91,6 @@ describe('certWorker.cjs', () => {
         return [{ type: 0x11, value: derCert2 }];
       });
       C_CloseSession = vi.fn();
-      C_Finalize = vi.fn().mockImplementation(() => {
-        throw new Error('Simulated vendor C_Finalize SIGTRAP / crash');
-      });
     }
 
     await runCertWorker(['/usr/lib/libiidp11.so'], mockStdout as any, SuccessfulPkcs11 as any);
@@ -101,6 +98,28 @@ describe('certWorker.cjs', () => {
     expect(parsed.certs).toHaveLength(4); // 2 slots * 2 certs
     expect(parsed.certs[0]).toBe(derCert1.toString('base64'));
     expect(parsed.certs[1]).toBe(derCert2.toString('base64'));
+  });
+
+  it('never calls C_Finalize: Net iD raises SIGTRAP inside it, which leaves a core dump on every run', async () => {
+    const output: string[] = [];
+    const mockStdout = { write: (data: string) => (output.push(data), true) };
+
+    class Pkcs11 {
+      load = vi.fn();
+      C_Initialize = vi.fn();
+      C_GetSlotList = vi.fn().mockReturnValue([Buffer.from([1])]);
+      C_OpenSession = vi.fn().mockReturnValue(100);
+      C_FindObjectsInit = vi.fn();
+      C_FindObjects = vi.fn().mockReturnValue([]);
+      C_FindObjectsFinal = vi.fn();
+      C_CloseSession = vi.fn();
+      static finalize = vi.fn();
+      C_Finalize = Pkcs11.finalize;
+    }
+
+    await runCertWorker(['/usr/lib/libiidp11.so'], mockStdout as any, Pkcs11 as any);
+    expect(JSON.parse(output.join('').trim())).toEqual({ certs: [], tokenPresent: true });
+    expect(Pkcs11.finalize).not.toHaveBeenCalled();
   });
 
   it('handles unreadable attributes and slot retry gracefully in readCertificatesFromSlot', () => {
