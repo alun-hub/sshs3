@@ -1,5 +1,7 @@
 import { describe, it, expect, vi } from 'vitest';
+import { spawnSync } from 'node:child_process';
 import { createRequire } from 'node:module';
+import path from 'node:path';
 
 const require = createRequire(import.meta.url);
 const { runCertWorker, readCertificatesFromSlot } = require('../../src/main/smartcard/certWorker.cjs');
@@ -91,9 +93,6 @@ describe('certWorker.cjs', () => {
         return [{ type: 0x11, value: derCert2 }];
       });
       C_CloseSession = vi.fn();
-      C_Finalize = vi.fn().mockImplementation(() => {
-        throw new Error('Simulated vendor C_Finalize SIGTRAP / crash');
-      });
     }
 
     await runCertWorker(['/usr/lib/libiidp11.so'], mockStdout as any, SuccessfulPkcs11 as any);
@@ -101,6 +100,28 @@ describe('certWorker.cjs', () => {
     expect(parsed.certs).toHaveLength(4); // 2 slots * 2 certs
     expect(parsed.certs[0]).toBe(derCert1.toString('base64'));
     expect(parsed.certs[1]).toBe(derCert2.toString('base64'));
+  });
+
+  it('never calls C_Finalize: Net iD raises SIGTRAP inside it, which leaves a core dump on every run', async () => {
+    const output: string[] = [];
+    const mockStdout = { write: (data: string) => (output.push(data), true) };
+
+    class Pkcs11 {
+      load = vi.fn();
+      C_Initialize = vi.fn();
+      C_GetSlotList = vi.fn().mockReturnValue([Buffer.from([1])]);
+      C_OpenSession = vi.fn().mockReturnValue(100);
+      C_FindObjectsInit = vi.fn();
+      C_FindObjects = vi.fn().mockReturnValue([]);
+      C_FindObjectsFinal = vi.fn();
+      C_CloseSession = vi.fn();
+      static finalize = vi.fn();
+      C_Finalize = Pkcs11.finalize;
+    }
+
+    await runCertWorker(['/usr/lib/libiidp11.so'], mockStdout as any, Pkcs11 as any);
+    expect(JSON.parse(output.join('').trim())).toEqual({ certs: [], tokenPresent: true });
+    expect(Pkcs11.finalize).not.toHaveBeenCalled();
   });
 
   it('handles unreadable attributes and slot retry gracefully in readCertificatesFromSlot', () => {
@@ -138,5 +159,26 @@ describe('certWorker.cjs', () => {
     expect(res.attempted).toBe(true);
     expect(res.objectCount).toBe(0);
     expect(res.error).toBeDefined();
+  });
+
+  describe('as a process', () => {
+    const worker = path.resolve(__dirname, '../../src/main/smartcard/certWorker.cjs');
+    const run = (args: string[]) =>
+      spawnSync(process.execPath, [worker, ...args], { encoding: 'utf8', timeout: 10000, env: { ...process.env, ELECTRON_RUN_AS_NODE: '1' } });
+
+    it('prints its one JSON line and exits 0 right away, so the parent is not held up', () => {
+      const res = run(['/nonexistent/libpkcs11.so']);
+      expect(res.error).toBeUndefined();
+      expect(res.status).toBe(0);
+      const lines = res.stdout.trim().split('\n');
+      expect(lines).toHaveLength(1);
+      expect(JSON.parse(lines[0]).error).toBeDefined();
+    });
+
+    it('exits 0 with an error line when no module path is given', () => {
+      const res = run([]);
+      expect(res.status).toBe(0);
+      expect(JSON.parse(res.stdout.trim())).toEqual({ error: 'missing pkcs11LibPath argument' });
+    });
   });
 });
