@@ -8,7 +8,8 @@
 // That's a native crash — no amount of JS try/catch around C_Finalize can catch it, and it takes
 // down the whole Electron main process. Running the read in a short-lived child process means a
 // crash here only kills this worker; the caller (getOrLoadGlobalSmartcardAgent) treats a dead
-// worker the same as "no certificate details available" and carries on.
+// worker the same as "no certificate details available" and carries on. The worker never calls
+// C_Finalize itself (that is where the SIGTRAP happens), so it normally ends cleanly with no crash.
 //
 // Invoked as: ELECTRON_RUN_AS_NODE=1 <electron-binary> certWorker.cjs <pkcs11LibPath>
 // Prints exactly one line of JSON to stdout: {"certs":["<base64 DER>", ...],"tokenPresent":bool} on success,
@@ -89,28 +90,25 @@ async function runCertWorker(argv = process.argv.slice(2), stdout = process.stdo
     }
   }
 
-  // Write the result BEFORE calling C_Finalize below: C_Finalize is exactly the call observed
-  // to SIGTRAP in the vendor module this worker exists to isolate, so the certs we already found
-  // must reach the parent process over the stdout pipe first. If Finalize then crashes the
-  // worker, that's fine — the parent only reads this one line and doesn't care how the worker's
-  // process itself ends.
+  // Don't call C_Finalize(): vendor modules (Net iD's libiidp11.so) raise SIGTRAP inside it, which
+  // leaves a core dump on every run. The worker is short-lived and the parent treats any exit as
+  // best-effort, so the process just ends (see the entry point below) and the OS cleans up.
   stdout.write(JSON.stringify({ certs: derList, tokenPresent: slots.length > 0 }) + '\n');
-
-  try {
-    pkcs11.C_Finalize();
-  } catch {
-    // Isolated crash, if any — see comment above.
-  }
 }
 
 if (require.main === module) {
-  runCertWorker().catch((err) => {
-    try {
-      process.stdout.write(JSON.stringify({ error: String((err && err.message) || err) }) + '\n');
-    } catch {
-      // stdout unavailable — nothing more we can do.
-    }
-  });
+  runCertWorker()
+    .catch((err) => {
+      try {
+        process.stdout.write(JSON.stringify({ error: String((err && err.message) || err) }) + '\n');
+      } catch {
+        // stdout unavailable — nothing more we can do.
+      }
+    })
+    .finally(() => {
+      // Exit once stdout has flushed, without unloading the PKCS#11 module (no C_Finalize, see above).
+      process.stdout.write('', () => process.exit(0));
+    });
 }
 
 module.exports = { runCertWorker, readCertificatesFromSlot };
