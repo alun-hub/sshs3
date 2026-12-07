@@ -5,6 +5,11 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.98.12] - 2026-12-07
+
+### Fixed
+- **Net iD smartcards no longer leave core dumps.** The helper that reads a card's certificates crashed inside the Net iD driver every time it shut down the driver. The app survived that, but each run left a core dump, and the card-presence check at startup runs the helper several times. The helper now skips the driver shutdown and just exits.
+
 ## [0.98.11] - 2026-12-06
 
 ### Security
