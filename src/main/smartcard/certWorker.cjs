@@ -9,12 +9,13 @@
 // down the whole Electron main process. Running the read in a short-lived child process means a
 // crash here only kills this worker; the caller (getOrLoadGlobalSmartcardAgent) treats a dead
 // worker the same as "no certificate details available" and carries on. The worker never calls
-// C_Finalize itself (that is where the SIGTRAP happens), so it normally ends cleanly with no crash.
+// C_Finalize itself, and it ends with SIGKILL once its result is flushed (see the entry point at the
+// bottom) because the vendor module also finalizes from a libc exit handler, which SIGTRAPs the same way.
 //
 // Invoked as: ELECTRON_RUN_AS_NODE=1 <electron-binary> certWorker.cjs <pkcs11LibPath>
 // Prints exactly one line of JSON to stdout: {"certs":["<base64 DER>", ...],"tokenPresent":bool} on success,
-// or {"error":"..."} on failure. Never throws past top level — always exits 0 with best-effort
-// output, since the caller only cares whether it got certs or not.
+// or {"error":"..."} on failure. Never throws past top level — always prints one line, best-effort,
+// then kills itself: the exit status is meaningless (SIGKILL), the caller only reads stdout.
 
 const pkcs11js = require('pkcs11js');
 
@@ -92,7 +93,7 @@ async function runCertWorker(argv = process.argv.slice(2), stdout = process.stdo
 
   // Don't call C_Finalize(): vendor modules (Net iD's libiidp11.so) raise SIGTRAP inside it, which
   // leaves a core dump on every run. The worker is short-lived and the parent treats any exit as
-  // best-effort, so the process just ends (see the entry point below) and the OS cleans up.
+  // best-effort, so the process just ends (see the entry point below, which also avoids exit handlers).
   stdout.write(JSON.stringify({ certs: derList, tokenPresent: slots.length > 0 }) + '\n');
 }
 
@@ -106,8 +107,12 @@ if (require.main === module) {
       }
     })
     .finally(() => {
-      // Exit once stdout has flushed, without unloading the PKCS#11 module (no C_Finalize, see above).
-      process.stdout.write('', () => process.exit(0));
+      // Leave once stdout has flushed, WITHOUT running libc's exit handlers. process.exit() calls exit(3),
+      // which runs the atexit handlers, and Net iD's libnetid.so registers one that calls C_Finalize
+      // internally and SIGTRAPs there (stack: C_Finalize <- __run_exit_handlers <- exit <- node::Exit),
+      // leaving a core dump on every run. SIGKILL cannot be caught, so no handler runs and no core is
+      // written. The parent already has the JSON line and does not look at the exit status.
+      process.stdout.write('', () => process.kill(process.pid, 'SIGKILL'));
     });
 }
 
