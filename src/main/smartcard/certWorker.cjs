@@ -98,6 +98,10 @@ async function runCertWorker(argv = process.argv.slice(2), stdout = process.stdo
 }
 
 if (require.main === module) {
+  // A broken stdout (EPIPE, e.g. the parent timed out and closed the pipe) would otherwise be an unhandled
+  // 'error' event and end the process through Node's uncaught-exception exit, which runs the libc exit
+  // handlers (Net iD's SIGTRAP). The write callbacks below still fire with the error, so we still SIGKILL.
+  process.stdout.on('error', () => {});
   runCertWorker()
     .catch((err) => {
       try {
