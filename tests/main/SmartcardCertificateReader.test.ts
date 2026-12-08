@@ -125,12 +125,12 @@ describe('SmartcardCertificateReader', () => {
     expect(certs.size).toBe(0);
   });
 
-  it('still uses worker output if process threw error but wrote valid stdout', async () => {
+  it('uses the worker output although the worker always ends by SIGKILL (every normal run has err set)', async () => {
     const fakeDer = Buffer.from([0x30, 0x05]);
     const fakeBase64 = fakeDer.toString('base64');
 
     vi.spyOn(CertificateParser, 'parseCertificateDer').mockReturnValueOnce({
-      subject: 'CN=Crash After Print',
+      subject: 'CN=Killed After Print',
       issuer: 'CN=Test CA',
       validFrom: '2026-01-01',
       validTo: '2027-01-01',
@@ -139,8 +139,9 @@ describe('SmartcardCertificateReader', () => {
     });
 
     mockExecFile.mockImplementation((_file, _args, _options, cb) => {
-      // Worker exited with SIGSEGV in C_Finalize after outputting JSON
-      cb(new Error('Process killed: SIGSEGV'), JSON.stringify({ certs: [fakeBase64] }), '');
+      // The worker kills itself right after printing its JSON line, so execFile reports an error on every real run.
+      const killed = Object.assign(new Error('Command failed: certWorker.cjs'), { killed: true, signal: 'SIGKILL', code: null });
+      cb(killed, JSON.stringify({ certs: [fakeBase64] }), '');
     });
 
     const certs = await readSmartcardCertificates('/usr/lib/libykcs11.so');

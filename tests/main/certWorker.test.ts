@@ -1,5 +1,5 @@
 import { describe, it, expect, vi } from 'vitest';
-import { spawnSync } from 'node:child_process';
+import { spawn, spawnSync } from 'node:child_process';
 import { createRequire } from 'node:module';
 import path from 'node:path';
 
@@ -181,6 +181,18 @@ describe('certWorker.cjs', () => {
       const lines = res.stdout.trim().split('\n');
       expect(lines).toHaveLength(1);
       expect(JSON.parse(lines[0]).error).toBeDefined();
+    });
+
+    // A broken stdout (the parent timed out and closed the pipe) must not push the worker onto Node's
+    // uncaught-exception exit, which runs the libc exit handlers (Net iD's SIGTRAP) like any other exit.
+    it.skipIf(process.platform === 'win32')('still ends by SIGKILL when the parent has already closed the pipe', async () => {
+      const child = spawn(process.execPath, [worker, '/nonexistent/libpkcs11.so'], {
+        stdio: ['ignore', 'pipe', 'ignore'],
+        env: { ...process.env, ELECTRON_RUN_AS_NODE: '1' },
+      });
+      child.stdout.destroy(); // the worker needs ~100 ms to load pkcs11js, so this lands before its first write
+      const signal = await new Promise<string | null>((resolve) => child.on('close', (_code, sig) => resolve(sig)));
+      expect(signal).toBe('SIGKILL');
     });
 
     it('ends the same way with an error line when no module path is given', () => {
