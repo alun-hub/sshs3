@@ -50,7 +50,7 @@ function resolveWorkerPath(): string {
  * no in-process try/catch can catch a SIGTRAP, and it took down the whole Electron main process.
  * Isolating it in a worker means a crash there only kills the worker — this function just gets an
  * empty result and logs it, the same as any other failure to read certs. The worker itself does
- * not call `C_Finalize()` at all, so on a normal run it ends without crashing.
+ * not call `C_Finalize()` at all and ends with SIGKILL, so the vendor's exit handler never runs.
  */
 export async function readSmartcardCertificates(
   pkcs11LibPath: string
@@ -189,9 +189,9 @@ function runCertWorker(pkcs11LibPath: string): Promise<string> {
         maxBuffer: 4 * 1024 * 1024,
       },
       (err, stdout) => {
-        // The worker never calls C_Finalize (the vendor crash happens there), but it may still exit
-        // non-zero or be killed while the module shuts down, *after* it already wrote its JSON
-        // result line — treat any non-empty stdout as usable even if the process itself ended badly.
+        // The worker kills itself with SIGKILL right after writing its JSON result line (so the vendor
+        // module's exit handler, which crashes in C_Finalize, never runs): `err` is therefore set on every
+        // normal run. Treat any non-empty stdout as the answer, whatever the exit status.
         if (stdout && stdout.trim().length > 0) {
           resolve(stdout);
           return;

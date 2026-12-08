@@ -1,5 +1,5 @@
 import { describe, it, expect, vi } from 'vitest';
-import { spawnSync } from 'node:child_process';
+import { spawn, spawnSync } from 'node:child_process';
 import { createRequire } from 'node:module';
 import path from 'node:path';
 
@@ -166,18 +166,38 @@ describe('certWorker.cjs', () => {
     const run = (args: string[]) =>
       spawnSync(process.execPath, [worker, ...args], { encoding: 'utf8', timeout: 10000, env: { ...process.env, ELECTRON_RUN_AS_NODE: '1' } });
 
-    it('prints its one JSON line and exits 0 right away, so the parent is not held up', () => {
+    // Net iD's libnetid.so registers an atexit handler that calls C_Finalize, which SIGTRAPs. Any ordinary
+    // exit (process.exit, or just returning) runs it, so the worker must leave without running exit handlers:
+    // it kills itself once stdout has flushed. The parent only needs the JSON line, not the exit status.
+    const endedWithoutExitHandlers = (res: ReturnType<typeof run>) => {
+      expect(res.error).toBeUndefined(); // not held up until the timeout
+      if (process.platform !== 'win32') expect(res.signal).toBe('SIGKILL');
+      else expect(res.status).not.toBe(null); // Windows has no signals: TerminateProcess gives a plain exit code
+    };
+
+    it('prints its one JSON line, then ends without running exit handlers', () => {
       const res = run(['/nonexistent/libpkcs11.so']);
-      expect(res.error).toBeUndefined();
-      expect(res.status).toBe(0);
+      endedWithoutExitHandlers(res);
       const lines = res.stdout.trim().split('\n');
       expect(lines).toHaveLength(1);
       expect(JSON.parse(lines[0]).error).toBeDefined();
     });
 
-    it('exits 0 with an error line when no module path is given', () => {
+    // A broken stdout (the parent timed out and closed the pipe) must not push the worker onto Node's
+    // uncaught-exception exit, which runs the libc exit handlers (Net iD's SIGTRAP) like any other exit.
+    it.skipIf(process.platform === 'win32')('still ends by SIGKILL when the parent has already closed the pipe', async () => {
+      const child = spawn(process.execPath, [worker, '/nonexistent/libpkcs11.so'], {
+        stdio: ['ignore', 'pipe', 'ignore'],
+        env: { ...process.env, ELECTRON_RUN_AS_NODE: '1' },
+      });
+      child.stdout.destroy(); // the worker needs ~100 ms to load pkcs11js, so this lands before its first write
+      const signal = await new Promise<string | null>((resolve) => child.on('close', (_code, sig) => resolve(sig)));
+      expect(signal).toBe('SIGKILL');
+    });
+
+    it('ends the same way with an error line when no module path is given', () => {
       const res = run([]);
-      expect(res.status).toBe(0);
+      endedWithoutExitHandlers(res);
       expect(JSON.parse(res.stdout.trim())).toEqual({ error: 'missing pkcs11LibPath argument' });
     });
   });
