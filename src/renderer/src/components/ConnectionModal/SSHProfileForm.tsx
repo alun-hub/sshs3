@@ -1,9 +1,10 @@
 import { isSsmShellProfile } from '@shared/ssm';
-import { hostIsValid, ssmProblem, trimProfileFields, usernameOk, withSsm } from '../../lib/ssmProfile';
+import { hostIsValid, trimProfileFields, usernameOk, withSsm } from '../../lib/ssmProfile';
+import { sshMissingFieldsHint } from '../../lib/profileValidationHint';
 import { SshSsmFields } from './SshSsmFields';
 import { JumpHostField } from './JumpHostField';
 import React, { useEffect, useId, useRef, useState } from 'react';
-import { FolderOpen, Loader2 } from 'lucide-react';
+import { Check, FolderOpen, Loader2 } from 'lucide-react';
 import type { SSHAuthType, SSHConnectionConfig, DetectedSmartcardLib } from '@shared/types/ssh';
 import type { DotfilePool } from '@shared/types/dotfiles';
 import { AccessSetupPanel, type AccessState } from '../SSH/AccessSetupPanel';
@@ -86,6 +87,10 @@ export const SSHProfileForm: React.FC<SSHProfileFormProps> = ({
   useEscapeToClose(() => setSaveReminderOpen(false), saveReminderOpen);
   const reminderDialogRef = useRef<HTMLDivElement>(null);
   useDialogFocus(reminderDialogRef, saveReminderOpen);
+  const nameInputRef = useRef<HTMLInputElement>(null);
+  useEffect(() => {
+    nameInputRef.current?.focus();
+  }, []);
   const [openInstallSignal, setOpenInstallSignal] = useState(0);
   const [dotfilePools, setDotfilePools] = useState<DotfilePool[]>([]);
   const [allProfiles, setAllProfiles] = useState<SSHConnectionConfig[]>([]);
@@ -157,6 +162,7 @@ export const SSHProfileForm: React.FC<SSHProfileFormProps> = ({
   };
 
   const isValid = config.name.trim() && hostIsValid(config) && usernameOk(config);
+  const sshMissingHint = sshMissingFieldsHint(config);
 
   // A saved result no longer applies once anything the chain depends on changes.
   const accessResetKey = [
@@ -197,7 +203,11 @@ export const SSHProfileForm: React.FC<SSHProfileFormProps> = ({
         <label className="flex flex-col gap-1 text-txt-secondary">
           <span>Profile Name<span className="text-red-400" aria-hidden="true"> *</span></span>
           <input
+            ref={nameInputRef}
+            data-autofocus
             required
+            autoComplete="off"
+            spellCheck={false}
             value={config.name}
             onChange={(e) => update('name', e.target.value)}
             className="rounded-lg border border-border-subtle bg-app-input px-2.5 py-1.5 text-sm text-txt-primary outline-none focus:border-sky-500 placeholder-txt-muted"
@@ -230,6 +240,8 @@ export const SSHProfileForm: React.FC<SSHProfileFormProps> = ({
           <span>Hostname / IP<span className="text-red-400" aria-hidden="true"> *</span></span>
           <input
             required
+            autoComplete="off"
+            spellCheck={false}
             value={config.host}
             onChange={(e) => update('host', e.target.value)}
             className="rounded-lg border border-border-subtle bg-app-input px-2.5 py-1.5 text-sm text-txt-primary outline-none focus:border-sky-500 placeholder-txt-muted"
@@ -251,6 +263,8 @@ export const SSHProfileForm: React.FC<SSHProfileFormProps> = ({
               <span>Username<span className="text-red-400" aria-hidden="true"> *</span></span>
               <input
                 required
+                autoComplete="off"
+                spellCheck={false}
                 value={config.username}
                 onChange={(e) => update('username', e.target.value)}
                 className="rounded-lg border border-border-subtle bg-app-input px-2.5 py-1.5 text-sm text-txt-primary outline-none focus:border-sky-500 placeholder-txt-muted"
@@ -266,6 +280,8 @@ export const SSHProfileForm: React.FC<SSHProfileFormProps> = ({
           <label className="flex flex-col gap-1 text-txt-secondary">
             Initial SFTP Path (optional)
             <input
+              autoComplete="off"
+              spellCheck={false}
               value={config.initialPath ?? ''}
               onChange={(e) => update('initialPath', e.target.value)}
               className="rounded-lg border border-border-subtle bg-app-input px-2.5 py-1.5 text-sm text-txt-primary outline-none focus:border-sky-500 placeholder-txt-muted"
@@ -320,17 +336,19 @@ export const SSHProfileForm: React.FC<SSHProfileFormProps> = ({
                 Private Key
                 <div className="flex gap-1.5">
                   <input
+                    autoComplete="off"
+                    spellCheck={false}
                     value={config.privateKeyPath ?? ''}
                     onChange={(e) => update('privateKeyPath', e.target.value)}
                     className="flex-1 rounded-lg border border-border-subtle bg-app-input px-2.5 py-1.5 text-sm text-txt-primary outline-none focus:border-sky-500 placeholder-txt-muted font-mono"
                     placeholder="~/.ssh/id_ed25519"
                   />
                   <button
-                    aria-label="Browse"
+                    aria-label="Browse for private key"
                     type="button"
                     onClick={() => void browseFor('privateKeyPath')}
                     className="rounded-lg border border-border-subtle px-2.5 text-txt-secondary hover:bg-app-surface-hover hover:text-txt-primary transition-colors"
-                    title="Browse"
+                    title="Browse for private key"
                   >
                     <FolderOpen className="h-4 w-4" />
                   </button>
@@ -374,17 +392,19 @@ export const SSHProfileForm: React.FC<SSHProfileFormProps> = ({
                   Agent Socket (optional, empty = SSH_AUTH_SOCK)
                   <div className="flex gap-1.5">
                     <input
+                      autoComplete="off"
+                      spellCheck={false}
                       value={config.agentPath ?? ''}
                       onChange={(e) => update('agentPath', e.target.value)}
                       className="flex-1 rounded-lg border border-border-subtle bg-app-input px-2.5 py-1.5 text-sm text-txt-primary outline-none focus:border-sky-500 placeholder-txt-muted font-mono"
                       placeholder="/tmp/ssh-agent.sock"
                     />
                     <button
-                      aria-label="Browse"
+                      aria-label="Browse for agent socket"
                       type="button"
                       onClick={() => void browseFor('agentPath')}
                       className="rounded-lg border border-border-subtle px-2.5 text-txt-secondary hover:bg-app-surface-hover hover:text-txt-primary transition-colors"
-                      title="Browse"
+                      title="Browse for agent socket"
                     >
                       <FolderOpen className="h-4 w-4" />
                     </button>
@@ -400,17 +420,19 @@ export const SSHProfileForm: React.FC<SSHProfileFormProps> = ({
                 PKCS#11 Library (.so / .dll)
                 <div className="flex gap-1.5">
                   <input
+                    autoComplete="off"
+                    spellCheck={false}
                     value={config.pkcs11LibPath ?? ''}
                     onChange={(e) => update('pkcs11LibPath', e.target.value)}
                     className="flex-1 rounded-lg border border-border-subtle bg-app-input px-2.5 py-1.5 text-xs text-txt-primary outline-none focus:border-sky-500 font-mono"
                     placeholder={pkcs11PlaceholderPath(pickDefaultPkcs11Lib(smartcardLibs))}
                   />
                   <button
-                    aria-label="Browse"
+                    aria-label="Browse for PKCS#11 library"
                     type="button"
                     onClick={() => void browseFor('pkcs11LibPath')}
                     className="rounded-lg border border-border-subtle px-2.5 text-txt-secondary hover:bg-app-surface-hover hover:text-txt-primary transition-colors"
-                    title="Browse"
+                    title="Browse for PKCS#11 library"
                   >
                     <FolderOpen className="h-4 w-4" />
                   </button>
@@ -420,28 +442,33 @@ export const SSHProfileForm: React.FC<SSHProfileFormProps> = ({
               {detecting ? (
                 <div className="flex items-center gap-2 py-1 text-txt-muted">
                   <Loader2 className="h-3.5 w-3.5 animate-spin" />
-                  Scanning for PKCS#11 libraries...
+                  Scanning for PKCS#11 libraries…
                 </div>
               ) : smartcardLibs.length > 0 ? (
                 <div className="flex flex-col gap-1">
                   <span className="text-xs text-txt-muted">Detected modules on system:</span>
                   <div className="flex flex-wrap gap-1.5">
-                    {smartcardLibs.map((lib) => (
-                      <button
-                        key={lib.path}
-                        type="button"
-                        onClick={() => update('pkcs11LibPath', lib.path)}
-                        className={
-                          'rounded-md border px-2 py-0.5 text-left text-xs transition-colors ' +
-                          (config.pkcs11LibPath === lib.path
-                            ? 'border-sky-500 bg-sky-500/15 text-sky-300 font-medium'
-                            : 'border-border-subtle bg-app-surface text-txt-secondary hover:bg-app-surface-hover')
-                        }
-                      >
-                        <span className="font-semibold">{lib.name}</span>
-                        <span className="ml-1 text-2xs text-txt-muted font-mono">{lib.path}</span>
-                      </button>
-                    ))}
+                    {smartcardLibs.map((lib) => {
+                      const selected = config.pkcs11LibPath === lib.path;
+                      return (
+                        <button
+                          key={lib.path}
+                          type="button"
+                          aria-pressed={selected}
+                          onClick={() => update('pkcs11LibPath', lib.path)}
+                          className={
+                            'inline-flex items-center gap-1 rounded-md border px-2 py-0.5 text-left text-xs transition-colors ' +
+                            (selected
+                              ? 'border-sky-500 bg-sky-500/15 text-sky-300 font-medium'
+                              : 'border-border-subtle bg-app-surface text-txt-secondary hover:bg-app-surface-hover')
+                          }
+                        >
+                          {selected && <Check className="h-3 w-3 shrink-0" aria-hidden="true" />}
+                          <span className="font-semibold">{lib.name}</span>
+                          <span className="ml-1 text-2xs text-txt-muted font-mono">{lib.path}</span>
+                        </button>
+                      );
+                    })}
                   </div>
                 </div>
               ) : (
@@ -513,6 +540,8 @@ export const SSHProfileForm: React.FC<SSHProfileFormProps> = ({
                 <label className="flex flex-col gap-1 text-txt-secondary">
                   Proxy Host
                   <input
+                    autoComplete="off"
+                    spellCheck={false}
                     value={config.proxy.host}
                     onChange={(e) =>
                       setConfig((prev) => ({
@@ -543,6 +572,8 @@ export const SSHProfileForm: React.FC<SSHProfileFormProps> = ({
               <label className="flex flex-col gap-1 text-txt-secondary">
                 Proxy Username (optional)
                 <input
+                  autoComplete="off"
+                  spellCheck={false}
                   value={config.proxy.username ?? ''}
                   onChange={(e) =>
                     setConfig((prev) => ({
@@ -639,8 +670,13 @@ export const SSHProfileForm: React.FC<SSHProfileFormProps> = ({
 
       <div className="shrink-0 flex items-center justify-between gap-2 border-t border-divider bg-app-card px-4 py-3">
         <div className="min-w-0 text-xs text-txt-muted">
-          {accessState === 'verified' && <span className="text-emerald-300">Login verified</span>}
-          {accessState === 'installed' && <span className="text-emerald-300">Key installed</span>}
+          {sshMissingHint ? (
+            <span className="block truncate">{sshMissingHint}</span>
+          ) : accessState === 'verified' ? (
+            <span className="text-emerald-300">Login verified</span>
+          ) : accessState === 'installed' ? (
+            <span className="text-emerald-300">Key installed</span>
+          ) : null}
         </div>
 
         <div className="flex shrink-0 gap-2">
@@ -654,7 +690,7 @@ export const SSHProfileForm: React.FC<SSHProfileFormProps> = ({
           <button
             type="submit"
             disabled={!isValid}
-            title={isValid ? undefined : ssmProblem(config) ?? 'Fill in profile name, hostname and username first'}
+            title={sshMissingHint ?? undefined}
             className="rounded-lg bg-sky-600 px-4 py-1.5 text-xs font-medium text-white hover:bg-sky-500 disabled:opacity-40 shadow-sm transition-colors"
           >
             Save Profile

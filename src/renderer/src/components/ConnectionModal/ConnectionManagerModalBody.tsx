@@ -56,6 +56,7 @@ import { createSystemActions } from '../../lib/systemActions';
 import { usePersonalBulkEdit } from '../../lib/usePersonalBulkEdit';
 import { useEscapeToClose, useModalDismiss } from '../../lib/useModalDismiss';
 import { useDialogFocus } from '../../lib/useDialogFocus';
+import { useProfileEditFocusReturn } from '../../lib/useProfileEditFocusReturn';
 import { useConfirm } from '../ConfirmDialog';
 import { useNotice } from '../../lib/confirmContext';
 
@@ -720,6 +721,7 @@ export const ConnectionManagerModalBody: React.FC<ConnectionManagerModalProps & 
   }, importMenuOpen && source === 'personal' && !editing);
   const dialogRef = useRef<HTMLDivElement>(null);
   useDialogFocus(dialogRef, open);
+  useProfileEditFocusReturn(dialogRef, Boolean(editing));
 
   return (
     <>

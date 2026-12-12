@@ -150,6 +150,9 @@ export const Fido2AuthSection: React.FC<Fido2AuthSectionProps> = ({
 
   return (
     <div className="flex flex-col gap-3 rounded-lg border border-border-subtle bg-app-surface-subtle p-3">
+      <span role="status" aria-live="polite" className="sr-only">
+        {fido2Scanning || fido2Generating ? 'Touch your security key…' : ''}
+      </span>
       <label className="flex items-center gap-2 cursor-pointer text-txt-primary font-medium">
         <input
           type="checkbox"
@@ -186,11 +189,11 @@ export const Fido2AuthSection: React.FC<Fido2AuthSectionProps> = ({
             className="flex w-fit items-center gap-1.5 rounded-lg border border-border-subtle bg-app-surface px-2.5 py-1.5 text-xs text-txt-primary hover:bg-app-surface-hover disabled:opacity-40 transition-colors"
           >
             {fido2Scanning ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <RefreshCw className="h-3.5 w-3.5" />}
-            {fido2Scanning ? 'Touch your security key...' : 'Re-scan connected security key'}
+            {fido2Scanning ? 'Touch your security key…' : 'Re-scan connected security key'}
           </button>
 
           {fido2ScanError && (
-            <div className="flex items-center gap-1.5 text-xs text-red-300">
+            <div role="alert" className="flex items-center gap-1.5 text-xs text-red-300">
               <AlertTriangle className="h-3.5 w-3.5 shrink-0" />
               <span>{fido2ScanError}</span>
             </div>
@@ -217,7 +220,7 @@ export const Fido2AuthSection: React.FC<Fido2AuthSectionProps> = ({
                 Found {fido2ResidentKeys.length} resident credential(s):
               </span>
               {fido2DeleteError && (
-                <div className="flex items-center gap-1.5 text-xs text-red-300">
+                <div role="alert" className="flex items-center gap-1.5 text-xs text-red-300">
                   <AlertTriangle className="h-3.5 w-3.5 shrink-0" />
                   <span>{fido2DeleteError}</span>
                 </div>
@@ -285,15 +288,17 @@ export const Fido2AuthSection: React.FC<Fido2AuthSectionProps> = ({
               <input
                 value={privateKeyPath ?? ''}
                 onChange={(e) => update('privateKeyPath', e.target.value)}
+                autoComplete="off"
+                spellCheck={false}
                 className="flex-1 rounded-lg border border-border-subtle bg-app-input px-2.5 py-1.5 text-xs text-txt-primary outline-none focus:border-sky-500 font-mono"
                 placeholder="~/.ssh/id_ed25519_sk"
               />
               <button
-                aria-label="Browse"
+                aria-label="Browse for security key file"
                 type="button"
                 onClick={onBrowseKeyFile}
                 className="rounded-lg border border-border-subtle px-2.5 text-txt-secondary hover:bg-app-surface-hover hover:text-txt-primary transition-colors"
-                title="Browse"
+                title="Browse for security key file"
               >
                 <FolderOpen className="h-4 w-4" />
               </button>
@@ -309,6 +314,7 @@ export const Fido2AuthSection: React.FC<Fido2AuthSectionProps> = ({
       <div ref={fido2GenSectionRef} className="rounded-lg border border-border-subtle bg-app-surface/50">
         <button
           type="button"
+          aria-expanded={fido2GenOpen}
           onClick={() => setFido2GenOpen((o) => !o)}
           className="flex w-full items-center justify-between p-2 text-xs font-medium text-txt-secondary hover:text-txt-primary transition-colors"
         >
@@ -341,6 +347,8 @@ export const Fido2AuthSection: React.FC<Fido2AuthSectionProps> = ({
                 <input
                   value={fido2GenPath}
                   onChange={(e) => setFido2GenPath(e.target.value)}
+                  autoComplete="off"
+                  spellCheck={false}
                   placeholder={`~/.ssh/id_${fido2GenKeyType.replace('-sk', '')}_sk`}
                   className="rounded-lg border border-border-subtle bg-app-input px-2 py-1 text-xs text-txt-primary outline-none focus:border-sky-500 font-mono"
                 />
@@ -379,11 +387,11 @@ export const Fido2AuthSection: React.FC<Fido2AuthSectionProps> = ({
               className="flex items-center gap-1.5 rounded-lg bg-sky-600 px-3 py-1.5 text-xs font-medium text-white hover:bg-sky-500 disabled:opacity-40 shadow-sm transition-colors"
             >
               {fido2Generating && <Loader2 className="h-3.5 w-3.5 animate-spin" />}
-              {fido2Generating ? 'Touch your security key...' : 'Generate Key'}
+              {fido2Generating ? 'Touch your security key…' : 'Generate Key'}
             </button>
 
             {fido2GenError && (
-              <div className="flex flex-col gap-2 rounded-lg border border-red-500/30 bg-red-500/10 p-2">
+              <div role="alert" className="flex flex-col gap-2 rounded-lg border border-red-500/30 bg-red-500/10 p-2">
                 <div className="flex items-center gap-1.5 text-red-300">
                   <AlertTriangle className="h-3.5 w-3.5 shrink-0" />
                   <span>{fido2GenError}</span>

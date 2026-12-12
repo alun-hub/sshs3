@@ -1015,7 +1015,7 @@ describe('ConnectionManagerModal', () => {
       fireEvent.change(screen.getByLabelText(/Hostname \/ IP/i), { target: { value: 'h' } });
       fireEvent.change(screen.getByLabelText(/Username/i), { target: { value: 'u' } });
       fireEvent.change(screen.getByLabelText(/Authentication/i), { target: { value: 'smartcard' } });
-      fireEvent.change(await screen.findByLabelText(/PKCS#11 Library/i), {
+      fireEvent.change(await screen.findByLabelText(/^PKCS#11 Library/i), {
         target: { value: '/usr/lib/opensc-pkcs11.so' },
       });
 

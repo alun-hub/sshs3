@@ -157,7 +157,7 @@ describe('Credential storage hints in profile forms', () => {
 
     const { unmount } = render(<S3ProfileForm initial={initial} onSave={vi.fn()} onCancel={vi.fn()} />);
 
-    const secretInput = screen.getByLabelText(/^Secret Access Key$/i);
+    const secretInput = screen.getByLabelText(/^Secret Access Key/i);
     const proxyPasswordInput = screen.getByLabelText(/^Password \(optional\)$/i);
 
     await waitFor(() => {

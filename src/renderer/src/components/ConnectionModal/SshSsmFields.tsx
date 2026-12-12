@@ -151,6 +151,8 @@ export const SshSsmFields: React.FC<Props> = ({ ssm, host, onChange }) => {
                 list="ssm-regions"
                 value={ssm.region ?? ''}
                 onChange={(e) => patch({ region: e.target.value.trim() || undefined })}
+                autoComplete="off"
+                spellCheck={false}
                 className={inputCls}
                 placeholder="eu-north-1"
               />
@@ -172,6 +174,8 @@ export const SshSsmFields: React.FC<Props> = ({ ssm, host, onChange }) => {
                 list="ssm-cli-profiles"
                 value={ssm.awsProfile ?? ''}
                 onChange={(e) => patch({ awsProfile: e.target.value.trim() })}
+                autoComplete="off"
+                spellCheck={false}
                 className={inputCls}
                 placeholder="default"
               />

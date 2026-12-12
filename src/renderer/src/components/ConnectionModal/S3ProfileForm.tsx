@@ -1,13 +1,20 @@
-import React, { useId, useState } from 'react';
+import React, { useEffect, useId, useRef, useState } from 'react';
 import { AlertTriangle, CheckCircle2, Cloud, FolderOpen, KeyRound, Loader2 } from 'lucide-react';
 import type { S3Config } from '@shared/types/storage';
 import { describeIpcError } from '../../lib/format';
 import { useAwsEnabled } from '../../lib/awsEnabled';
 import { plaintextCredentialWarning } from '../../lib/credentialStorageHint';
+import { s3MissingFieldsHint } from '../../lib/profileValidationHint';
 import { useCredentialEncryptionAvailable } from '../../lib/useCredentialEncryptionAvailable';
 import { AwsSsoSignInPanel } from '../AwsSsoSignInPanel';
 import { S3BucketPickerModal } from '../S3BucketPickerModal';
+import { SegmentedChoice, type SegmentedOption } from '../ui/SegmentedChoice';
 import { ProfileOrganizationFields } from './ProfileOrganizationFields';
+
+const S3_AUTH_OPTIONS: readonly SegmentedOption<'static' | 'sso'>[] = [
+  { value: 'static', label: 'Access Keys', icon: KeyRound },
+  { value: 'sso', label: 'AWS SSO', icon: Cloud },
+];
 
 interface S3ProfileFormProps {
   initial?: S3Config;
@@ -53,6 +60,10 @@ export const S3ProfileForm: React.FC<S3ProfileFormProps> = ({
   const encryptionAvailable = useCredentialEncryptionAvailable(canEditSecret && !isTeamVault);
   const plaintextWarning = plaintextCredentialWarning({ canEditSecret, isTeamVault, encryptionAvailable });
   const [config, setConfig] = useState<S3Config>(initial ?? emptyConfig());
+  const nameInputRef = useRef<HTMLInputElement>(null);
+  useEffect(() => {
+    nameInputRef.current?.focus();
+  }, []);
   const [testing, setTesting] = useState(false);
   const [testResult, setTestResult] = useState<{ success: boolean; message: string } | null>(null);
   const selfSigned = config.rejectUnauthorized === false;
@@ -138,6 +149,7 @@ export const S3ProfileForm: React.FC<S3ProfileFormProps> = ({
     (authMode === 'sso'
       ? Boolean(config.sso?.startUrl?.trim() && config.sso?.accountId?.trim() && config.sso?.roleName?.trim())
       : Boolean(config.accessKeyId.trim() && (canEditSecret ? config.secretAccessKey.trim() : true)));
+  const s3MissingHint = s3MissingFieldsHint(config, canEditSecret);
 
   return (
     <form
@@ -153,9 +165,13 @@ export const S3ProfileForm: React.FC<S3ProfileFormProps> = ({
       <div className="flex-1 min-h-0 overflow-y-auto p-4 pb-6 flex flex-col gap-3.5">
       <div className="grid grid-cols-2 gap-3">
         <label className="flex flex-col gap-1 text-txt-secondary">
-          Profile Name
+          <span>Profile Name<span className="text-red-400" aria-hidden="true"> *</span></span>
           <input
+            ref={nameInputRef}
+            data-autofocus
             required
+            autoComplete="off"
+            spellCheck={false}
             value={config.name}
             onChange={(e) => update('name', e.target.value)}
             className="rounded-lg border border-border-subtle bg-app-input px-2.5 py-1.5 text-sm text-txt-primary outline-none focus:border-sky-500 placeholder-txt-muted"
@@ -175,9 +191,11 @@ export const S3ProfileForm: React.FC<S3ProfileFormProps> = ({
 
       <div className="grid grid-cols-2 gap-3">
         <label className="flex flex-col gap-1 text-txt-secondary">
-          Region
+          <span>Region<span className="text-red-400" aria-hidden="true"> *</span></span>
           <input
             required
+            autoComplete="off"
+            spellCheck={false}
             value={config.region}
             onChange={(e) => update('region', e.target.value)}
             className="rounded-lg border border-border-subtle bg-app-input px-2.5 py-1.5 text-sm text-txt-primary outline-none focus:border-sky-500 placeholder-txt-muted"
@@ -187,6 +205,8 @@ export const S3ProfileForm: React.FC<S3ProfileFormProps> = ({
         <label className="flex flex-col gap-1 text-txt-secondary">
           Endpoint URL (leave blank for AWS S3)
           <input
+            autoComplete="off"
+            spellCheck={false}
             value={config.endpoint ?? ''}
             onChange={(e) => update('endpoint', e.target.value)}
             className="rounded-lg border border-border-subtle bg-app-input px-2.5 py-1.5 text-sm text-txt-primary outline-none focus:border-sky-500 placeholder-txt-muted"
@@ -198,6 +218,8 @@ export const S3ProfileForm: React.FC<S3ProfileFormProps> = ({
       <label className="flex flex-col gap-1 text-txt-secondary">
         Initial Path (optional)
         <input
+          autoComplete="off"
+          spellCheck={false}
           value={config.initialPath ?? ''}
           onChange={(e) => update('initialPath', e.target.value)}
           className="rounded-lg border border-border-subtle bg-app-input px-2.5 py-1.5 text-sm text-txt-primary outline-none focus:border-sky-500 placeholder-txt-muted"
@@ -206,32 +228,12 @@ export const S3ProfileForm: React.FC<S3ProfileFormProps> = ({
       </label>
 
       {showAuthToggle && (
-        <div className="flex gap-1.5 rounded-lg border border-border-subtle bg-app-surface-subtle p-1">
-          <button
-            type="button"
-            onClick={() => setAuthMode('static')}
-            className={`flex flex-1 items-center justify-center gap-1.5 rounded-md px-2.5 py-1.5 text-xs font-medium transition-colors ${
-              authMode === 'static'
-                ? 'bg-sky-600 text-white shadow-sm'
-                : 'text-txt-secondary hover:bg-app-surface-hover hover:text-txt-primary'
-            }`}
-          >
-            <KeyRound className="h-3.5 w-3.5" />
-            Access Keys
-          </button>
-          <button
-            type="button"
-            onClick={() => setAuthMode('sso')}
-            className={`flex flex-1 items-center justify-center gap-1.5 rounded-md px-2.5 py-1.5 text-xs font-medium transition-colors ${
-              authMode === 'sso'
-                ? 'bg-sky-600 text-white shadow-sm'
-                : 'text-txt-secondary hover:bg-app-surface-hover hover:text-txt-primary'
-            }`}
-          >
-            <Cloud className="h-3.5 w-3.5" />
-            AWS SSO
-          </button>
-        </div>
+        <SegmentedChoice
+          label="Authentication method"
+          options={S3_AUTH_OPTIONS}
+          value={authMode}
+          onChange={setAuthMode}
+        />
       )}
       {!awsEnabled && authMode === 'sso' && (
         <p role="note" className="text-xs text-amber-300">
@@ -243,16 +245,18 @@ export const S3ProfileForm: React.FC<S3ProfileFormProps> = ({
         <>
           <div className="grid grid-cols-2 gap-3">
             <label className="flex flex-col gap-1 text-txt-secondary">
-              Access Key ID
+              <span>Access Key ID<span className="text-red-400" aria-hidden="true"> *</span></span>
               <input
                 required
+                autoComplete="off"
+                spellCheck={false}
                 value={config.accessKeyId}
                 onChange={(e) => update('accessKeyId', e.target.value)}
                 className="rounded-lg border border-border-subtle bg-app-input px-2.5 py-1.5 text-sm text-txt-primary outline-none focus:border-sky-500 font-mono"
               />
             </label>
             <label className="flex flex-col gap-1 text-txt-secondary">
-              Secret Access Key
+              <span>Secret Access Key{canEditSecret && <span className="text-red-400" aria-hidden="true"> *</span>}</span>
               <input
                 required={canEditSecret}
                 type="password"
@@ -271,6 +275,8 @@ export const S3ProfileForm: React.FC<S3ProfileFormProps> = ({
           <label className="flex flex-col gap-1 text-txt-secondary">
             Session Token (optional, for temporary IAM credentials)
             <input
+              autoComplete="off"
+              spellCheck={false}
               value={config.sessionToken ?? ''}
               onChange={(e) => update('sessionToken', e.target.value)}
               disabled={!canEditSecret}
@@ -355,17 +361,19 @@ export const S3ProfileForm: React.FC<S3ProfileFormProps> = ({
             Custom CA (optional)
             <div className="flex gap-1.5">
               <input
+                autoComplete="off"
+                spellCheck={false}
                 value={config.customCaPath ?? ''}
                 onChange={(e) => update('customCaPath', e.target.value)}
                 className="flex-1 rounded-lg border border-border-subtle bg-app-input px-2.5 py-1.5 text-xs text-txt-primary outline-none focus:border-sky-500 font-mono"
                 placeholder="Path to CA certificate (.pem)"
               />
               <button
-                aria-label="Browse"
+                aria-label="Browse for CA certificate"
                 type="button"
                 onClick={() => void browseForCa()}
                 className="rounded-lg border border-border-subtle px-2.5 text-txt-secondary hover:bg-app-surface-hover hover:text-txt-primary transition-colors"
-                title="Browse"
+                title="Browse for CA certificate"
               >
                 <FolderOpen className="h-4 w-4" />
               </button>
@@ -391,6 +399,8 @@ export const S3ProfileForm: React.FC<S3ProfileFormProps> = ({
           <label className="flex flex-col gap-1 text-txt-secondary">
             KMS Key ID (optional — blank uses the bucket's default key)
             <input
+              autoComplete="off"
+              spellCheck={false}
               value={config.kmsKeyId ?? ''}
               onChange={(e) => update('kmsKeyId', e.target.value)}
               placeholder="arn:aws:kms:us-east-1:111122223333:key/…"
@@ -458,6 +468,8 @@ export const S3ProfileForm: React.FC<S3ProfileFormProps> = ({
               <label className="flex flex-col gap-1 text-txt-secondary">
                 Proxy Host
                 <input
+                  autoComplete="off"
+                  spellCheck={false}
                   value={config.proxy.host}
                   onChange={(e) =>
                     setConfig((prev) => ({
@@ -490,6 +502,8 @@ export const S3ProfileForm: React.FC<S3ProfileFormProps> = ({
               <label className="flex flex-col gap-1 text-txt-secondary">
                 Username (optional)
                 <input
+                  autoComplete="off"
+                  spellCheck={false}
                   value={config.proxy.username ?? ''}
                   onChange={(e) =>
                     setConfig((prev) => ({
@@ -539,10 +553,10 @@ export const S3ProfileForm: React.FC<S3ProfileFormProps> = ({
             className="flex shrink-0 items-center gap-1.5 rounded-lg border border-border-subtle bg-app-surface px-3 py-1.5 text-xs text-txt-primary hover:bg-app-surface-hover disabled:opacity-40 transition-colors"
           >
             {testing && <Loader2 className="h-3.5 w-3.5 animate-spin" />}
-            {testing ? 'Testing...' : 'Test Connection'}
+            {testing ? 'Testing…' : 'Test Connection'}
           </button>
 
-          {testResult && (
+          {testResult ? (
             <div
               className={`flex min-w-0 items-center gap-1.5 rounded-lg px-2 py-1 text-xs ${
                 testResult.success ? 'text-emerald-300' : 'text-red-300'
@@ -555,6 +569,8 @@ export const S3ProfileForm: React.FC<S3ProfileFormProps> = ({
               )}
               <span className="truncate">{testResult.message}</span>
             </div>
+          ) : (
+            s3MissingHint && <span className="truncate text-xs text-txt-muted">{s3MissingHint}</span>
           )}
         </div>
 
@@ -569,6 +585,7 @@ export const S3ProfileForm: React.FC<S3ProfileFormProps> = ({
           <button
             type="submit"
             disabled={!isValid}
+            title={s3MissingHint ?? undefined}
             className="rounded-lg bg-sky-600 px-4 py-1.5 text-xs font-medium text-white hover:bg-sky-500 disabled:opacity-40 shadow-sm transition-colors"
           >
             Save Profile

@@ -39,6 +39,7 @@ export const AdvancedSshOptions: React.FC<AdvancedSshOptionsProps> = ({ config, 
     <div className="rounded-lg border border-border-subtle bg-app-surface-subtle">
       <button
         type="button"
+        aria-expanded={advancedOpen}
         onClick={() => setAdvancedOpen((o) => !o)}
         className="flex w-full items-center justify-between p-2.5 text-xs font-medium text-txt-secondary hover:bg-app-surface-hover hover:text-txt-primary transition-colors"
       >
@@ -97,6 +98,8 @@ export const AdvancedSshOptions: React.FC<AdvancedSshOptionsProps> = ({ config, 
                 <input
                   value={config.x11Display ?? ''}
                   onChange={(e) => update('x11Display', e.target.value)}
+                  autoComplete="off"
+                  spellCheck={false}
                   className="rounded-lg border border-border-subtle bg-app-input px-2.5 py-1 text-xs text-txt-primary outline-none focus:border-sky-500 font-mono"
                   placeholder="127.0.0.1:0.0"
                 />
@@ -141,6 +144,8 @@ export const AdvancedSshOptions: React.FC<AdvancedSshOptionsProps> = ({ config, 
               <input
                 value={config.ciphers ?? ''}
                 onChange={(e) => update('ciphers', e.target.value)}
+                autoComplete="off"
+                spellCheck={false}
                 className="rounded-lg border border-border-subtle bg-app-input px-2.5 py-1 text-xs text-txt-primary outline-none focus:border-sky-500 font-mono"
                 placeholder="chacha20-poly1305@openssh.com,aes128-gcm@openssh.com"
               />
@@ -151,6 +156,8 @@ export const AdvancedSshOptions: React.FC<AdvancedSshOptionsProps> = ({ config, 
               <input
                 value={config.kexAlgorithms ?? ''}
                 onChange={(e) => update('kexAlgorithms', e.target.value)}
+                autoComplete="off"
+                spellCheck={false}
                 className="rounded-lg border border-border-subtle bg-app-input px-2.5 py-1 text-xs text-txt-primary outline-none focus:border-sky-500 font-mono"
                 placeholder="curve25519-sha256,ecdh-sha2-nistp256"
               />
@@ -161,6 +168,8 @@ export const AdvancedSshOptions: React.FC<AdvancedSshOptionsProps> = ({ config, 
               <input
                 value={config.macs ?? ''}
                 onChange={(e) => update('macs', e.target.value)}
+                autoComplete="off"
+                spellCheck={false}
                 placeholder="e.g. hmac-sha2-256,hmac-sha1"
                 className="rounded-lg border border-border-subtle bg-app-input px-2 py-1 text-xs text-txt-primary outline-none focus:border-sky-500 font-mono"
               />
