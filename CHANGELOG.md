@@ -5,6 +5,18 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.98.14] - 2026-12-12
+
+### Changed
+- **SSH profile form organized into four vertical sections** (**Connection**, **Organization & Session**, **Network**, and **Advanced**), with a compact **Access** setup panel that expands on demand, badges on sections with validation issues, and a footer jump link to the section that needs attention.
+
+### Fixed
+- **Unsaved profile drafts are no longer discarded silently:** switching protocol tabs or closing Connection Manager with the **X** button now asks for confirmation when an SSH or S3 form has unsaved edits.
+- **Accurate credential storage hints** in SSH and S3 profile forms: shows whether saved secrets use the OS keyring, Team Vault encryption, or plaintext on disk when no OS keyring is available.
+- **Profile form accessibility, focus, and validation hints:** visible missing-fields explanations in the footer, `*` markers on required S3 fields, `Profile Name` autofocus with focus return on cancel/save, a `SegmentedChoice` radiogroup for S3 authentication, distinct labels on browse buttons, and disabled spellcheck/autocomplete on technical fields.
+- **Vertical keyboard navigation (`Ctrl+Shift+Arrow`)** now steps cleanly across mixed multi-column and full-width rows (such as **Tags** and **System**) without skipping them.
+- **Imported SSH profiles with `ServerAliveInterval > 3600`** can now be saved from any section without hidden browser constraint validation silently blocking **Save Profile**.
+
 ## [0.98.13] - 2026-12-08
 
 ### Fixed
