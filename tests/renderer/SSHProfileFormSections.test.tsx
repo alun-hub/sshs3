@@ -142,4 +142,86 @@ describe('SSHProfileForm vertical section layout (PR 6)', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Configure SSM' }));
     expect(screen.getByRole('tab', { name: /Network/i })).toHaveAttribute('aria-selected', 'true');
   });
+
+  it('keeps the footer hint aligned with the active or target jump section when both Connection and Network have problems', () => {
+    const bothBroken: SSHConnectionConfig = {
+      id: 'ssm-both',
+      name: '',
+      host: 'i-0123456789abcdef0',
+      port: 22,
+      username: 'ec2-user',
+      authType: 'password',
+      ssm: { enabled: true, sso: { startUrl: 'https://d-1.awsapps.com/start', region: 'eu-north-1' } },
+    };
+
+    render(
+      <AwsEnabledContext.Provider value={true}>
+        <SSHProfileForm initial={bothBroken} onSave={vi.fn()} onCancel={vi.fn()} />
+      </AwsEnabledContext.Provider>
+    );
+
+    // On Connection: show Connection's own missing field, not Network's SSM region error.
+    expect(screen.getByText('Enter profile name')).toBeInTheDocument();
+    expect(screen.getByText(/Choose the AWS region of the instance/i)).not.toBeVisible();
+    expect(screen.queryByRole('button', { name: /^Go to /i })).not.toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Save Profile' })).toHaveAttribute('title', 'Enter profile name');
+
+    // On Organization & Session: Go to Connection must pair with Connection's error, not Network's.
+    fireEvent.click(screen.getByRole('tab', { name: /Organization & Session/i }));
+    expect(screen.getByText('Enter profile name')).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Go to Connection' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Save Profile' })).toHaveAttribute('title', 'Enter profile name');
+
+    // On Network: show Network's SSM error.
+    fireEvent.click(screen.getByRole('tab', { name: /Network/i }));
+    expect(screen.getByRole('button', { name: 'Save Profile' })).toHaveAttribute(
+      'title',
+      'Choose the AWS region of the instance'
+    );
+    expect(screen.queryByRole('button', { name: /^Go to /i })).not.toBeInTheDocument();
+  });
+
+  it('does not let native validation on the hidden Advanced panel silently block Save Profile', () => {
+    const onSave = vi.fn();
+    const imported: SSHConnectionConfig = {
+      id: 'imported-keepalive',
+      name: 'Imported Host',
+      host: 'prod.internal',
+      port: 22,
+      username: 'deploy',
+      authType: 'password',
+      serverAliveInterval: 7200,
+    };
+
+    render(<SSHProfileForm initial={imported} onSave={onSave} onCancel={vi.fn()} />);
+
+    const saveBtn = screen.getByRole('button', { name: 'Save Profile' });
+    expect(saveBtn).toBeEnabled();
+    fireEvent.click(saveBtn);
+    expect(onSave).toHaveBeenCalledTimes(1);
+    expect(onSave).toHaveBeenCalledWith(expect.objectContaining({ id: 'imported-keepalive', serverAliveInterval: 7200 }));
+  });
+
+  it('focuses Username (not a valid instance ID Hostname) when jumping to Connection while Network also has an SSM problem', async () => {
+    const missingUserWithSsmErr: SSHConnectionConfig = {
+      id: 'ssm-missing-user',
+      name: 'EC2',
+      host: 'i-0123456789abcdef0',
+      port: 22,
+      username: '',
+      authType: 'password',
+      ssm: { enabled: true, sso: { startUrl: 'https://d-1.awsapps.com/start', region: 'eu-north-1' } },
+    };
+
+    render(
+      <AwsEnabledContext.Provider value={true}>
+        <SSHProfileForm initial={missingUserWithSsmErr} onSave={vi.fn()} onCancel={vi.fn()} />
+      </AwsEnabledContext.Provider>
+    );
+
+    fireEvent.click(screen.getByRole('tab', { name: /Organization & Session/i }));
+    fireEvent.click(screen.getByRole('button', { name: 'Go to Connection' }));
+
+    await waitFor(() => expect(screen.getByLabelText(/Username/i)).toHaveFocus());
+  });
 });
