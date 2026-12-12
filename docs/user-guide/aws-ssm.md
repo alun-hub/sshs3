@@ -64,7 +64,7 @@ Imported profiles go into the folder `AWS/<account>/<region>` and carry the cred
 
 ## 4. A single profile
 
-1. Open the SSH profile form and enable **Connect via AWS Systems Manager (SSM)**.
+1. Open the SSH profile form, switch to the **Network** section, and enable **Connect via AWS Systems Manager (SSM)**.
 2. Choose the **Connection type**: **SSH over SSM** or **Session Manager shell (no SSH, no keys)**.
 3. Press **Pick from AWS…** to choose the instance from a list, or enter the instance ID (`i-0123456789abcdef0`) as **Hostname** and the SSH user (for example `ec2-user` on Amazon Linux, `ubuntu` on Ubuntu).
 4. Choose **AWS credentials**:
