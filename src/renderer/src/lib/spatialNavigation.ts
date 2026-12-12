@@ -34,6 +34,11 @@ interface Scoring {
   crossWeight: number;
   /** Penalty when the two boxes share no span on the cross axis. */
   noOverlapPenalty: number;
+  /**
+   * Optional tie-breaking factor used for vertical movement when one box horizontally spans the
+   * other (e.g. stepping into or out of a full-width `col-span-2` field in a multi-column form).
+   */
+  containmentWeight?: number;
 }
 
 const PANE_SCORING: Scoring = { edgeTolerance: 5, centerTolerance: 10, gapWeight: 2, crossWeight: 1, noOverlapPenalty: 500 };
@@ -41,8 +46,8 @@ const PANE_SCORING: Scoring = { edgeTolerance: 5, centerTolerance: 10, gapWeight
 const ELEMENT_SCORING: Record<NavigationDirection, Scoring> = {
   left: { edgeTolerance: 4, centerTolerance: 4, gapWeight: 1, crossWeight: 2.5, noOverlapPenalty: 400 },
   right: { edgeTolerance: 4, centerTolerance: 4, gapWeight: 1, crossWeight: 2.5, noOverlapPenalty: 400 },
-  up: { edgeTolerance: 4, centerTolerance: 4, gapWeight: 1, crossWeight: 1.8, noOverlapPenalty: 250 },
-  down: { edgeTolerance: 4, centerTolerance: 4, gapWeight: 1, crossWeight: 1.8, noOverlapPenalty: 250 },
+  up: { edgeTolerance: 4, centerTolerance: 4, gapWeight: 1, crossWeight: 1.8, noOverlapPenalty: 250, containmentWeight: 0.02 },
+  down: { edgeTolerance: 4, centerTolerance: 4, gapWeight: 1, crossWeight: 1.8, noOverlapPenalty: 250, containmentWeight: 0.02 },
 };
 
 /** Lower is better; null when `cand` does not lie in `direction` from `cur`. */
@@ -71,8 +76,25 @@ function directionalScore(
   if (!inDirection) return null;
 
   const gap = Math.max(0, forward ? pMin - cMax : cMin - pMax);
-  const cross = Math.abs((cCrossMin + cCrossMax) / 2 - (pCrossMin + pCrossMax) / 2);
+  const cCrossSpan = cCrossMax - cCrossMin;
+  const pCrossSpan = pCrossMax - pCrossMin;
   const overlap = Math.max(0, Math.min(cCrossMax, pCrossMax) - Math.max(cCrossMin, pCrossMin));
+  let cross = Math.abs((cCrossMin + cCrossMax) / 2 - (pCrossMin + pCrossMax) / 2);
+
+  if (!horizontal && scoring.containmentWeight !== undefined && overlap > 0) {
+    // Allow a small inset tolerance (up to 12 px, capped at 20% of the narrower element) so padded
+    // full-width inputs like TagInput still count as spanning the column above/below them.
+    const insetTol = Math.min(12, Math.min(cCrossSpan, pCrossSpan) * 0.2);
+    const candCoversCur = pCrossSpan > cCrossSpan && pCrossMin <= cCrossMin + insetTol && pCrossMax >= cCrossMax - insetTol;
+    const curCoversCand = cCrossSpan > pCrossSpan && cCrossMin <= pCrossMin + insetTol && cCrossMax >= pCrossMax - insetTol;
+
+    if (candCoversCur) {
+      cross = (pCrossSpan - cCrossSpan) * scoring.containmentWeight;
+    } else if (curCoversCand) {
+      cross = Math.max(0, pCrossMin - cCrossMin) * scoring.containmentWeight;
+    }
+  }
+
   return gap * scoring.gapWeight + cross * scoring.crossWeight + (overlap > 0 ? 0 : scoring.noOverlapPenalty);
 }
 
