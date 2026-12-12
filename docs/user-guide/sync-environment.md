@@ -14,7 +14,7 @@ Reconfiguring `.bashrc`, custom aliases, `.vimrc`, or `.tmux.conf` on hundreds o
 2. Click **Add Files...** or drag files in (e.g. `~/.bash_aliases`, `~/.config/nvim/init.vim`).
 3. You can also right-click any file in the dual-pane file manager and choose **Add to Dotfiles Pool...**.
 4. Each pooled file shows a status indicator for whether the local source file changed on disk since it was pooled; click **Refresh** to re-read changed source files.
-5. In any SSH profile under *Environment*, select the **Dotfiles Pool** to attach and choose a synchronization policy (e.g. silent sync upon login or interactive prompt).
+5. In any SSH profile under **Organization & Session**, select the **Dotfiles Pool** to attach and choose a synchronization policy (e.g. silent sync upon login or interactive prompt).
 
 > [!WARNING]
 > Pooled files are stored unencrypted on your local workstation. Avoid pooling files that contain unencrypted passwords, private keys, or cloud API tokens.

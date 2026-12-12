@@ -1,6 +1,6 @@
 ## Connection Profiles & Key Deployment
 
-The Connection Manager in **sshs3** (accessible via <kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>O</kbd> or the primary sidebar) centralizes configuration, credentials, and topology management for SSH servers, Kubernetes clusters, and Amazon S3 object storage in a unified, searchable workspace. The **SSH / SFTP**, **S3 Object Storage** and **Kubernetes** tabs at the top are a tab strip: <kbd>Left</kbd> and <kbd>Right</kbd> (and <kbd>Home</kbd>/<kbd>End</kbd>) move between them, and <kbd>Enter</kbd> or <kbd>Space</kbd> opens the one in focus. Opening another tab discards a profile form you have not saved.
+The Connection Manager in **sshs3** (accessible via <kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>O</kbd> or the primary sidebar) centralizes configuration, credentials, and topology management for SSH servers, Kubernetes clusters, and Amazon S3 object storage in a unified, searchable workspace. The **SSH / SFTP**, **S3 Object Storage** and **Kubernetes** tabs at the top are a tab strip: <kbd>Left</kbd> and <kbd>Right</kbd> (and <kbd>Home</kbd>/<kbd>End</kbd>) move between them, and <kbd>Enter</kbd> or <kbd>Space</kbd> opens the one in focus. If a profile form has unsaved edits, switching tabs or clicking the Connection Manager's close button asks for confirmation before discarding them.
 
 > [!TIP]
 > **Team Collaboration:** To share connection profiles and folders securely across your team using hardware YubiKeys, see [Team Vault: Shared Connection Profiles](/docs/security/team-vault/). Shared teams appear as dedicated tabs alongside **Personal** profiles.
@@ -110,22 +110,24 @@ A profile lives in one folder but can carry several tags, so the same server can
 
 ### SSH Profile Field Reference
 
-| Field Name | Default | Purpose & Description | Constraints |
-| :--- | :--- | :--- | :--- |
-| **Profile Name** | *Required* | Display label used in tab headers and connection lists. | Cannot be empty. |
-| **Group / Folder** | *Empty* | Organizes profiles into folder trees (e.g. `Production/Web`). | Subfolders supported with `/`. |
-| **Tags** | *Empty* | Labels that cut across folders (e.g. `prod`, `db`). Shown as chips on the profile and searchable. | Up to 10 per profile, 32 characters each. See [Tags](#tags). |
-| **Hostname / IP** | *Required* | Target FQDN (e.g. `server.internal`) or IPv4/IPv6 address. | Resolvable via DNS or reachable via ProxyJump. |
-| **Port** | `22` | Target SSH daemon listening port. | Integer between 1 and 65535. |
-| **Username** | *Required* | Remote user account (e.g. `ubuntu`, `root`, `deploy`). | POSIX username standards. |
-| **Initial SFTP Path** | *Empty* | Default folder opened in the file manager upon connecting. | Defaults to remote home directory. |
-| **Jump Host / ProxyJump**| *None* | Reach the server through another saved profile or manual bastion (`user@bastion:22`). | Target host must be accessible from jump host. |
-| **Outgoing Proxy** | *Off* | Route connection through an HTTP, SOCKS4, or SOCKS5 proxy. | Credentials encrypted in OS keyring. A target host with spaces or control characters is refused, and so is a SOCKS5 host, user name or password longer than 255 bytes. |
-| **Dotfiles Pool & Sync** | *Not assigned* | Assign a dotfiles pool to this profile and select sync behavior. | See [Environment & Profile Sync](/docs/security/sync-environment/). |
+The SSH profile editor is organized into four vertical sections — **Connection**, **Organization & Session**, **Network**, and **Advanced** (hidden for Session Manager shell profiles). Navigate the section list with <kbd>Up</kbd>, <kbd>Down</kbd>, <kbd>Home</kbd>, and <kbd>End</kbd>. When required fields are missing or invalid, the footer names what is missing and, if the issue is in another section, marks that section with a badge and offers a **Go to …** jump button.
+
+| Field Name | Section | Default | Purpose & Description | Constraints |
+| :--- | :--- | :--- | :--- | :--- |
+| **Profile Name** | **Connection** | *Required* | Display label used in tab headers and connection lists. | Cannot be empty. |
+| **Hostname / IP** | **Connection** | *Required* | Target FQDN (e.g. `server.internal`) or IPv4/IPv6 address. | Resolvable via DNS or reachable via ProxyJump. |
+| **Port** | **Connection** | `22` | Target SSH daemon listening port. | Integer between 1 and 65535. |
+| **Username** | **Connection** | *Required* | Remote user account (e.g. `ubuntu`, `root`, `deploy`). | POSIX username standards. |
+| **Group / Folder** | **Organization & Session** | *Empty* | Organizes profiles into folder trees (e.g. `Production/Web`). | Subfolders supported with `/`. |
+| **Tags** | **Organization & Session** | *Empty* | Labels that cut across folders (e.g. `prod`, `db`). Shown as chips on the profile and searchable. | Up to 10 per profile, 32 characters each. See [Tags](#tags). |
+| **Initial SFTP Path** | **Organization & Session** | *Empty* | Default folder opened in the file manager upon connecting. | Defaults to remote home directory. |
+| **Dotfiles Pool & Sync** | **Organization & Session** | *Not assigned* | Assign a dotfiles pool to this profile and select sync behavior. | See [Environment & Profile Sync](/docs/security/sync-environment/). |
+| **Jump Host / ProxyJump**| **Network** | *None* | Reach the server through another saved profile or manual bastion (`user@bastion:22`). | Target host must be accessible from jump host. |
+| **Outgoing Proxy** | **Network** | *Off* | Route connection through an HTTP, SOCKS4, or SOCKS5 proxy. | Credentials encrypted in OS keyring. A target host with spaces or control characters is refused, and so is a SOCKS5 host, user name or password longer than 255 bytes. |
 
 ### Technical Architecture: Storage & Secret Encryption
 
-Profiles are serialized into `profiles.json` inside the user data directory (`~/.config/sshs3/` on Linux, `~/Library/Application Support/sshs3/` on macOS). Writes execute sequentially via `queueMutation` promises to prevent file corruption during concurrent operations. Secret fields (passwords, private key passphrases) are extracted and encrypted via Electron's `safeStorage` API using your native OS keyring (libsecret on Linux, DPAPI on Windows, Keychain on macOS).
+Profiles are serialized into `profiles.json` inside the user data directory (`~/.config/sshs3/` on Linux, `~/Library/Application Support/sshs3/` on macOS). Writes execute sequentially via `queueMutation` promises to prevent file corruption during concurrent operations. Secret fields (passwords, private key passphrases, proxy passwords) are extracted and encrypted via Electron's `safeStorage` API using your native OS keyring (libsecret on Linux, DPAPI on Windows, Keychain on macOS). When no OS keyring is available on a personal profile, the profile form warns that saved secrets are stored in plaintext on disk; Team Vault profiles store secrets encrypted inside the vault payload instead.
 
 ### Good to Know & Limitations: Profile Organization & Folders
 - **Folder Names:** Group and folder names cannot contain reserved filesystem characters (`<`, `>`, `:`, `"`, `|`, `?`, `*`). Subfolders are created by separating segments with `/` (e.g. `Databases/Postgres/Replica`).
@@ -186,7 +188,7 @@ Replace error-prone manual `ssh-copy-id` commands with a graphical multi-key dep
    ```
 
 ### 5-Stage Connection Health Timeline
-The Access Check timeline automatically diagnoses remote connection health before or during key installation:
+The **Access** panel in the **Connection** section stays compact until you run **Test connection** or **Install key…** (or an error occurs), then expands to diagnose remote connection health:
 1. **Reach Host:** Verifies raw TCP socket connectivity to target port.
 2. **Host Key:** Validates the server's public key fingerprint against `~/.ssh/known_hosts`.
 3. **Login Methods:** Probes the OpenSSH daemon for permitted authentication methods without requiring PIN entry.
@@ -223,7 +225,7 @@ Connecting to an unknown host displays an interactive fingerprint dialog:
 
 ## 5. Advanced OpenSSH Protocol Options
 
-In any SSH profile, expand **Advanced SSH Options** to fine-tune low-level OpenSSH flags:
+In any SSH profile, open the **Advanced** section to fine-tune low-level OpenSSH flags:
 
 | Parameter | Flag | Purpose | Recommended Use |
 | :--- | :--- | :--- | :--- |

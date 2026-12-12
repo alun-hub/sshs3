@@ -44,7 +44,7 @@ For organizations managing AWS accounts through corporate Single Sign-On:
 
 ### B. Static IAM Credentials (Access Key & Secret Key)
 - Traditional authentication with **Access Key ID** and **Secret Access Key**.
-- Secrets are encrypted securely at rest using your operating system's native keyring (`safeStorage`).
+- Secrets are encrypted securely at rest using your operating system's native keyring (`safeStorage`). When no OS keyring is available on a personal profile, the form warns that saved secrets are stored in plaintext on disk.
 - Supports optional **Session Token** parameters for temporary STS credentials.
 
 ### C. Security & Encryption Options
