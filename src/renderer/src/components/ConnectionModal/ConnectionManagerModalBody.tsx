@@ -882,6 +882,7 @@ export const ConnectionManagerModalBody: React.FC<ConnectionManagerModalProps & 
                   tagSuggestions={editingTeamVaultId ? undefined : personalTagSuggestions}
                   systemSuggestions={editingTeamVaultId ? editingTeamMeta?.systemSuggestions : systemNames(sshProfiles)}
                   canEditSecret={!editingTeamVaultId || isTeamAdmin}
+                  isTeamVault={Boolean(editingTeamVaultId)}
                 />
               ) : (
                 <S3ProfileForm
@@ -891,6 +892,7 @@ export const ConnectionManagerModalBody: React.FC<ConnectionManagerModalProps & 
                   folderSuggestions={editingTeamVaultId ? teamFolderSuggestions : undefined}
                   tagSuggestions={editingTeamVaultId ? undefined : personalTagSuggestions}
                   canEditSecret={!editingTeamVaultId || isTeamAdmin}
+                  isTeamVault={Boolean(editingTeamVaultId)}
                 />
               )}
             </>

@@ -1,8 +1,10 @@
-import React, { useState } from 'react';
+import React, { useId, useState } from 'react';
 import { AlertTriangle, CheckCircle2, Cloud, FolderOpen, KeyRound, Loader2 } from 'lucide-react';
 import type { S3Config } from '@shared/types/storage';
 import { describeIpcError } from '../../lib/format';
 import { useAwsEnabled } from '../../lib/awsEnabled';
+import { plaintextCredentialWarning } from '../../lib/credentialStorageHint';
+import { useCredentialEncryptionAvailable } from '../../lib/useCredentialEncryptionAvailable';
 import { AwsSsoSignInPanel } from '../AwsSsoSignInPanel';
 import { S3BucketPickerModal } from '../S3BucketPickerModal';
 import { ProfileOrganizationFields } from './ProfileOrganizationFields';
@@ -18,6 +20,8 @@ interface S3ProfileFormProps {
   /** See `SSHProfileFormProps.canEditSecret` — same Team Vault admin-only secret gate, applied
    * here to `secretAccessKey`/`sessionToken`. */
   canEditSecret?: boolean;
+  /** See `SSHProfileFormProps.isTeamVault`. */
+  isTeamVault?: boolean;
 }
 
 function emptyConfig(): S3Config {
@@ -41,7 +45,13 @@ export const S3ProfileForm: React.FC<S3ProfileFormProps> = ({
   folderSuggestions,
   tagSuggestions,
   canEditSecret = true,
+  isTeamVault = false,
 }) => {
+  const hintBaseId = useId();
+  const staticWarningId = `${hintBaseId}-static-warning`;
+  const proxyPasswordWarningId = `${hintBaseId}-proxy-password-warning`;
+  const encryptionAvailable = useCredentialEncryptionAvailable(canEditSecret && !isTeamVault);
+  const plaintextWarning = plaintextCredentialWarning({ canEditSecret, isTeamVault, encryptionAvailable });
   const [config, setConfig] = useState<S3Config>(initial ?? emptyConfig());
   const [testing, setTesting] = useState(false);
   const [testResult, setTestResult] = useState<{ success: boolean; message: string } | null>(null);
@@ -249,6 +259,7 @@ export const S3ProfileForm: React.FC<S3ProfileFormProps> = ({
                 value={config.secretAccessKey}
                 onChange={(e) => update('secretAccessKey', e.target.value)}
                 disabled={!canEditSecret}
+                aria-describedby={plaintextWarning ? staticWarningId : undefined}
                 placeholder={
                   !canEditSecret ? (config.hasSecretAccessKey ? '•••• (admin only)' : 'Not set (admin only)') : undefined
                 }
@@ -263,10 +274,16 @@ export const S3ProfileForm: React.FC<S3ProfileFormProps> = ({
               value={config.sessionToken ?? ''}
               onChange={(e) => update('sessionToken', e.target.value)}
               disabled={!canEditSecret}
+              aria-describedby={plaintextWarning ? staticWarningId : undefined}
               placeholder={!canEditSecret ? '•••• (admin only)' : undefined}
               className="rounded-lg border border-border-subtle bg-app-input px-2.5 py-1.5 text-sm text-txt-primary outline-none focus:border-sky-500 font-mono disabled:cursor-not-allowed disabled:opacity-60"
             />
           </label>
+          {plaintextWarning && (
+            <p id={staticWarningId} className="text-xs text-amber-300">
+              {plaintextWarning}
+            </p>
+          )}
           {!canEditSecret && (
             <p className="text-xs text-txt-muted">
               Only a Team Vault admin can see or change this secret key. You can still connect using it.
@@ -483,22 +500,30 @@ export const S3ProfileForm: React.FC<S3ProfileFormProps> = ({
                   className="rounded-lg border border-border-subtle bg-app-input px-2 py-1 text-xs text-txt-primary outline-none focus:border-sky-500"
                 />
               </label>
-              <label className="flex flex-col gap-1 text-txt-secondary">
-                Password (optional)
-                <input
-                  type="password"
-                  value={config.proxy.password ?? ''}
-                  onChange={(e) =>
-                    setConfig((prev) => ({
-                      ...prev,
-                      proxy: { ...prev.proxy!, password: e.target.value },
-                    }))
-                  }
-                  disabled={!canEditSecret}
-                  placeholder={!canEditSecret ? '•••• (admin only)' : undefined}
-                  className="rounded-lg border border-border-subtle bg-app-input px-2 py-1 text-xs text-txt-primary outline-none focus:border-sky-500 disabled:cursor-not-allowed disabled:opacity-60"
-                />
-              </label>
+              <div className="flex flex-col gap-1">
+                <label className="flex flex-col gap-1 text-txt-secondary">
+                  Password (optional)
+                  <input
+                    type="password"
+                    value={config.proxy.password ?? ''}
+                    onChange={(e) =>
+                      setConfig((prev) => ({
+                        ...prev,
+                        proxy: { ...prev.proxy!, password: e.target.value },
+                      }))
+                    }
+                    disabled={!canEditSecret}
+                    aria-describedby={plaintextWarning ? proxyPasswordWarningId : undefined}
+                    placeholder={!canEditSecret ? '•••• (admin only)' : undefined}
+                    className="rounded-lg border border-border-subtle bg-app-input px-2 py-1 text-xs text-txt-primary outline-none focus:border-sky-500 disabled:cursor-not-allowed disabled:opacity-60"
+                  />
+                </label>
+                {plaintextWarning && (
+                  <p id={proxyPasswordWarningId} className="text-xs text-amber-300">
+                    {plaintextWarning}
+                  </p>
+                )}
+              </div>
             </div>
           </div>
         )}
