@@ -3,7 +3,6 @@ import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { render, screen, fireEvent, cleanup, waitFor } from '@testing-library/react';
 import '@testing-library/jest-dom/vitest';
 import { SSHProfileForm } from '../../src/renderer/src/components/ConnectionModal/SSHProfileForm';
-import { AdvancedSshOptions } from '../../src/renderer/src/components/ConnectionModal/AdvancedSshOptions';
 import { S3ProfileForm } from '../../src/renderer/src/components/ConnectionModal/S3ProfileForm';
 import { ConnectionManagerModal } from '../../src/renderer/src/components/ConnectionModal/ConnectionManagerModal';
 import { ConfirmProvider } from '../../src/renderer/src/components/ConfirmDialog';
@@ -85,14 +84,7 @@ describe('Profile form accessibility and focus (B1–B10)', () => {
     await waitFor(() => expect(nameInput).toHaveFocus());
   });
 
-  it('B1 & B2: toggles aria-expanded on collapsible Advanced SSH Options and Generate a new key buttons', () => {
-    const { unmount } = render(<AdvancedSshOptions config={{}} update={vi.fn()} />);
-    const advBtn = screen.getByRole('button', { name: /Advanced SSH Options/i });
-    expect(advBtn).toHaveAttribute('aria-expanded', 'false');
-    fireEvent.click(advBtn);
-    expect(advBtn).toHaveAttribute('aria-expanded', 'true');
-    unmount();
-
+  it('B1 & B2: toggles aria-expanded on collapsible Generate a new key disclosure button', () => {
     render(
       <SSHProfileForm
         initial={{ id: 'f1', name: 'Fido', host: 'h', port: 22, username: 'u', authType: 'fido2' }}

@@ -16,13 +16,9 @@ describe('AdvancedSshOptions', () => {
     vi.clearAllMocks();
   });
 
-  it('starts collapsed and expands to reveal agent forwarding, compression, keepalive and algorithms', () => {
+  it('renders agent forwarding, compression, keepalive and algorithms directly and forwards edits', () => {
     const update = vi.fn();
     render(<AdvancedSshOptions config={{}} update={update} />);
-
-    expect(screen.queryByLabelText(/Forward SSH Agent/i)).not.toBeInTheDocument();
-
-    fireEvent.click(screen.getByRole('button', { name: /Advanced SSH Options/i }));
 
     fireEvent.click(screen.getByLabelText(/Forward SSH Agent/i));
     expect(update).toHaveBeenCalledWith('forwardAgent', true);
@@ -46,7 +42,6 @@ describe('AdvancedSshOptions', () => {
   it('shows the security advisory when Forward SSH Agent is enabled', () => {
     render(<AdvancedSshOptions config={{ forwardAgent: true }} update={vi.fn()} />);
 
-    fireEvent.click(screen.getByRole('button', { name: /Advanced SSH Options/i }));
     expect(screen.getByText(/Security Advisory: SSH Agent Forwarding/i)).toBeInTheDocument();
   });
 
@@ -55,7 +50,6 @@ describe('AdvancedSshOptions', () => {
       <AdvancedSshOptions config={{ x11Forwarding: true, x11Display: ':0' }} update={vi.fn()} />
     );
 
-    fireEvent.click(screen.getByRole('button', { name: /Advanced SSH Options/i }));
     expect(await screen.findByText(/Local X11 server detected on 127\.0\.0\.1:0\.0/)).toBeInTheDocument();
     expect(window.multissh.checkX11Server).toHaveBeenCalledWith(':0');
 
