@@ -3,8 +3,9 @@ import type { ConfirmOptions } from '../components/ConfirmDialog';
 
 /**
  * Tracks whether the currently open profile form has unsaved edits and asks for confirmation
- * before discarding them when switching protocol tabs. Runs the action synchronously when no
- * unsaved edits exist, and uses a ref so typing never re-renders `ConnectionManagerModalBody`.
+ * before discarding them when switching protocol tabs or closing the modal. Runs the action
+ * synchronously when no unsaved edits exist, and uses a ref so typing never re-renders
+ * `ConnectionManagerModalBody`.
  */
 export function useProfileDraftGuard(
   editingKey: unknown,

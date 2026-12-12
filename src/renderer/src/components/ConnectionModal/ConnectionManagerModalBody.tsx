@@ -742,7 +742,7 @@ export const ConnectionManagerModalBody: React.FC<ConnectionManagerModalProps & 
             aria-label="Close"
             title="Close"
             type="button"
-            onClick={onClose}
+            onClick={() => runIfCleanOrConfirmed(onClose)}
             className="rounded-lg p-1 text-txt-muted hover:bg-app-surface-hover hover:text-txt-primary transition-colors"
           >
             <X className="h-4 w-4" />

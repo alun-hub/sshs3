@@ -146,4 +146,42 @@ describe('ConnectionManagerModal confirm before discarding profile draft (A2)', 
     expect(screen.queryByText('Discard unsaved changes')).not.toBeInTheDocument();
     expect(screen.getByRole('tab', { name: /S3 Object Storage/i })).toHaveAttribute('aria-selected', 'true');
   });
+
+  it('asks before closing the modal via the Close (X) button when a draft is dirty, and closes immediately when untouched', async () => {
+    const onCloseDirty = vi.fn();
+    const { unmount } = render(
+      <ConfirmProvider>
+        <ConnectionManagerModal open={true} startNewProfile={true} onClose={onCloseDirty} />
+      </ConfirmProvider>
+    );
+
+    const nameInput = await screen.findByLabelText(/Profile Name/i);
+    fireEvent.change(nameInput, { target: { value: 'Unsaved Host' } });
+
+    fireEvent.click(screen.getByRole('button', { name: 'Close' }));
+    await waitFor(() => expect(screen.queryByText('Discard unsaved changes')).toBeInTheDocument());
+    expect(onCloseDirty).not.toHaveBeenCalled();
+
+    fireEvent.click(screen.getByRole('button', { name: 'Keep editing' }));
+    await waitFor(() => expect(screen.queryByText('Discard unsaved changes')).not.toBeInTheDocument());
+    expect(onCloseDirty).not.toHaveBeenCalled();
+    expect(screen.getByLabelText(/Profile Name/i)).toHaveValue('Unsaved Host');
+
+    fireEvent.click(screen.getByRole('button', { name: 'Close' }));
+    await waitFor(() => expect(screen.queryByText('Discard unsaved changes')).toBeInTheDocument());
+    fireEvent.click(screen.getByRole('button', { name: 'Discard changes' }));
+    await waitFor(() => expect(onCloseDirty).toHaveBeenCalledTimes(1));
+    unmount();
+
+    const onCloseClean = vi.fn();
+    render(
+      <ConfirmProvider>
+        <ConnectionManagerModal open={true} startNewProfile={true} onClose={onCloseClean} />
+      </ConfirmProvider>
+    );
+    await screen.findByLabelText(/Profile Name/i);
+    fireEvent.click(screen.getByRole('button', { name: 'Close' }));
+    expect(onCloseClean).toHaveBeenCalledTimes(1);
+    expect(screen.queryByText('Discard unsaved changes')).not.toBeInTheDocument();
+  });
 });
