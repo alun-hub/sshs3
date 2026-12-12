@@ -16,7 +16,6 @@ const LARGE_FILE_CEILINGS = {
   'src/main/services/TeamVaultService.ts': 1275,
   'src/renderer/src/components/ConnectionModal/ConnectionManagerModalBody.tsx': 1275,
   'src/main/services/ProfileSyncService.ts': 1250,
-  'src/renderer/src/components/ConnectionModal/SSHProfileForm.tsx': 1150,
   'src/renderer/src/components/FileManager/FileEditorModal.tsx': 1150,
   'src/renderer/src/components/TerminalView.tsx': 1150,
   'src/renderer/src/components/FileManager/DirectorySyncModal.tsx': 1125,
