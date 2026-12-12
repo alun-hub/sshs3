@@ -1,4 +1,4 @@
-import { isSsmShellProfile } from '@shared/ssm';
+import { isSsmShellProfile, isValidInstanceId } from '@shared/ssm';
 import { hostIsValid, trimProfileFields, usernameOk, withSsm } from '../../lib/ssmProfile';
 import { isProfileDraftDirty } from '../../lib/profileDraftDirty';
 import { sshMissingFieldsHint } from '../../lib/profileValidationHint';
@@ -211,6 +211,7 @@ export const SSHProfileForm: React.FC<SSHProfileFormProps> = ({
   const effectiveSection: SshProfileSectionId = ssmShell && activeSection === 'advanced' ? 'connection' : activeSection;
   const sectionProblems = sshSectionProblems(config);
   const jumpSection = otherSectionWithProblem(sectionProblems, effectiveSection);
+  const footerHint = sectionProblems[effectiveSection] ?? (jumpSection ? sectionProblems[jumpSection] : sshMissingHint);
   const jumpToSection = (id: SshProfileSectionId) => {
     setActiveSection(id);
     requestAnimationFrame(() => {
@@ -219,7 +220,7 @@ export const SSHProfileForm: React.FC<SSHProfileFormProps> = ({
         id === 'connection'
           ? !config.name.trim()
             ? nameInputRef.current
-            : !config.host.trim() || !hostIsValid(config)
+            : !config.host.trim() || (Boolean(config.ssm?.enabled) && !isValidInstanceId(config.host.trim()))
               ? hostInputRef.current
               : !usernameOk(config)
                 ? usernameInputRef.current
@@ -234,6 +235,7 @@ export const SSHProfileForm: React.FC<SSHProfileFormProps> = ({
 
   return (
     <form
+      noValidate
       onSubmit={(e) => {
         e.preventDefault();
         if (!isValid) return;
@@ -679,7 +681,7 @@ export const SSHProfileForm: React.FC<SSHProfileFormProps> = ({
               hidden={effectiveSection !== 'advanced'}
               className="flex flex-col gap-3.5"
             >
-              <AdvancedSshOptions config={config} update={update} collapsible={false} />
+              <AdvancedSshOptions config={config} update={update} />
             </div>
           )}
         </div>
@@ -687,9 +689,9 @@ export const SSHProfileForm: React.FC<SSHProfileFormProps> = ({
 
       <div className="shrink-0 flex items-center justify-between gap-2 border-t border-divider bg-app-card px-4 py-3">
         <div className="flex min-w-0 items-center gap-2 text-xs text-txt-muted">
-          {sshMissingHint ? (
+          {footerHint ? (
             <>
-              <span className="truncate">{sshMissingHint}</span>
+              <span className="truncate">{footerHint}</span>
               {jumpSection && (
                 <button
                   type="button"
@@ -718,7 +720,7 @@ export const SSHProfileForm: React.FC<SSHProfileFormProps> = ({
           <button
             type="submit"
             disabled={!isValid}
-            title={sshMissingHint ?? undefined}
+            title={footerHint ?? undefined}
             className="rounded-lg bg-sky-600 px-4 py-1.5 text-xs font-medium text-white hover:bg-sky-500 disabled:opacity-40 shadow-sm transition-colors"
           >
             Save Profile
