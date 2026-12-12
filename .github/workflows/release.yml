@@ -260,6 +260,7 @@ jobs:
     runs-on: ubuntu-24.04
     outputs:
       tag: ${{ steps.get_tag.outputs.tag }}
+      mac_sha: ${{ steps.sums.outputs.mac_sha }}
     permissions:
       contents: write
       id-token: write
@@ -291,10 +292,6 @@ jobs:
             echo "tag=${GITHUB_REF#refs/tags/}" >> "$GITHUB_OUTPUT"
           fi
 
-      - name: Generate SHA256SUMS
-        working-directory: dist-artifacts
-        run: sha256sum *.AppImage *.deb *.rpm *.exe *.msi *.zip > SHA256SUMS
-
       - name: Setup Node.js (for SBOM)
         uses: actions/setup-node@v7
         with:
@@ -303,7 +300,52 @@ jobs:
       - name: Generate SBOM (CycloneDX)
         run: npm ci --ignore-scripts && npx --yes @cyclonedx/cyclonedx-npm@4 --omit dev --ignore-npm-errors --output-file dist-artifacts/sbom.cdx.json
 
+      # A re-run (e.g. after the macOS build failed) must not upload a file the release already has: GitHub replaces
+      # the asset and its download count starts again from 0, which the README downloads badge can never get back.
+      # The rebuilt files are also not byte-identical to the published ones, so they are dropped here and SHA256SUMS
+      # keeps the published files' lines, adding only the new ones.
+      - name: Keep the files already on the release
+        id: existing
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ steps.get_tag.outputs.tag }}
+        run: |
+          set -euo pipefail
+          if ! gh release view "$TAG" --repo "$GITHUB_REPOSITORY" --json assets --jq '.assets[].name' > "$RUNNER_TEMP/existing.txt" 2>/dev/null; then
+            echo "No release ${TAG} yet: uploading every file."
+            : > "$RUNNER_TEMP/existing.txt"
+          fi
+          while IFS= read -r name; do
+            [ -n "$name" ] && [ "$name" != SHA256SUMS ] && [ -e "dist-artifacts/$name" ] || continue
+            echo "Already published, not uploaded again: $name"
+            rm -f "dist-artifacts/$name"
+          done < "$RUNNER_TEMP/existing.txt"
+          : > "$RUNNER_TEMP/published-sums"
+          if grep -qx SHA256SUMS "$RUNNER_TEMP/existing.txt"; then
+            gh release download "$TAG" --repo "$GITHUB_REPOSITORY" --pattern SHA256SUMS --output "$RUNNER_TEMP/published-sums" --clobber
+          fi
+          shopt -s nullglob
+          cd dist-artifacts
+          packages=(*.AppImage *.deb *.rpm *.exe *.msi *.zip)
+          echo "new_packages=${#packages[@]}" >> "$GITHUB_OUTPUT"
+
+      - name: Generate SHA256SUMS
+        id: sums
+        working-directory: dist-artifacts
+        run: |
+          set -euo pipefail
+          shopt -s nullglob
+          packages=(*.AppImage *.deb *.rpm *.exe *.msi *.zip)
+          cp "$RUNNER_TEMP/published-sums" SHA256SUMS
+          if [ "${#packages[@]}" -gt 0 ]; then sha256sum "${packages[@]}" >> SHA256SUMS; fi
+          cat SHA256SUMS
+          # The published macOS zip's checksum, for the Homebrew cask.
+          echo "mac_sha=$(awk '$2 ~ /-mac-arm64\.zip$/ { print $1; exit }' SHA256SUMS)" >> "$GITHUB_OUTPUT"
+          # Unchanged: leave the published SHA256SUMS (and its download count) alone.
+          if [ "${#packages[@]}" -eq 0 ]; then rm SHA256SUMS; fi
+
       - name: Attest build provenance
+        if: ${{ steps.existing.outputs.new_packages != '0' }}
         uses: actions/attest-build-provenance@v4
         with:
           subject-path: |
@@ -360,6 +402,7 @@ jobs:
         env:
           TAP_DEPLOY_KEY: ${{ secrets.HOMEBREW_TAP_DEPLOY_KEY }}
           TAG: ${{ needs.publish.outputs.tag }}
+          MAC_SHA: ${{ needs.publish.outputs.mac_sha }}
         run: |
           set -euo pipefail
           if [ -z "$TAP_DEPLOY_KEY" ]; then
@@ -373,7 +416,8 @@ jobs:
             ls -l mac
             exit 1
           fi
-          sha="$(sha256sum "$zip" | cut -d' ' -f1)"
+          # The published zip's checksum: on a re-run the release keeps the first build's zip, not this rebuild.
+          sha="${MAC_SHA:-$(sha256sum "$zip" | cut -d' ' -f1)}"
           # The deploy key, and GitHub's published SSH host key so the push cannot go anywhere else.
           ssh_dir="$RUNNER_TEMP/tap-ssh"
           (umask 077 && mkdir -p "$ssh_dir" && printf '%s\n' "$TAP_DEPLOY_KEY" > "$ssh_dir/key")

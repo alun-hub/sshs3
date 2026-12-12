@@ -9,8 +9,11 @@ name: Downloads badge
 on:
   schedule:
     - cron: '17 3 * * *'   # daily
-  release:
-    types: [published]
+  # Not `release: published`: release.yml publishes with GITHUB_TOKEN, and events made with that token start no
+  # other workflow. Its completion does.
+  workflow_run:
+    workflows: [Release]
+    types: [completed]
   workflow_dispatch: {}
 
 permissions:
