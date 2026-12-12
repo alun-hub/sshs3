@@ -21,8 +21,8 @@ interface ConnectionTabsProps {
 /**
  * The connection type tabs of the Connection Manager (SSH / SFTP, S3, Kubernetes) as an ARIA tablist: the chosen
  * tab is exposed with `aria-selected`, and only it is in the Tab order. The arrow keys, Home and End move focus
- * between the tabs without choosing one. Choosing a tab discards a profile form that is being edited, so an arrow
- * key pressed in passing must not do it; Enter, Space or a click chooses.
+ * between the tabs without choosing one. Choosing a tab leaves the profile form (asking first when unsaved edits
+ * exist), so an arrow key pressed in passing must not trigger it; Enter, Space or a click chooses.
  */
 export const ConnectionTabs: React.FC<ConnectionTabsProps> = ({ tab, idPrefix, onSelect }) => (
   <div

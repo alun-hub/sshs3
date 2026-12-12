@@ -364,9 +364,10 @@ describe('ConnectionManagerModal', () => {
       expect(screen.getByLabelText(/Profile Name/i)).toHaveValue('Half-typed host');
       expect(ssh).toHaveAttribute('aria-selected', 'true');
 
-      // Choosing the tab does.
+      // Choosing the tab asks before discarding unsaved edits, and leaves the form once confirmed.
       fireEvent.click(screen.getByRole('tab', { name: /S3/ }));
-      expect(screen.queryByLabelText(/Profile Name/i)).not.toBeInTheDocument();
+      fireEvent.click(await screen.findByRole('button', { name: 'Discard changes' }));
+      await waitFor(() => expect(screen.queryByLabelText(/Profile Name/i)).not.toBeInTheDocument());
     });
 
     it('closes only the Import / Export menu on Escape, hands focus back to its button and keeps the dialog open', async () => {

@@ -56,6 +56,7 @@ import { createSystemActions } from '../../lib/systemActions';
 import { usePersonalBulkEdit } from '../../lib/usePersonalBulkEdit';
 import { useEscapeToClose, useModalDismiss } from '../../lib/useModalDismiss';
 import { useDialogFocus } from '../../lib/useDialogFocus';
+import { useProfileDraftGuard } from '../../lib/useProfileDraftGuard';
 import { useProfileEditFocusReturn } from '../../lib/useProfileEditFocusReturn';
 import { useConfirm } from '../ConfirmDialog';
 import { useNotice } from '../../lib/confirmContext';
@@ -722,6 +723,7 @@ export const ConnectionManagerModalBody: React.FC<ConnectionManagerModalProps & 
   const dialogRef = useRef<HTMLDivElement>(null);
   useDialogFocus(dialogRef, open);
   useProfileEditFocusReturn(dialogRef, Boolean(editing));
+  const { onDirtyChange, runIfCleanOrConfirmed } = useProfileDraftGuard(editing, confirm);
 
   return (
     <>
@@ -740,7 +742,7 @@ export const ConnectionManagerModalBody: React.FC<ConnectionManagerModalProps & 
             aria-label="Close"
             title="Close"
             type="button"
-            onClick={onClose}
+            onClick={() => runIfCleanOrConfirmed(onClose)}
             className="rounded-lg p-1 text-txt-muted hover:bg-app-surface-hover hover:text-txt-primary transition-colors"
           >
             <X className="h-4 w-4" />
@@ -751,11 +753,13 @@ export const ConnectionManagerModalBody: React.FC<ConnectionManagerModalProps & 
         <ConnectionTabs
           tab={tab}
           idPrefix={tabsId}
-          onSelect={(key) => {
-            setTab(key);
-            setEditing(null);
-            setImportMenuOpen(false);
-          }}
+          onSelect={(key) =>
+            runIfCleanOrConfirmed(() => {
+              setTab(key);
+              setEditing(null);
+              setImportMenuOpen(false);
+            })
+          }
         />
 
         {/* Personal + one tab per team (§D of the join-flow plan) — a flat tab row, not a binary
@@ -885,6 +889,7 @@ export const ConnectionManagerModalBody: React.FC<ConnectionManagerModalProps & 
                   systemSuggestions={editingTeamVaultId ? editingTeamMeta?.systemSuggestions : systemNames(sshProfiles)}
                   canEditSecret={!editingTeamVaultId || isTeamAdmin}
                   isTeamVault={Boolean(editingTeamVaultId)}
+                  onDirtyChange={onDirtyChange}
                 />
               ) : (
                 <S3ProfileForm
@@ -895,6 +900,7 @@ export const ConnectionManagerModalBody: React.FC<ConnectionManagerModalProps & 
                   tagSuggestions={editingTeamVaultId ? undefined : personalTagSuggestions}
                   canEditSecret={!editingTeamVaultId || isTeamAdmin}
                   isTeamVault={Boolean(editingTeamVaultId)}
+                  onDirtyChange={onDirtyChange}
                 />
               )}
             </>

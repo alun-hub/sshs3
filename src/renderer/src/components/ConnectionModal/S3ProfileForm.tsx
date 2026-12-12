@@ -4,6 +4,7 @@ import type { S3Config } from '@shared/types/storage';
 import { describeIpcError } from '../../lib/format';
 import { useAwsEnabled } from '../../lib/awsEnabled';
 import { plaintextCredentialWarning } from '../../lib/credentialStorageHint';
+import { isProfileDraftDirty } from '../../lib/profileDraftDirty';
 import { s3MissingFieldsHint } from '../../lib/profileValidationHint';
 import { useCredentialEncryptionAvailable } from '../../lib/useCredentialEncryptionAvailable';
 import { AwsSsoSignInPanel } from '../AwsSsoSignInPanel';
@@ -29,6 +30,8 @@ interface S3ProfileFormProps {
   canEditSecret?: boolean;
   /** See `SSHProfileFormProps.isTeamVault`. */
   isTeamVault?: boolean;
+  /** See `SSHProfileFormProps.onDirtyChange`. */
+  onDirtyChange?: (dirty: boolean) => void;
 }
 
 function emptyConfig(): S3Config {
@@ -53,13 +56,19 @@ export const S3ProfileForm: React.FC<S3ProfileFormProps> = ({
   tagSuggestions,
   canEditSecret = true,
   isTeamVault = false,
+  onDirtyChange,
 }) => {
   const hintBaseId = useId();
   const staticWarningId = `${hintBaseId}-static-warning`;
   const proxyPasswordWarningId = `${hintBaseId}-proxy-password-warning`;
   const encryptionAvailable = useCredentialEncryptionAvailable(canEditSecret && !isTeamVault);
   const plaintextWarning = plaintextCredentialWarning({ canEditSecret, isTeamVault, encryptionAvailable });
-  const [config, setConfig] = useState<S3Config>(initial ?? emptyConfig());
+  const [config, setConfig] = useState<S3Config>(() => initial ?? emptyConfig());
+  const baselineRef = useRef<S3Config>(config);
+  useEffect(() => {
+    onDirtyChange?.(isProfileDraftDirty(baselineRef.current, config));
+  }, [config, onDirtyChange]);
+  useEffect(() => () => { onDirtyChange?.(false); }, [onDirtyChange]);
   const nameInputRef = useRef<HTMLInputElement>(null);
   useEffect(() => {
     nameInputRef.current?.focus();

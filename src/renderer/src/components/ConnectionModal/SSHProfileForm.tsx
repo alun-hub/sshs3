@@ -1,5 +1,6 @@
 import { isSsmShellProfile } from '@shared/ssm';
 import { hostIsValid, trimProfileFields, usernameOk, withSsm } from '../../lib/ssmProfile';
+import { isProfileDraftDirty } from '../../lib/profileDraftDirty';
 import { sshMissingFieldsHint } from '../../lib/profileValidationHint';
 import { SshSsmFields } from './SshSsmFields';
 import { JumpHostField } from './JumpHostField';
@@ -39,6 +40,8 @@ interface SSHProfileFormProps {
   canEditSecret?: boolean;
   /** true when editing a Team Vault profile (encrypted in the vault payload rather than OS safeStorage). */
   isTeamVault?: boolean;
+  /** Called when the form transitions between clean and unsaved-edits states. */
+  onDirtyChange?: (dirty: boolean) => void;
 }
 
 const AUTH_TYPES: { value: SSHAuthType; label: string }[] = [
@@ -70,6 +73,7 @@ export const SSHProfileForm: React.FC<SSHProfileFormProps> = ({
   systemSuggestions,
   canEditSecret = true,
   isTeamVault = false,
+  onDirtyChange,
 }) => {
   const hintBaseId = useId();
   const passwordHintId = `${hintBaseId}-password-hint`;
@@ -78,7 +82,12 @@ export const SSHProfileForm: React.FC<SSHProfileFormProps> = ({
   const encryptionAvailable = useCredentialEncryptionAvailable(canEditSecret && !isTeamVault);
   const passwordHint = sshPasswordStorageHint({ canEditSecret, isTeamVault, encryptionAvailable });
   const plaintextWarning = plaintextCredentialWarning({ canEditSecret, isTeamVault, encryptionAvailable });
-  const [config, setConfig] = useState<SSHConnectionConfig>(initial ?? emptyConfig());
+  const [config, setConfig] = useState<SSHConnectionConfig>(() => initial ?? emptyConfig());
+  const baselineRef = useRef<SSHConnectionConfig>(config);
+  useEffect(() => {
+    onDirtyChange?.(isProfileDraftDirty(baselineRef.current, config));
+  }, [config, onDirtyChange]);
+  useEffect(() => () => { onDirtyChange?.(false); }, [onDirtyChange]);
   const [smartcardLibs, setSmartcardLibs] = useState<DetectedSmartcardLib[]>([]);
   const [detecting, setDetecting] = useState(false);
   const [accessState, setAccessState] = useState<AccessState>('unknown');
@@ -139,6 +148,11 @@ export const SSHProfileForm: React.FC<SSHProfileFormProps> = ({
         // never on an empty field or a vendor module that is not installed.
         const fallback = pickDefaultPkcs11Lib(found);
         if (fallback) {
+          // Adopt auto-filled library into the baseline when this profile opened on smartcard with no path yet,
+          // so switching tabs without manual edits does not falsely prompt about unsaved changes.
+          if (baselineRef.current.authType === 'smartcard' && !baselineRef.current.pkcs11LibPath?.trim()) {
+            baselineRef.current = { ...baselineRef.current, pkcs11LibPath: fallback };
+          }
           setConfig((prev) =>
             prev.authType === 'smartcard' && !prev.pkcs11LibPath?.trim() ? { ...prev, pkcs11LibPath: fallback } : prev
           );
