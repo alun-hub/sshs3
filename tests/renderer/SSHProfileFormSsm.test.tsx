@@ -34,14 +34,14 @@ describe('SSHProfileForm: which fields an SSM profile shows', () => {
     expect(has(/Jump Host \/ ProxyJump/)).toBe(true);
     expect(screen.getByText(/Enable Outgoing Proxy/)).toBeInTheDocument();
     expect(has(/^Port$/)).toBe(true);
-    expect(screen.getByRole('button', { name: /Advanced SSH Options/i })).toBeInTheDocument();
+    expect(screen.getByRole('tab', { name: 'Advanced' })).toBeInTheDocument();
   });
 
   it('SSH over SSM keeps the normal authentication choices (the instance sshd still authenticates) but hides jump host and proxy', () => {
     show(base({ ssm: { enabled: true, region: 'eu-north-1' } }));
     expect(has(/^Authentication$/)).toBe(true);
     expect(has(/^Port$/)).toBe(true);
-    expect(screen.getByRole('button', { name: /Advanced SSH Options/i })).toBeInTheDocument();
+    expect(screen.getByRole('tab', { name: 'Advanced' })).toBeInTheDocument();
     expect(has(/Initial SFTP Path/)).toBe(true); // the file manager works over SSH
     expect(has(/Jump Host \/ ProxyJump/)).toBe(false);
     expect(screen.queryByText(/Enable Outgoing Proxy/)).toBeNull();
@@ -55,7 +55,7 @@ describe('SSHProfileForm: which fields an SSM profile shows', () => {
     expect(has(/Username/)).toBe(false);
     expect(has(/Initial SFTP Path/)).toBe(false);
     expect(has(/Jump Host \/ ProxyJump/)).toBe(false);
-    expect(screen.queryByRole('button', { name: /Advanced SSH Options/i })).toBeNull();
+    expect(screen.queryByRole('tab', { name: 'Advanced' })).toBeNull();
     expect(screen.getByLabelText(/Connect via AWS Systems Manager/)).toBeChecked();
     expect(screen.getByDisplayValue('i-0123456789abcdef0')).toBeInTheDocument(); // the instance id stays
   });

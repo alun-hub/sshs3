@@ -8,14 +8,16 @@ interface AdvancedSshOptionsProps {
     'forwardAgent' | 'compression' | 'x11Forwarding' | 'x11Display' | 'serverAliveInterval' | 'ciphers' | 'kexAlgorithms' | 'macs'
   >;
   update: <K extends keyof SSHConnectionConfig>(key: K, value: SSHConnectionConfig[K]) => void;
+  /** When false, renders the fields expanded directly (used inside the dedicated Advanced section). */
+  collapsible?: boolean;
 }
 
 /**
- * Collapsible "Advanced SSH Options" section of the SSH profile form: agent forwarding,
+ * "Advanced SSH Options" section of the SSH profile form: agent forwarding,
  * compression, X11 forwarding with local display detection, ServerAliveInterval, and custom
  * ciphers / KEX / MACs.
  */
-export const AdvancedSshOptions: React.FC<AdvancedSshOptionsProps> = ({ config, update }) => {
+export const AdvancedSshOptions: React.FC<AdvancedSshOptionsProps> = ({ config, update, collapsible = true }) => {
   const [advancedOpen, setAdvancedOpen] = useState(false);
   const [x11ServerStatus, setX11ServerStatus] = useState<{ running: boolean; display: string; platform?: string } | null>(null);
 
@@ -35,20 +37,24 @@ export const AdvancedSshOptions: React.FC<AdvancedSshOptionsProps> = ({ config, 
     };
   }, [config.x11Forwarding, config.x11Display]);
 
+  const showContent = !collapsible || advancedOpen;
+
   return (
     <div className="rounded-lg border border-border-subtle bg-app-surface-subtle">
-      <button
-        type="button"
-        aria-expanded={advancedOpen}
-        onClick={() => setAdvancedOpen((o) => !o)}
-        className="flex w-full items-center justify-between p-2.5 text-xs font-medium text-txt-secondary hover:bg-app-surface-hover hover:text-txt-primary transition-colors"
-      >
-        <span>Advanced SSH Options (Agent Forwarding, Compression, KeepAlive, Ciphers, KEX, MACs)</span>
-        {advancedOpen ? <ChevronDown className="h-4 w-4" /> : <ChevronRight className="h-4 w-4" />}
-      </button>
+      {collapsible && (
+        <button
+          type="button"
+          aria-expanded={advancedOpen}
+          onClick={() => setAdvancedOpen((o) => !o)}
+          className="flex w-full items-center justify-between p-2.5 text-xs font-medium text-txt-secondary hover:bg-app-surface-hover hover:text-txt-primary transition-colors"
+        >
+          <span>Advanced SSH Options (Agent Forwarding, Compression, KeepAlive, Ciphers, KEX, MACs)</span>
+          {advancedOpen ? <ChevronDown className="h-4 w-4" /> : <ChevronRight className="h-4 w-4" />}
+        </button>
+      )}
 
-      {advancedOpen && (
-        <div className="border-t border-divider p-3 space-y-3 text-xs">
+      {showContent && (
+        <div className={`${collapsible ? 'border-t border-divider ' : ''}p-3 space-y-3 text-xs`}>
           <div className="grid grid-cols-2 gap-3">
             <label className="flex items-center gap-2 cursor-pointer text-xs font-medium text-txt-primary">
               <input

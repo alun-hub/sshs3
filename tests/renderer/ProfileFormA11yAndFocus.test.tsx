@@ -3,6 +3,7 @@ import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { render, screen, fireEvent, cleanup, waitFor } from '@testing-library/react';
 import '@testing-library/jest-dom/vitest';
 import { SSHProfileForm } from '../../src/renderer/src/components/ConnectionModal/SSHProfileForm';
+import { AdvancedSshOptions } from '../../src/renderer/src/components/ConnectionModal/AdvancedSshOptions';
 import { S3ProfileForm } from '../../src/renderer/src/components/ConnectionModal/S3ProfileForm';
 import { ConnectionManagerModal } from '../../src/renderer/src/components/ConnectionModal/ConnectionManagerModal';
 import { ConfirmProvider } from '../../src/renderer/src/components/ConfirmDialog';
@@ -84,7 +85,14 @@ describe('Profile form accessibility and focus (B1–B10)', () => {
     await waitFor(() => expect(nameInput).toHaveFocus());
   });
 
-  it('B1 & B2: toggles aria-expanded on Advanced SSH Options and Generate a new key buttons', () => {
+  it('B1 & B2: toggles aria-expanded on collapsible Advanced SSH Options and Generate a new key buttons', () => {
+    const { unmount } = render(<AdvancedSshOptions config={{}} update={vi.fn()} />);
+    const advBtn = screen.getByRole('button', { name: /Advanced SSH Options/i });
+    expect(advBtn).toHaveAttribute('aria-expanded', 'false');
+    fireEvent.click(advBtn);
+    expect(advBtn).toHaveAttribute('aria-expanded', 'true');
+    unmount();
+
     render(
       <SSHProfileForm
         initial={{ id: 'f1', name: 'Fido', host: 'h', port: 22, username: 'u', authType: 'fido2' }}
@@ -92,11 +100,6 @@ describe('Profile form accessibility and focus (B1–B10)', () => {
         onCancel={vi.fn()}
       />
     );
-
-    const advBtn = screen.getByRole('button', { name: /Advanced SSH Options/i });
-    expect(advBtn).toHaveAttribute('aria-expanded', 'false');
-    fireEvent.click(advBtn);
-    expect(advBtn).toHaveAttribute('aria-expanded', 'true');
 
     const genBtn = screen.getByRole('button', { name: /Generate a new key on this security key/i });
     expect(genBtn).toHaveAttribute('aria-expanded', 'false');
@@ -166,7 +169,7 @@ describe('Profile form accessibility and focus (B1–B10)', () => {
       </AwsEnabledContext.Provider>
     );
 
-    fireEvent.click(screen.getByRole('button', { name: /Advanced SSH Options/i }));
+    fireEvent.click(screen.getByRole('tab', { name: 'Advanced' }));
 
     const sshInputs = [
       screen.getByLabelText(/Profile Name/i),
