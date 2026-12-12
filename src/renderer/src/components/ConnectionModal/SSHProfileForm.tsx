@@ -2,12 +2,14 @@ import { isSsmShellProfile } from '@shared/ssm';
 import { hostIsValid, ssmProblem, trimProfileFields, usernameOk, withSsm } from '../../lib/ssmProfile';
 import { SshSsmFields } from './SshSsmFields';
 import { JumpHostField } from './JumpHostField';
-import React, { useEffect, useRef, useState } from 'react';
+import React, { useEffect, useId, useRef, useState } from 'react';
 import { FolderOpen, Loader2 } from 'lucide-react';
 import type { SSHAuthType, SSHConnectionConfig, DetectedSmartcardLib } from '@shared/types/ssh';
 import type { DotfilePool } from '@shared/types/dotfiles';
 import { AccessSetupPanel, type AccessState } from '../SSH/AccessSetupPanel';
 import { pickDefaultPkcs11Lib, pkcs11PlaceholderPath } from '../../lib/smartcard';
+import { plaintextCredentialWarning, sshPasswordStorageHint } from '../../lib/credentialStorageHint';
+import { useCredentialEncryptionAvailable } from '../../lib/useCredentialEncryptionAvailable';
 import { useEscapeToClose } from '../../lib/useModalDismiss';
 import { useDialogFocus } from '../../lib/useDialogFocus';
 import { ProfileOrganizationFields } from './ProfileOrganizationFields';
@@ -34,6 +36,8 @@ interface SSHProfileFormProps {
    * the same rule server-side regardless of this prop, this only drives the UI. Defaults to true
    * (personal profiles, and Team Vault admins, can always edit their own secrets). */
   canEditSecret?: boolean;
+  /** true when editing a Team Vault profile (encrypted in the vault payload rather than OS safeStorage). */
+  isTeamVault?: boolean;
 }
 
 const AUTH_TYPES: { value: SSHAuthType; label: string }[] = [
@@ -64,7 +68,15 @@ export const SSHProfileForm: React.FC<SSHProfileFormProps> = ({
   tagSuggestions,
   systemSuggestions,
   canEditSecret = true,
+  isTeamVault = false,
 }) => {
+  const hintBaseId = useId();
+  const passwordHintId = `${hintBaseId}-password-hint`;
+  const passphraseWarningId = `${hintBaseId}-passphrase-warning`;
+  const proxyPasswordWarningId = `${hintBaseId}-proxy-password-warning`;
+  const encryptionAvailable = useCredentialEncryptionAvailable(canEditSecret && !isTeamVault);
+  const passwordHint = sshPasswordStorageHint({ canEditSecret, isTeamVault, encryptionAvailable });
+  const plaintextWarning = plaintextCredentialWarning({ canEditSecret, isTeamVault, encryptionAvailable });
   const [config, setConfig] = useState<SSHConnectionConfig>(initial ?? emptyConfig());
   const [smartcardLibs, setSmartcardLibs] = useState<DetectedSmartcardLib[]>([]);
   const [detecting, setDetecting] = useState(false);
@@ -283,22 +295,23 @@ export const SSHProfileForm: React.FC<SSHProfileFormProps> = ({
           </label>
 
           {config.authType === 'password' && (
-            <label className="flex flex-col gap-1 text-txt-secondary">
-              Password
-              <input
-                type="password"
-                value={config.password ?? ''}
-                onChange={(e) => update('password', e.target.value)}
-                disabled={!canEditSecret}
-                placeholder={!canEditSecret ? (config.hasPassword ? '•••• (admin only)' : 'No password set (admin only)') : undefined}
-                className="rounded-lg border border-border-subtle bg-app-input px-2.5 py-1.5 text-sm text-txt-primary outline-none focus:border-sky-500 disabled:cursor-not-allowed disabled:opacity-60"
-              />
-              <span className="text-xs text-txt-muted">
-                {canEditSecret
-                  ? "Required for SFTP in File Manager and enables automatic login in the terminal. Stored encrypted in the OS Keychain/DPAPI. If left blank, you'll be prompted for the password when connecting."
-                  : 'Only a Team Vault admin can see or change this password. You can still connect using it.'}
-              </span>
-            </label>
+            <div className="flex flex-col gap-1">
+              <label className="flex flex-col gap-1 text-txt-secondary">
+                Password
+                <input
+                  type="password"
+                  value={config.password ?? ''}
+                  onChange={(e) => update('password', e.target.value)}
+                  disabled={!canEditSecret}
+                  aria-describedby={passwordHintId}
+                  placeholder={!canEditSecret ? (config.hasPassword ? '•••• (admin only)' : 'No password set (admin only)') : undefined}
+                  className="rounded-lg border border-border-subtle bg-app-input px-2.5 py-1.5 text-sm text-txt-primary outline-none focus:border-sky-500 disabled:cursor-not-allowed disabled:opacity-60"
+                />
+              </label>
+              <p id={passwordHintId} className={`text-xs ${passwordHint.isWarning ? 'text-amber-300' : 'text-txt-muted'}`}>
+                {passwordHint.text}
+              </p>
+            </div>
           )}
 
           {config.authType === 'privateKey' && (
@@ -323,17 +336,25 @@ export const SSHProfileForm: React.FC<SSHProfileFormProps> = ({
                   </button>
                 </div>
               </label>
-              <label className="flex flex-col gap-1 text-txt-secondary">
-                Passphrase (optional)
-                <input
-                  type="password"
-                  value={config.passphrase ?? ''}
-                  onChange={(e) => update('passphrase', e.target.value)}
-                  disabled={!canEditSecret}
-                  placeholder={!canEditSecret ? '•••• (admin only)' : undefined}
-                  className="rounded-lg border border-border-subtle bg-app-input px-2.5 py-1.5 text-sm text-txt-primary outline-none focus:border-sky-500 disabled:cursor-not-allowed disabled:opacity-60"
-                />
-              </label>
+              <div className="flex flex-col gap-1">
+                <label className="flex flex-col gap-1 text-txt-secondary">
+                  Passphrase (optional)
+                  <input
+                    type="password"
+                    value={config.passphrase ?? ''}
+                    onChange={(e) => update('passphrase', e.target.value)}
+                    disabled={!canEditSecret}
+                    aria-describedby={plaintextWarning ? passphraseWarningId : undefined}
+                    placeholder={!canEditSecret ? '•••• (admin only)' : undefined}
+                    className="rounded-lg border border-border-subtle bg-app-input px-2.5 py-1.5 text-sm text-txt-primary outline-none focus:border-sky-500 disabled:cursor-not-allowed disabled:opacity-60"
+                  />
+                </label>
+                {plaintextWarning && (
+                  <p id={passphraseWarningId} className="text-xs text-amber-300">
+                    {plaintextWarning}
+                  </p>
+                )}
+              </div>
             </>
           )}
 
@@ -533,22 +554,30 @@ export const SSHProfileForm: React.FC<SSHProfileFormProps> = ({
                 />
               </label>
 
-              <label className="flex flex-col gap-1 text-txt-secondary">
-                Proxy Password (optional)
-                <input
-                  type="password"
-                  value={config.proxy.password ?? ''}
-                  onChange={(e) =>
-                    setConfig((prev) => ({
-                      ...prev,
-                      proxy: { ...prev.proxy!, password: e.target.value },
-                    }))
-                  }
-                  disabled={!canEditSecret}
-                  placeholder={!canEditSecret ? '•••• (admin only)' : undefined}
-                  className="rounded-lg border border-border-subtle bg-app-input px-2 py-1 text-xs text-txt-primary outline-none focus:border-sky-500 disabled:cursor-not-allowed disabled:opacity-60"
-                />
-              </label>
+              <div className="flex flex-col gap-1">
+                <label className="flex flex-col gap-1 text-txt-secondary">
+                  Proxy Password (optional)
+                  <input
+                    type="password"
+                    value={config.proxy.password ?? ''}
+                    onChange={(e) =>
+                      setConfig((prev) => ({
+                        ...prev,
+                        proxy: { ...prev.proxy!, password: e.target.value },
+                      }))
+                    }
+                    disabled={!canEditSecret}
+                    aria-describedby={plaintextWarning ? proxyPasswordWarningId : undefined}
+                    placeholder={!canEditSecret ? '•••• (admin only)' : undefined}
+                    className="rounded-lg border border-border-subtle bg-app-input px-2 py-1 text-xs text-txt-primary outline-none focus:border-sky-500 disabled:cursor-not-allowed disabled:opacity-60"
+                  />
+                </label>
+                {plaintextWarning && (
+                  <p id={proxyPasswordWarningId} className="text-xs text-amber-300">
+                    {plaintextWarning}
+                  </p>
+                )}
+              </div>
             </div>
           )}
         </div>
