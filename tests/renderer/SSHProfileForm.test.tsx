@@ -41,9 +41,8 @@ describe('SSHProfileForm', () => {
       />
     );
 
-    // Expand Advanced Options
-    const advancedBtn = screen.getByRole('button', { name: /Advanced SSH Options/i });
-    fireEvent.click(advancedBtn);
+    // Switch to Advanced section
+    fireEvent.click(screen.getByRole('tab', { name: 'Advanced' }));
 
     // Checkbox for Forward SSH Agent
     const forwardAgentCheckbox = screen.getByLabelText(/Forward SSH Agent/i) as HTMLInputElement;
@@ -90,9 +89,8 @@ describe('SSHProfileForm', () => {
       />
     );
 
-    // Expand Advanced Options
-    const advancedBtn = screen.getByRole('button', { name: /Advanced SSH Options/i });
-    fireEvent.click(advancedBtn);
+    // Switch to Advanced section
+    fireEvent.click(screen.getByRole('tab', { name: 'Advanced' }));
 
     const forwardAgentCheckbox = screen.getByLabelText(/Forward SSH Agent/i) as HTMLInputElement;
     expect(forwardAgentCheckbox.checked).toBe(true);
@@ -118,9 +116,8 @@ describe('SSHProfileForm', () => {
       />
     );
 
-    // Expand Advanced Options
-    const advancedBtn = screen.getByRole('button', { name: /Advanced SSH Options/i });
-    fireEvent.click(advancedBtn);
+    // Switch to Advanced section
+    fireEvent.click(screen.getByRole('tab', { name: 'Advanced' }));
 
     // Checkbox for Forward X11 GUI
     const x11Checkbox = screen.getByLabelText(/Forward X11 GUI/i) as HTMLInputElement;

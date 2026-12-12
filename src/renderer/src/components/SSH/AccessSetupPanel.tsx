@@ -83,6 +83,8 @@ interface AccessSetupPanelProps {
   resetKey?: string;
   /** Låter föräldern (t.ex. spara-påminnelsen) öppna installationsdialogen. */
   openInstallSignal?: number;
+  /** Keep the 5-step checklist collapsed until a test/install starts or fails. */
+  compact?: boolean;
 }
 
 export const AccessSetupPanel: React.FC<AccessSetupPanelProps> = ({
@@ -90,6 +92,7 @@ export const AccessSetupPanel: React.FC<AccessSetupPanelProps> = ({
   onStateChange,
   resetKey,
   openInstallSignal,
+  compact = false,
 }) => {
   const [steps, setSteps] = useState<Record<StepId, Step>>(initialSteps);
   const [running, setRunning] = useState(false);
@@ -179,11 +182,16 @@ export const AccessSetupPanel: React.FC<AccessSetupPanelProps> = ({
 
   const problem = accessConfigProblem(config);
   const canRun = !problem && !running;
+  const hasActivity = running || STEP_ORDER.some((id) => steps[id].status !== 'pending') || Boolean(error);
+  const showSteps = !compact || hasActivity;
   const showFailureHint =
     steps.verified.status === 'failed' && /permission denied/i.test(steps.verified.detail ?? '') && config.authType !== 'password';
 
   return (
-    <section data-testid="access-setup-panel" className="space-y-3 rounded-xl border border-border-subtle bg-app-surface p-4">
+    <section
+      data-testid="access-setup-panel"
+      className={`rounded-xl border border-border-subtle bg-app-surface ${showSteps ? 'space-y-3 p-4' : 'space-y-2 p-3'}`}
+    >
       <div>
         <h3 className="text-xs font-semibold text-txt-primary">Access</h3>
         <p className="text-xs text-txt-muted">
@@ -192,24 +200,26 @@ export const AccessSetupPanel: React.FC<AccessSetupPanelProps> = ({
         </p>
       </div>
 
-      <ol className="space-y-1.5">
-        {STEP_ORDER.map((id) => {
-          const step = steps[id];
-          return (
-            <li key={id} data-testid={`access-step-${id}`} data-status={step.status} className="flex items-start gap-2.5 text-xs">
-              <span className="mt-0.5 shrink-0">
-                <StepIcon status={step.status} />
-              </span>
-              <div className="min-w-0">
-                <div className={step.status === 'pending' || step.status === 'skipped' ? 'text-txt-muted' : 'text-txt-primary'}>
-                  {STEP_TITLES[id]}
+      {showSteps && (
+        <ol className="space-y-1.5">
+          {STEP_ORDER.map((id) => {
+            const step = steps[id];
+            return (
+              <li key={id} data-testid={`access-step-${id}`} data-status={step.status} className="flex items-start gap-2.5 text-xs">
+                <span className="mt-0.5 shrink-0">
+                  <StepIcon status={step.status} />
+                </span>
+                <div className="min-w-0">
+                  <div className={step.status === 'pending' || step.status === 'skipped' ? 'text-txt-muted' : 'text-txt-primary'}>
+                    {STEP_TITLES[id]}
+                  </div>
+                  {step.detail && <div className="break-words text-txt-muted">{step.detail}</div>}
                 </div>
-                {step.detail && <div className="break-words text-txt-muted">{step.detail}</div>}
-              </div>
-            </li>
-          );
-        })}
-      </ol>
+              </li>
+            );
+          })}
+        </ol>
+      )}
 
       {error && (
         <div role="alert" className="text-xs text-red-300">
