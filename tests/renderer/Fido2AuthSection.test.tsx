@@ -41,7 +41,7 @@ describe('Fido2AuthSection', () => {
     fireEvent.change(input, { target: { value: '~/.ssh/other_sk' } });
     expect(update).toHaveBeenCalledWith('privateKeyPath', '~/.ssh/other_sk');
 
-    fireEvent.click(screen.getByRole('button', { name: 'Browse' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Browse for security key file' }));
     expect(onBrowseKeyFile).toHaveBeenCalledTimes(1);
     expect(window.multissh.fido2ListResidentKeys).not.toHaveBeenCalled();
   });

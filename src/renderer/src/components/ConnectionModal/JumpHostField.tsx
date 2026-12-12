@@ -49,6 +49,8 @@ export const JumpHostField: React.FC<Props> = ({ config, profiles, mode, onMode,
       <input
         value={config.proxyJump ?? ''}
         onChange={(e) => update('proxyJump', e.target.value)}
+        autoComplete="off"
+        spellCheck={false}
         className="mt-1 rounded-lg border border-border-subtle bg-app-input px-2.5 py-1.5 text-sm text-txt-primary outline-none focus:border-sky-500 placeholder-txt-muted"
         placeholder="e.g. jumpuser@bastion.example.com:22"
       />

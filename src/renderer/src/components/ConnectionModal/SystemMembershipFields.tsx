@@ -41,6 +41,8 @@ export const SystemMembershipFields: React.FC<SystemMembershipFieldsProps> = ({ 
           value={system?.name ?? ''}
           list={suggestions && suggestions.length > 0 ? listId : undefined}
           onChange={(e) => onChange(e.target.value === '' ? undefined : { ...system, name: e.target.value })}
+          autoComplete="off"
+          spellCheck={false}
           className={INPUT}
           placeholder="e.g. Webshop"
         />
@@ -64,6 +66,8 @@ export const SystemMembershipFields: React.FC<SystemMembershipFieldsProps> = ({ 
             <input
               value={system.startDirectory ?? ''}
               onChange={(e) => update({ startDirectory: e.target.value })}
+              autoComplete="off"
+              spellCheck={false}
               className={INPUT}
               placeholder="e.g. /var/www"
             />

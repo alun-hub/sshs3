@@ -39,6 +39,8 @@ export const ProfileOrganizationFields: React.FC<ProfileOrganizationFieldsProps>
         <input
           value={group ?? ''}
           onChange={(e) => onGroupChange(e.target.value)}
+          autoComplete="off"
+          spellCheck={false}
           readOnly={groupFollowsSystem}
           title={groupFollowsSystem ? 'The folder follows the system. Move the system to change it.' : undefined}
           list={folderSuggestions && !groupFollowsSystem ? folderListId : undefined}

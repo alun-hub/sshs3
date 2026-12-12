@@ -4,6 +4,7 @@ import { Check } from 'lucide-react';
 export interface SegmentedOption<T extends string> {
   value: T;
   label: string;
+  icon?: React.ComponentType<{ className?: string; 'aria-hidden'?: React.AriaAttributes['aria-hidden'] }>;
 }
 
 interface Props<T extends string> {
@@ -28,6 +29,7 @@ export function SegmentedChoice<T extends string>({ label, options, value, onCha
     <div role="radiogroup" aria-label={label} data-testid={testId} className="flex flex-wrap gap-2">
       {options.map((o) => {
         const on = o.value === value;
+        const Icon = o.icon;
         return (
           <label
             key={o.value}
@@ -45,6 +47,7 @@ export function SegmentedChoice<T extends string>({ label, options, value, onCha
               className="sr-only"
             />
             {on && <Check className="h-3 w-3 shrink-0" aria-hidden="true" />}
+            {Icon && <Icon className="h-3.5 w-3.5 shrink-0" aria-hidden={true} />}
             {o.label}
           </label>
         );

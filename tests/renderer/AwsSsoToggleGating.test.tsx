@@ -28,16 +28,16 @@ const renderS3 = (enabled: boolean, initial?: S3Config) =>
 describe('S3 profile form: AWS SSO toggle gated by the AWS switch', () => {
   it('is hidden for a new profile while AWS features are off', () => {
     renderS3(false);
-    expect(screen.queryByRole('button', { name: 'AWS SSO' })).toBeNull();
+    expect(screen.queryByRole('radio', { name: 'AWS SSO' })).toBeNull();
     expect(screen.getByText('Access Key ID')).toBeInTheDocument();
   });
   it('is shown when AWS features are on', () => {
     renderS3(true);
-    expect(screen.getByRole('button', { name: 'AWS SSO' })).toBeInTheDocument();
+    expect(screen.getByRole('radio', { name: 'AWS SSO' })).toBeInTheDocument();
   });
   it('keeps an SSO profile editable and says AWS is off', () => {
     renderS3(false, s3('sso'));
-    expect(screen.getByRole('button', { name: 'AWS SSO' })).toBeInTheDocument();
+    expect(screen.getByRole('radio', { name: 'AWS SSO' })).toBeInTheDocument();
     expect(screen.getByRole('note')).toHaveTextContent('Settings → AWS');
   });
 });

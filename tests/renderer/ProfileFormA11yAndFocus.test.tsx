@@ -295,7 +295,7 @@ describe('Profile form accessibility and focus (B1–B10)', () => {
           region: 'us-east-1',
           authMode: 'static',
           accessKeyId: 'AKIA',
-          secretAccessKey: 'SECRET',
+          secretAccessKey: 'dummy-value', // pragma: allowlist secret
           rejectUnauthorized: false,
         }}
         onSave={vi.fn()}
