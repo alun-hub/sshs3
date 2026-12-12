@@ -50,7 +50,7 @@ describe('ConnectionManagerModal confirm before discarding profile draft (A2)', 
     fireEvent.change(nameInput, { target: { value: 'Prod Web' } });
 
     fireEvent.click(screen.getByRole('tab', { name: /S3 Object Storage/i }));
-    expect(await screen.findByText('Discard unsaved changes')).toBeInTheDocument();
+    await waitFor(() => expect(screen.queryByText('Discard unsaved changes')).toBeInTheDocument());
 
     fireEvent.click(screen.getByRole('button', { name: 'Keep editing' }));
     await waitFor(() => expect(screen.queryByText('Discard unsaved changes')).not.toBeInTheDocument());
@@ -58,7 +58,7 @@ describe('ConnectionManagerModal confirm before discarding profile draft (A2)', 
     expect(screen.getByRole('tab', { name: /SSH \/ SFTP/i })).toHaveAttribute('aria-selected', 'true');
 
     fireEvent.click(screen.getByRole('tab', { name: /S3 Object Storage/i }));
-    expect(await screen.findByText('Discard unsaved changes')).toBeInTheDocument();
+    await waitFor(() => expect(screen.queryByText('Discard unsaved changes')).toBeInTheDocument());
     fireEvent.click(screen.getByRole('button', { name: 'Discard changes' }));
 
     await waitFor(() => expect(screen.queryByLabelText(/Profile Name/i)).not.toBeInTheDocument());
@@ -91,14 +91,14 @@ describe('ConnectionManagerModal confirm before discarding profile draft (A2)', 
     fireEvent.change(nameInput, { target: { value: 'Backups' } });
 
     fireEvent.click(screen.getByRole('tab', { name: /SSH \/ SFTP/i }));
-    expect(await screen.findByText('Discard unsaved changes')).toBeInTheDocument();
+    await waitFor(() => expect(screen.queryByText('Discard unsaved changes')).toBeInTheDocument());
 
     fireEvent.click(screen.getByRole('button', { name: 'Keep editing' }));
     await waitFor(() => expect(screen.queryByText('Discard unsaved changes')).not.toBeInTheDocument());
     expect(screen.getByLabelText(/Profile Name/i)).toHaveValue('Backups');
 
     fireEvent.click(screen.getByRole('tab', { name: /SSH \/ SFTP/i }));
-    expect(await screen.findByText('Discard unsaved changes')).toBeInTheDocument();
+    await waitFor(() => expect(screen.queryByText('Discard unsaved changes')).toBeInTheDocument());
     fireEvent.click(screen.getByRole('button', { name: 'Discard changes' }));
     await waitFor(() => expect(screen.queryByLabelText(/Profile Name/i)).not.toBeInTheDocument());
     unmount();
