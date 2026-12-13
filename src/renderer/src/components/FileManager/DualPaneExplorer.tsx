@@ -22,7 +22,7 @@ import { useDialogFocus } from '../../lib/useDialogFocus';
 import { createRendererLogger } from '../../lib/log';
 import { useNotice } from '../../lib/confirmContext';
 import { registerFileManager, type FileManagerSnapshot } from '../../lib/fileManagerState';
-import { resolveInitialLocalPath } from '../../lib/initialLocalPath';
+import { profileInitialLocalPath, resolveInitialLocalPath } from '../../lib/initialLocalPath';
 const log = createRendererLogger('DualPaneExplorer');
 
 const DEFAULT_SOURCE: Record<PaneSide, PaneSource> = {
@@ -259,10 +259,9 @@ export const DualPaneExplorer: React.FC<DualPaneExplorerProps> = ({
           };
         };
 
-        const effectiveInitialLocalPath = resolveInitialLocalPath(
-          initialLocalPath ?? initialSSHConfig?.initialLocalPath,
-          userHome || undefined
-        );
+        const effectiveInitialLocalPath =
+          resolveInitialLocalPath(initialLocalPath, userHome || undefined) ??
+          profileInitialLocalPath(initialSSHConfig, userHome || undefined);
         const left = effectiveInitialLocalPath
           ? { source: { providerId: 'local', sourceType: 'local' as const, label: 'Local Disk' }, path: effectiveInitialLocalPath }
           : await restoreSide('left', session?.panes?.left);
@@ -407,7 +406,7 @@ export const DualPaneExplorer: React.FC<DualPaneExplorerProps> = ({
             initialPath = defaultHome;
           }
         }
-        const localFolder = resolveInitialLocalPath(config.initialLocalPath, homeDir || undefined);
+        const localFolder = profileInitialLocalPath(config, homeDir || undefined);
         const otherSide: PaneSide = side === 'right' ? 'left' : 'right';
         setPanes((prev) => {
           const next: Record<PaneSide, PaneState> = {
@@ -562,7 +561,8 @@ export const DualPaneExplorer: React.FC<DualPaneExplorerProps> = ({
   useEffect(() => {
     if (initialLocalPath && ready && !autoConnectedLocalRef.current) {
       autoConnectedLocalRef.current = true;
-      const resolved = resolveInitialLocalPath(initialLocalPath, homeDir || undefined) ?? initialLocalPath;
+      const resolved = resolveInitialLocalPath(initialLocalPath, homeDir || undefined);
+      if (!resolved) return;
       setPanes((prev) => ({
         ...prev,
         left: {

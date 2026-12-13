@@ -518,5 +518,12 @@ describe('SSHProfileForm', () => {
         );
       });
     });
+
+    it('hides Initial Local Folder for Team Vault profiles while keeping remote Initial SFTP Path', () => {
+      render(<SSHProfileForm initial={base} isTeamVault onSave={vi.fn()} onCancel={vi.fn()} />);
+      fireEvent.click(screen.getByRole('tab', { name: 'Organization & Session' }));
+      expect(screen.getByLabelText(/Initial SFTP Path/i)).toBeInTheDocument();
+      expect(screen.queryByLabelText(/Initial Local Folder/i)).toBeNull();
+    });
   });
 });

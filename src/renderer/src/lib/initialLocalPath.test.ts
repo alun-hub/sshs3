@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { resolveInitialLocalPath } from './initialLocalPath';
+import { profileInitialLocalPath, resolveInitialLocalPath } from './initialLocalPath';
 
 describe('resolveInitialLocalPath', () => {
   it('returns undefined for empty or whitespace-only values', () => {
@@ -27,5 +27,22 @@ describe('resolveInitialLocalPath', () => {
 
   it('returns trimmed input untouched when homeDir is not available', () => {
     expect(resolveInitialLocalPath('~/projects')).toBe('~/projects');
+  });
+});
+
+describe('profileInitialLocalPath', () => {
+  it('ignores initialLocalPath for Team Vault profiles (prevents cross-member UNC/NTLM leaks)', () => {
+    expect(
+      profileInitialLocalPath(
+        { initialLocalPath: '\\\\evil\\share', teamVaultProfileRef: { vaultId: 'v1', profileId: 'p1' } },
+        'C:\\Users\\alice'
+      )
+    ).toBeUndefined();
+  });
+
+  it('keeps personal profile paths including a user-configured UNC share', () => {
+    expect(
+      profileInitialLocalPath({ initialLocalPath: '\\\\nas\\projects' }, 'C:\\Users\\alice')
+    ).toBe('\\\\nas\\projects');
   });
 });

@@ -260,4 +260,30 @@ describe('DualPaneExplorer SFTP default start path', () => {
     });
     expect((window as any).multissh.storageList).not.toHaveBeenCalledWith('local', '/home/localuser/ignored', expect.anything());
   });
+
+  it('ignores initialLocalPath on Team Vault profiles (never lists a UNC share written by another member)', async () => {
+    const teamProfile: SSHConnectionConfig = {
+      id: 'team-profile-1',
+      name: 'Shared Prod',
+      host: 'prod.example.com',
+      port: 22,
+      username: 'deploy',
+      authType: 'agent',
+      initialPath: '/srv/app',
+      initialLocalPath: '\\\\evil\\share',
+      teamVaultProfileRef: { vaultId: 'vault-1', profileId: 'team-profile-1' },
+    };
+
+    render(
+      <ConfirmProvider>
+        <DualPaneExplorer initialSSHConfig={teamProfile} />
+      </ConfirmProvider>
+    );
+
+    await waitFor(() => {
+      expect((window as any).multissh.storageList).toHaveBeenCalledWith('sftp-team-profile-1', '/srv/app', true);
+      expect((window as any).multissh.storageList).toHaveBeenCalledWith('local', '/home/localuser', true);
+    });
+    expect((window as any).multissh.storageList).not.toHaveBeenCalledWith('local', '\\\\evil\\share', expect.anything());
+  });
 });

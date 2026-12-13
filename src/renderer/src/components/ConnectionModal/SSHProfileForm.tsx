@@ -605,29 +605,31 @@ export const SSHProfileForm: React.FC<SSHProfileFormProps> = ({
                     placeholder="e.g. /var/www or /home/user"
                   />
                 </label>
-                <div className="flex flex-col gap-1 text-txt-secondary">
-                  <label htmlFor={localFolderInputId}>Initial Local Folder (optional)</label>
-                  <div className="flex gap-1.5">
-                    <input
-                      id={localFolderInputId}
-                      autoComplete="off"
-                      spellCheck={false}
-                      value={config.initialLocalPath ?? ''}
-                      onChange={(e) => update('initialLocalPath', e.target.value)}
-                      className="flex-1 rounded-lg border border-border-subtle bg-app-input px-2.5 py-1.5 text-sm text-txt-primary outline-none focus:border-sky-500 placeholder-txt-muted"
-                      placeholder="e.g. /home/user/projects or C:\Users\user\Documents"
-                    />
-                    <button
-                      aria-label="Browse for local folder"
-                      type="button"
-                      onClick={() => void browseForLocalFolder()}
-                      className="rounded-lg border border-border-subtle px-2.5 text-txt-secondary hover:bg-app-surface-hover hover:text-txt-primary transition-colors"
-                      title="Browse for local folder"
-                    >
-                      <FolderOpen className="h-4 w-4" />
-                    </button>
+                {!isTeamVault && (
+                  <div className="flex flex-col gap-1 text-txt-secondary">
+                    <label htmlFor={localFolderInputId}>Initial Local Folder (optional)</label>
+                    <div className="flex gap-1.5">
+                      <input
+                        id={localFolderInputId}
+                        autoComplete="off"
+                        spellCheck={false}
+                        value={config.initialLocalPath ?? ''}
+                        onChange={(e) => update('initialLocalPath', e.target.value)}
+                        className="flex-1 rounded-lg border border-border-subtle bg-app-input px-2.5 py-1.5 text-sm text-txt-primary outline-none focus:border-sky-500 placeholder-txt-muted"
+                        placeholder="e.g. /home/user/projects or C:\Users\user\Documents"
+                      />
+                      <button
+                        aria-label="Browse for local folder"
+                        type="button"
+                        onClick={() => void browseForLocalFolder()}
+                        className="rounded-lg border border-border-subtle px-2.5 text-txt-secondary hover:bg-app-surface-hover hover:text-txt-primary transition-colors"
+                        title="Browse for local folder"
+                      >
+                        <FolderOpen className="h-4 w-4" />
+                      </button>
+                    </div>
                   </div>
-                </div>
+                )}
               </>
             )}
             {/* Dotfiles Pool (opt-in, hidden unless enabled in Settings) */}
