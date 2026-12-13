@@ -225,7 +225,7 @@ describe('FileList Component', () => {
     const onOpen = vi.fn();
     const props = { entries: mockEntries, loading: false, onSelectionChange: vi.fn(), onOpen };
     const { container, rerender } = render(<FileList {...props} selectedPaths={new Set(['/config.json'])} />);
-    const listContainer = container.querySelector('[tabindex="0"]')!;
+    const listContainer = container.querySelector('[data-file-list="true"]')!;
 
     // The user clicked config.json last; a later action selects documents programmatically.
     fireEvent.click(screen.getByText('config.json').closest('[role="row"]') as HTMLElement);
@@ -251,7 +251,7 @@ describe('FileList Component', () => {
         />
       );
 
-      const listContainer = container.querySelector('[tabindex="0"]')!;
+      const listContainer = container.querySelector('[data-file-list="true"]')!;
       fireEvent.keyDown(listContainer, { key: 'd' });
 
       expect(onSelectionChange).toHaveBeenCalledWith(new Set(['/documents']));
@@ -270,7 +270,7 @@ describe('FileList Component', () => {
         />
       );
 
-      const listContainer = container.querySelector('[tabindex="0"]')!;
+      const listContainer = container.querySelector('[data-file-list="true"]')!;
       fireEvent.keyDown(listContainer, { key: 'c' });
       expect(onSelectionChange).toHaveBeenCalledWith(new Set(['/config.json']));
 
@@ -297,7 +297,7 @@ describe('FileList Component', () => {
         />
       );
 
-      const listContainer = container.querySelector('[tabindex="0"]')!;
+      const listContainer = container.querySelector('[data-file-list="true"]')!;
 
       // First 'a' -> apple.txt
       fireEvent.keyDown(listContainer, { key: 'a' });
@@ -331,7 +331,7 @@ describe('FileList Component', () => {
         />
       );
 
-      const listContainer = container.querySelector('[tabindex="0"]')!;
+      const listContainer = container.querySelector('[data-file-list="true"]')!;
 
       fireEvent.keyDown(listContainer, { key: 'i' });
       fireEvent.keyDown(listContainer, { key: 'm' });
@@ -358,7 +358,7 @@ describe('FileList Component', () => {
         />
       );
 
-      const listContainer = container.querySelector('[tabindex="0"]')!;
+      const listContainer = container.querySelector('[data-file-list="true"]')!;
 
       // "tar" does not start any file, but backup.tar.gz contains "tar"
       fireEvent.keyDown(listContainer, { key: 't' });
@@ -381,7 +381,7 @@ describe('FileList Component', () => {
         />
       );
 
-      const listContainer = container.querySelector('[tabindex="0"]')!;
+      const listContainer = container.querySelector('[data-file-list="true"]')!;
 
       fireEvent.keyDown(listContainer, { key: 'z' });
       fireEvent.keyDown(listContainer, { key: 'z' });
@@ -402,7 +402,7 @@ describe('FileList Component', () => {
         />
       );
 
-      const listContainer = container.querySelector('[tabindex="0"]')!;
+      const listContainer = container.querySelector('[data-file-list="true"]')!;
 
       // Ctrl+C should not trigger typeahead
       fireEvent.keyDown(listContainer, { key: 'c', ctrlKey: true });
@@ -428,7 +428,7 @@ describe('FileList Component', () => {
         />
       );
 
-      const listContainer = container.querySelector('[tabindex="0"]')!;
+      const listContainer = container.querySelector('[data-file-list="true"]')!;
 
       fireEvent.keyDown(listContainer, { key: 'ö' });
       expect(onSelectionChange).toHaveBeenCalledWith(new Set(['/översikt.pdf']));
@@ -453,7 +453,7 @@ describe('FileList Component', () => {
         />
       );
 
-      const listContainer = container.querySelector('[tabindex="0"]')!;
+      const listContainer = container.querySelector('[data-file-list="true"]')!;
 
       // Type 'i' -> should match image.png
       fireEvent.keyDown(listContainer, { key: 'i' });
@@ -517,7 +517,7 @@ describe('FileList Component', () => {
         />
       );
 
-      const listContainer = container.querySelector('[tabindex="0"]')!;
+      const listContainer = container.querySelector('[data-file-list="true"]')!;
       fireEvent.keyDown(listContainer, { key: 'F2' });
       expect(onRenameStart).toHaveBeenCalledTimes(1);
     });
@@ -535,7 +535,7 @@ describe('FileList Component', () => {
         />
       );
 
-      const listContainer = container.querySelector('[tabindex="0"]')!;
+      const listContainer = container.querySelector('[data-file-list="true"]')!;
       fireEvent.keyDown(listContainer, { key: 'F2' });
       expect(onRenameStart).not.toHaveBeenCalled();
 
@@ -567,7 +567,7 @@ describe('FileList Component', () => {
         />
       );
 
-      const listContainer = container.querySelector('[tabindex="0"]')!;
+      const listContainer = container.querySelector('[data-file-list="true"]')!;
       fireEvent.keyDown(listContainer, { key: 'F5' });
       expect(onRefresh).toHaveBeenCalledTimes(1);
     });
@@ -585,7 +585,7 @@ describe('FileList Component', () => {
         />
       );
 
-      const listContainer = container.querySelector('[tabindex="0"]')!;
+      const listContainer = container.querySelector('[data-file-list="true"]')!;
       fireEvent.keyDown(listContainer, { key: 'ArrowUp', altKey: true });
       expect(onNavigateParent).toHaveBeenCalledTimes(1);
     });
@@ -624,7 +624,7 @@ describe('FileList Component', () => {
         />
       );
 
-      const listContainer = container.querySelector('[tabindex="0"]') as HTMLElement;
+      const listContainer = container.querySelector('[data-file-list="true"]') as HTMLElement;
       vi.spyOn(listContainer, 'getBoundingClientRect').mockReturnValue({
         top: 100,
         bottom: 500,
@@ -720,7 +720,7 @@ describe('FileList Component', () => {
         />
       );
 
-      const listContainer = container.querySelector('[tabindex="0"]')!;
+      const listContainer = container.querySelector('[data-file-list="true"]')!;
       fireEvent.keyDown(listContainer, { key: 'c', ctrlKey: true });
       expect(onCopySelected).toHaveBeenCalledTimes(1);
     });
@@ -738,7 +738,7 @@ describe('FileList Component', () => {
         />
       );
 
-      const listContainer = container.querySelector('[tabindex="0"]')!;
+      const listContainer = container.querySelector('[data-file-list="true"]')!;
       fireEvent.keyDown(listContainer, { key: 'x', ctrlKey: true });
       expect(onCutSelected).toHaveBeenCalledTimes(1);
     });
@@ -756,7 +756,7 @@ describe('FileList Component', () => {
         />
       );
 
-      const listContainer = container.querySelector('[tabindex="0"]')!;
+      const listContainer = container.querySelector('[data-file-list="true"]')!;
       fireEvent.keyDown(listContainer, { key: 'v', ctrlKey: true });
       expect(onPaste).toHaveBeenCalledTimes(1);
     });
@@ -777,7 +777,7 @@ describe('FileList Component', () => {
         </div>
       );
 
-      const listContainer = container.querySelector('[tabindex="0"]')!;
+      const listContainer = container.querySelector('[data-file-list="true"]')!;
       fireEvent.keyDown(listContainer, { key: 'v', ctrlKey: true });
       expect(onPaste).toHaveBeenCalledTimes(1);
       expect(parentKeyDown).not.toHaveBeenCalled();
@@ -798,7 +798,7 @@ describe('FileList Component', () => {
         />
       );
 
-      const listContainer = container.querySelector('[tabindex="0"]')!;
+      const listContainer = container.querySelector('[data-file-list="true"]')!;
       fireEvent.keyDown(listContainer, { key: 'ArrowLeft', altKey: true });
       expect(onNavigateBack).toHaveBeenCalledTimes(1);
 
@@ -836,7 +836,7 @@ describe('FileList Component', () => {
         />
       );
 
-      const listContainer = container.querySelector('[tabindex="0"]')!;
+      const listContainer = container.querySelector('[data-file-list="true"]')!;
       fireEvent.keyDown(listContainer, { key: 'Escape' });
       expect(onSelectionChange).toHaveBeenCalledWith(new Set());
     });
@@ -854,7 +854,7 @@ describe('FileList Component', () => {
         />
       );
 
-      const listContainer = container.querySelector('[tabindex="0"]')!;
+      const listContainer = container.querySelector('[data-file-list="true"]')!;
       fireEvent.keyDown(listContainer, { key: 'ContextMenu' });
       expect(onEntryContextMenu).toHaveBeenCalledTimes(1);
       expect(onEntryContextMenu.mock.calls[0][0].path).toBe('/documents');
@@ -909,5 +909,107 @@ describe('FileList Component', () => {
     fireEvent.mouseDown(row);
     fireEvent.click(row);
     expect(onSelectionChange).toHaveBeenCalledTimes(2);
+  });
+
+  describe('resizable column widths (#214)', () => {
+    it('drags a column divider to resize columns, persists per scope, and does not trigger sorting', () => {
+      window.localStorage.clear();
+      render(
+        <FileList
+          columnStorageKey="right"
+          entries={mockEntries}
+          loading={false}
+          selectedPaths={new Set()}
+          onSelectionChange={vi.fn()}
+          onOpen={vi.fn()}
+        />
+      );
+
+      const grid = screen.getByRole('grid', { name: 'Files' });
+      expect(grid.style.getPropertyValue('--file-list-cols')).toBe('minmax(120px, 1fr) 72px 52px 128px');
+
+      // Every direct child of the header row must be a columnheader (ARIA required-children)
+      const headerRow = within(grid).getAllByRole('row')[0];
+      expect(Array.from(headerRow.children).every((el) => el.getAttribute('role') === 'columnheader')).toBe(true);
+
+      const divider = screen.getByRole('separator', { name: 'Resize Name and Size columns' });
+      fireEvent.pointerDown(divider, { clientX: 300, pointerId: 1 });
+      fireEvent.pointerMove(window, { clientX: 270 });
+      fireEvent.pointerUp(window, { clientX: 270 });
+
+      expect(grid.style.getPropertyValue('--file-list-cols')).toBe('minmax(120px, 1fr) 102px 52px 128px');
+      expect(divider).toHaveAttribute('aria-valuenow', '102');
+      // Sort order on Name did not flip from ascending to descending
+      expect(screen.getAllByRole('columnheader')[0]).toHaveAttribute('aria-sort', 'ascending');
+      // Saved under the pane's own localStorage key
+      expect(JSON.parse(window.localStorage.getItem('fileList.columnWidths.right') || '{}')).toEqual({
+        size: 102,
+        perms: 52,
+        modified: 128,
+      });
+    });
+
+    it('supports keyboard resizing, double-click reset, and leaves Ctrl+Shift+Arrow for spatial navigation', () => {
+      window.localStorage.clear();
+      render(
+        <FileList
+          columnStorageKey="left"
+          entries={mockEntries}
+          loading={false}
+          selectedPaths={new Set()}
+          onSelectionChange={vi.fn()}
+          onOpen={vi.fn()}
+        />
+      );
+
+      const grid = screen.getByRole('grid', { name: 'Files' });
+      const divider = screen.getByRole('separator', { name: 'Resize Permissions and Modified columns' });
+
+      // Right arrow widens Perms (+12px) and narrows Modified (-12px)
+      fireEvent.keyDown(divider, { key: 'ArrowRight' });
+      expect(grid.style.getPropertyValue('--file-list-cols')).toBe('minmax(120px, 1fr) 72px 64px 116px');
+
+      // Ctrl+Shift+ArrowLeft is ignored by the divider so global spatial navigation keeps working
+      fireEvent.keyDown(divider, { key: 'ArrowLeft', ctrlKey: true, shiftKey: true });
+      expect(grid.style.getPropertyValue('--file-list-cols')).toBe('minmax(120px, 1fr) 72px 64px 116px');
+
+      // Double-click resets back to defaults
+      fireEvent.doubleClick(divider);
+      expect(grid.style.getPropertyValue('--file-list-cols')).toBe('minmax(120px, 1fr) 72px 52px 128px');
+    });
+
+    it('restores saved column widths independently per pane scope on mount', () => {
+      window.localStorage.clear();
+      window.localStorage.setItem('fileList.columnWidths.left', JSON.stringify({ size: 88, perms: 96, modified: 140 }));
+
+      const { unmount } = render(
+        <FileList
+          columnStorageKey="left"
+          entries={mockEntries}
+          loading={false}
+          selectedPaths={new Set()}
+          onSelectionChange={vi.fn()}
+          onOpen={vi.fn()}
+        />
+      );
+      expect(screen.getByRole('grid', { name: 'Files' }).style.getPropertyValue('--file-list-cols')).toBe(
+        'minmax(120px, 1fr) 88px 96px 140px'
+      );
+      unmount();
+
+      render(
+        <FileList
+          columnStorageKey="right"
+          entries={mockEntries}
+          loading={false}
+          selectedPaths={new Set()}
+          onSelectionChange={vi.fn()}
+          onOpen={vi.fn()}
+        />
+      );
+      expect(screen.getByRole('grid', { name: 'Files' }).style.getPropertyValue('--file-list-cols')).toBe(
+        'minmax(120px, 1fr) 72px 52px 128px'
+      );
+    });
   });
 });

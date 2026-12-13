@@ -31,7 +31,7 @@ The dual-pane explorer is engineered to be 100% operable without a mouse:
 | <kbd>Delete</kbd> | Delete | Prompts for confirmation and deletes selected items. |
 
 > [!TIP]
-> **Type to Jump:** Typing letters anywhere in the file list instantly jumps selection to the first file or folder matching those characters.
+> **Type to Jump & Resizable Columns:** Typing letters anywhere in the file list instantly jumps selection to the first file or folder matching those characters. Drag the dividers between column headers (or focus a divider and press <kbd>Left</kbd>/<kbd>Right</kbd>) to resize **Name**, **Size**, **Perms**, and **Modified**; double-click or press <kbd>Enter</kbd> on a divider to reset to defaults. Column widths are remembered per pane.
 
 ### Disk Space, Search & Archives
 - **Disk space indicator (local panes):** Click it to list every drive (Windows: `C:`, `D:`, ...) or mounted filesystem (Linux/macOS) with its fill level, and pick one to jump to its root. Offline network drives are skipped rather than freezing the list. **Up one level** from a drive root stays on that drive.
