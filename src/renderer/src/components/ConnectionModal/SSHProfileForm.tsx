@@ -27,6 +27,7 @@ import { Fido2AuthSection } from './Fido2AuthSection';
 import { AdvancedSshOptions } from './AdvancedSshOptions';
 import { SshProfileSectionNav } from './SshProfileSectionNav';
 import { SshProxySection } from './SshProxySection';
+import { LocalKeyFileSelect } from './LocalKeyFileSelect';
 
 interface SSHProfileFormProps {
   initial?: SSHConnectionConfig;
@@ -401,6 +402,7 @@ export const SSHProfileForm: React.FC<SSHProfileFormProps> = ({
                         </button>
                       </div>
                     </label>
+                    <LocalKeyFileSelect kind="privateKey" value={config.privateKeyPath} onChoose={(p) => update('privateKeyPath', p)} />
                     <div className="flex flex-col gap-1">
                       <label className="flex flex-col gap-1 text-txt-secondary">
                         Passphrase (optional)

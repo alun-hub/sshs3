@@ -142,7 +142,7 @@ sshs3 supports five distinct authentication mechanisms:
 ![Authentication Methods](/img/docs/profile-auth-key.png)
 
 1. **Password**: Traditional password authentication, encrypted at rest via the OS keyring.
-2. **Private Key File**: Local private key file (`id_ed25519`, `id_rsa`) with optional passphrase.
+2. **Private Key File**: Local private key file (`id_ed25519`, `id_rsa`) with optional passphrase. Pick a key from **Keys found in ~/.ssh**, type its path, or click the folder icon, which opens in `~/.ssh`.
 3. **SSH Agent**: Delegates authentication to the running SSH agent (`$SSH_AUTH_SOCK`). Profiles with Agent authentication can tick **Use active SSH Certificate Authority session** to use the short-lived user certificate you got from Step-CA or Vault / OpenBao; see [SSH Certificate Authority (SSH CA)](/docs/security/ssh-ca/).
 4. **FIDO2 / Hardware Security Key**: Hardware WebAuthn/FIDO2 credentials via YubiKey (`ed25519-sk`, `ecdsa-sk`).
 5. **Smartcard (PKCS#11)**: Smartcards (PIV, CAC, SITHS) via native PKCS#11 libraries (`p11-kit`, `opensc`, `libykcs11`).
@@ -156,6 +156,7 @@ sshs3 supports five distinct authentication mechanisms:
 ### Hardware Key Guidelines
 - **FIDO2 Resident Credentials:** Select FIDO2 and tick *Use a resident (discoverable) credential stored on the device*. No key file is needed: the app queries resident credentials stored inside the physical token upon connection.
 - **Reading the Key:** Click **Re-scan connected security key** (it also runs when you open the profile, except on Windows), enter the key's PIN and touch it. The list shows only your **SSH** keys; other passkeys on the key, such as those for GitHub or Google, are not shown and cannot be deleted here. The trash icon (**Delete this credential from the security key**) asks *Delete?* first and needs YubiKey Manager (`ykman`). If you dismiss the PIN dialog, nothing is sent to the key and *PIN entry was cancelled* is shown.
+- **FIDO2 Key File:** Without a resident credential, pick the key from **Keys found in ~/.ssh** or browse for it. The list shows only security-key files (`id_ed25519_sk`, `id_ecdsa_sk`) that have a `.pub` file beside them. If `~/.ssh` holds only ordinary keys, the form says so: an ordinary key cannot be used with a security key, so generate one below.
 - **Generate New FIDO2 Key:** Expand *Generate a new key on this security key*, choose `ED25519-SK` (or `ECDSA-SK` for legacy firmware), tick *Require PIN + touch on every use*, and touch your key when prompted.
 - **U2F-Only Keys:** Older keys (YubiKey 4, NEO) lack FIDO2 support (`ykman info` reports `FIDO2 Not available`). On these devices, generate an `ECDSA-SK` key without PIN and without resident storage, or use the token's PIV smartcard application instead.
 - **Safe Password Fallback:** When password authentication is chosen, sshs3 passes `-o PubkeyAuthentication=no` so inserted hardware keys cannot trigger unexpected touch prompts.

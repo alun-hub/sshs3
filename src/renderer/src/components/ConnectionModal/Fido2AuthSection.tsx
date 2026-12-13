@@ -15,6 +15,7 @@ import { FIDO2_KEY_FILE_EXISTS_PREFIX } from '@shared/types/ssh';
 import type { Fido2KeyType, Fido2ResidentKey, SSHConnectionConfig } from '@shared/types/ssh';
 import { describeIpcError } from '../../lib/format';
 import { IS_WINDOWS } from '../../lib/platform';
+import { LocalKeyFileSelect } from './LocalKeyFileSelect';
 
 const FIDO2_KEY_TYPES: { value: Fido2KeyType; label: string }[] = [
   { value: 'ed25519-sk', label: 'ED25519-SK (recommended)' },
@@ -304,6 +305,7 @@ export const Fido2AuthSection: React.FC<Fido2AuthSectionProps> = ({
               </button>
             </div>
           </label>
+          <LocalKeyFileSelect kind="fido2" value={privateKeyPath} onChoose={(p) => update('privateKeyPath', p)} />
           <p className="text-xs text-txt-secondary">
             The file manager (SFTP) uses the system OpenSSH client, so this security key also works for file
             transfers. You may be asked to touch the key and enter its PIN when connecting.
