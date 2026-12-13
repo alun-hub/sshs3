@@ -2,6 +2,7 @@ import React from 'react';
 import { FolderOpen } from 'lucide-react';
 import type { SsmMode } from '@shared/types/ssm';
 import { SegmentedChoice, type SegmentedOption } from '../../ui/SegmentedChoice';
+import { keyFileDialogOptions } from '../../../lib/keyFileDialog';
 
 const input = 'rounded-lg border border-border-subtle bg-app-input px-2.5 py-1.5 text-sm text-txt-primary outline-none focus:border-sky-500';
 
@@ -53,7 +54,7 @@ export const AwsGuideConnect: React.FC<Props> = ({ value, onChange }) => (
               type="button"
               aria-label="Browse for a private key file"
               className="flex items-center gap-1.5 rounded-lg border border-border-subtle bg-app-surface px-3 py-1.5 text-xs text-txt-primary hover:bg-app-surface-hover"
-              onClick={() => void window.multissh.dialogOpenFile({ title: 'Choose Private Key' }).then((p) => p && onChange({ privateKeyPath: p }))}
+              onClick={() => void window.multissh.dialogOpenFile(keyFileDialogOptions('Choose Private Key', value.privateKeyPath)).then((p) => p && onChange({ privateKeyPath: p }))}
             >
               <FolderOpen className="h-3.5 w-3.5" aria-hidden="true" /> Browse
             </button>
