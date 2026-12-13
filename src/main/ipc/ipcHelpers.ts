@@ -106,6 +106,9 @@ export async function resolveOpenDialogDefaultPath(
   let expanded = trimmed;
   if (trimmed === '~') expanded = homeDir;
   else if (trimmed.startsWith('~/') || trimmed.startsWith('~\\')) expanded = path.join(homeDir, trimmed.slice(2));
+  // Never stat a network or device path (`\\host\share`, `//host`, `\\?\…`): on Windows that alone
+  // contacts the host and can hand it the user's NTLM credentials, and the path may come from a synced profile.
+  if (/^[\\/]{2}/.test(expanded) || !path.isAbsolute(expanded)) return undefined;
   if (await exists(expanded)) return expanded;
   const dir = path.dirname(expanded);
   if (dir !== expanded && (await exists(dir))) return dir;

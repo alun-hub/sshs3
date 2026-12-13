@@ -224,6 +224,18 @@ describe('resolveOpenDialogDefaultPath', () => {
     expect(await resolveOpenDialogDefaultPath('~/.ssh/deleted_key', home, exists)).toBe(sshDir);
   });
 
+  it('never looks up a network, device or relative path', async () => {
+    const seen: string[] = [];
+    const record = async (p: string) => {
+      seen.push(p);
+      return true;
+    };
+    for (const bad of ['\\\\attacker\\share\\key', '//attacker/share/key', '\\\\?\\C:\\key', 'id_ed25519', '.ssh/key']) {
+      expect(await resolveOpenDialogDefaultPath(bad, home, record)).toBeUndefined();
+    }
+    expect(seen).toEqual([]);
+  });
+
   it('gives no start path when neither the path nor its folder exists, or the value is not a path', async () => {
     expect(await resolveOpenDialogDefaultPath('~/nowhere/key', home, exists)).toBeUndefined();
     for (const bad of [undefined, null, 5, {}, '', '   ', 'x'.repeat(5000)]) {
