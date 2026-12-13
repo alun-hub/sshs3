@@ -184,7 +184,9 @@ export const SSHProfileForm: React.FC<SSHProfileFormProps> = ({
   };
 
   const browseFor = async (key: 'privateKeyPath' | 'pkcs11LibPath' | 'agentPath') => {
-    const path = await window.multissh.dialogOpenFile({ title: 'Choose File' });
+    // Key files start in ~/.ssh (or at the key already chosen) instead of the system default folder (#212).
+    const defaultPath = key === 'privateKeyPath' ? config.privateKeyPath?.trim() || '~/.ssh' : undefined;
+    const path = await window.multissh.dialogOpenFile({ title: 'Choose File', defaultPath });
     if (path) update(key, path);
   };
 

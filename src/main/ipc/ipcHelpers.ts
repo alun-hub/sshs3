@@ -1,3 +1,4 @@
+import path from 'node:path';
 import { getBaseName, joinPaths } from '../transfer/TransferPipeline';
 import type { StorageType } from '../../shared/types/storage';
 import type { K8sProfile, K8sWebLoginOptions } from '../../shared/types/kubernetes';
@@ -84,6 +85,31 @@ export function isMissingPathError(err: unknown): boolean {
   // SFTP status 2 (SSH_FX_NO_SUCH_FILE).
   if (e.name === 'SftpError' && e.statusCode === 2) return true;
   return typeof e.message === 'string' && /^(?:Path|File or directory|Directory) not found\b/.test(e.message);
+}
+
+const MAX_DIALOG_PATH_LENGTH = 4096;
+
+/**
+ * Where an open-file dialog should start, from the path the renderer suggests (e.g. `~/.ssh` or the
+ * key already in a field). A leading `~` is expanded to `homeDir`. The path itself is used when it
+ * exists, otherwise its folder; when neither exists the result is undefined, so the dialog falls
+ * back to the system default instead of failing (Windows otherwise opens Downloads, #212).
+ */
+export async function resolveOpenDialogDefaultPath(
+  raw: unknown,
+  homeDir: string,
+  exists: (p: string) => Promise<boolean>
+): Promise<string | undefined> {
+  if (typeof raw !== 'string') return undefined;
+  const trimmed = raw.trim();
+  if (!trimmed || trimmed.length > MAX_DIALOG_PATH_LENGTH) return undefined;
+  let expanded = trimmed;
+  if (trimmed === '~') expanded = homeDir;
+  else if (trimmed.startsWith('~/') || trimmed.startsWith('~\\')) expanded = path.join(homeDir, trimmed.slice(2));
+  if (await exists(expanded)) return expanded;
+  const dir = path.dirname(expanded);
+  if (dir !== expanded && (await exists(dir))) return dir;
+  return undefined;
 }
 
 const MAX_SERVER_URL_LENGTH = 2048;

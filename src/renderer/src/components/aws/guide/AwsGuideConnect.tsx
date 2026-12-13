@@ -53,7 +53,7 @@ export const AwsGuideConnect: React.FC<Props> = ({ value, onChange }) => (
               type="button"
               aria-label="Browse for a private key file"
               className="flex items-center gap-1.5 rounded-lg border border-border-subtle bg-app-surface px-3 py-1.5 text-xs text-txt-primary hover:bg-app-surface-hover"
-              onClick={() => void window.multissh.dialogOpenFile({ title: 'Choose Private Key' }).then((p) => p && onChange({ privateKeyPath: p }))}
+              onClick={() => void window.multissh.dialogOpenFile({ title: 'Choose Private Key', defaultPath: value.privateKeyPath?.trim() || '~/.ssh' }).then((p) => p && onChange({ privateKeyPath: p }))}
             >
               <FolderOpen className="h-3.5 w-3.5" aria-hidden="true" /> Browse
             </button>

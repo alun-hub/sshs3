@@ -276,7 +276,8 @@ export const SyncTargetForm: React.FC<SyncTargetFormProps> = ({ draft, onChange,
   };
 
   const browseFor = async (key: 'privateKeyPath' | 'pkcs11LibPath' | 'agentPath') => {
-    const path = await window.multissh?.dialogOpenFile?.({ title: 'Choose File' });
+    const defaultPath = key === 'privateKeyPath' ? draft.privateKeyPath?.trim() || '~/.ssh' : undefined;
+    const path = await window.multissh?.dialogOpenFile?.({ title: 'Choose File', defaultPath });
     if (path) set(key, path);
   };
 

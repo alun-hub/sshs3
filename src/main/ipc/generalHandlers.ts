@@ -1,3 +1,4 @@
+import fs from 'node:fs/promises';
 import os from 'node:os';
 import { execFile } from 'node:child_process';
 import { promisify } from 'node:util';
@@ -7,6 +8,7 @@ import { isEncryptionAvailable } from '../crypto/SecretFieldCrypto';
 import { XServerManager } from '../x11/XServerManager';
 import { IPC_CHANNELS } from '../../shared/types/ipc';
 import type { IpcBridge } from '../IpcBridge';
+import { resolveOpenDialogDefaultPath } from './ipcHelpers';
 import { elevatedShellExecutable, elevatedStartCommand, isUacDeclined } from './elevatedShell';
 
 /** The part of IpcBridge this handler group may use. */
@@ -152,9 +154,16 @@ export function registerGeneralHandlers(bridge: GeneralHost): void {
 
   bridge.registerHandler(
     IPC_CHANNELS.DIALOG_OPEN_FILE,
-    async (_event, options?: { title?: string; filters?: { name: string; extensions: string[] }[] }) => {
+    async (_event, options?: { title?: string; defaultPath?: string; filters?: { name: string; extensions: string[] }[] }) => {
+      const defaultPath = await resolveOpenDialogDefaultPath(options?.defaultPath, os.homedir(), (p) =>
+        fs.stat(p).then(
+          () => true,
+          () => false
+        )
+      );
       const result = await electronDialog.showOpenDialog({
         title: options?.title,
+        defaultPath,
         filters: options?.filters,
         properties: ['openFile'],
       });
