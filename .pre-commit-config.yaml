@@ -1,5 +1,7 @@
-# Run `pre-commit install` once, and `pre-commit run --all-files` before pushing.
-# CI runs the same hooks (see .github/workflows/security.yml).
+# Fast local hooks (detect-secrets, docs-lint, YAML/JSON/conflict/size checks) run on commit/push.
+# Heavy full-repo checks (tsc, eslint, vitest, semgrep, npm-audit, trivy) are on `stages: [manual]`
+# so `git push` stays fast while CI runs them on every PR (.github/workflows/ci.yml, security.yml).
+# Run all heavy checks locally on demand with: `pre-commit run --hook-stage manual --all-files`.
 exclude: ^(node_modules|dist|dist-electron|release|coverage)/
 
 repos:
@@ -20,6 +22,7 @@ repos:
         entry: npm run typecheck
         pass_filenames: false
         files: \.(ts|tsx)$
+        stages: [manual]
 
       - id: eslint
         name: eslint (incl. eslint-plugin-security)
@@ -27,6 +30,7 @@ repos:
         entry: npm run lint
         pass_filenames: false
         files: \.(ts|tsx|cjs|js)$
+        stages: [manual]
 
       - id: docs-lint
         name: docs style lint (docs/user-guide)
@@ -41,6 +45,7 @@ repos:
         entry: npm test
         pass_filenames: false
         files: ^(src|tests)/.*\.(ts|tsx)$
+        stages: [manual]
 
       # --- SAST ---
       # Rules are VENDORED under .semgrep/rules/ so the scan is offline and never uploads
@@ -54,6 +59,7 @@ repos:
         entry: semgrep scan --config .semgrep/rules/ --error --quiet --metrics=off --disable-version-check src scripts
         pass_filenames: false
         files: ^(src|scripts)/
+        stages: [manual]
 
       # --- Dependencies ---
       - id: npm-audit
@@ -62,6 +68,7 @@ repos:
         entry: node scripts/npm-audit-gate.mjs
         pass_filenames: false
         files: ^(package(-lock)?\.json|scripts/npm-audit-gate\.mjs)$
+        stages: [manual]
 
       - id: trivy
         name: trivy fs (HIGH/CRITICAL, incl. dev deps)
@@ -69,6 +76,7 @@ repos:
         entry: trivy fs --exit-code 1 --severity HIGH,CRITICAL --ignore-unfixed --include-dev-deps --skip-dirs node_modules,dist,dist-electron,release .
         pass_filenames: false
         files: (package(-lock)?\.json|\.ya?ml)$
+        stages: [manual]
 
   - repo: https://github.com/pre-commit/pre-commit-hooks
     rev: v4.6.0
