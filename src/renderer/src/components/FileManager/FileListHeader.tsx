@@ -29,7 +29,9 @@ interface SortHeaderProps {
   sortDir: SortDir;
   onToggleSort: (key: SortKey) => void;
   className?: string;
+  containerClassName?: string;
   title?: string;
+  children?: React.ReactNode;
 }
 
 const SortHeader: React.FC<SortHeaderProps> = ({
@@ -39,12 +41,14 @@ const SortHeader: React.FC<SortHeaderProps> = ({
   sortDir,
   onToggleSort,
   className,
+  containerClassName,
   title,
+  children,
 }) => (
   <div
     role="columnheader"
     aria-sort={sortKey === sortKeyName ? (sortDir === 'asc' ? 'ascending' : 'descending') : 'none'}
-    className="min-w-0"
+    className={classNames('relative min-w-0', containerClassName)}
   >
     <button
       type="button"
@@ -63,6 +67,7 @@ const SortHeader: React.FC<SortHeaderProps> = ({
         </span>
       )}
     </button>
+    {children}
   </div>
 );
 
@@ -201,8 +206,15 @@ export const FileListHeader: React.FC<FileListHeaderProps> = ({
       style={{ gridTemplateColumns: 'var(--file-list-cols)' }}
       className="grid items-center gap-2 border-b border-divider bg-app-surface py-0 pl-3 pr-[18px]"
     >
-      <div className="relative flex items-center gap-2 min-w-0">
-        <SortHeader label="Name" sortKeyName="name" sortKey={sortKey} sortDir={sortDir} onToggleSort={onToggleSort} />
+      <SortHeader
+        label="Name"
+        sortKeyName="name"
+        sortKey={sortKey}
+        sortDir={sortDir}
+        onToggleSort={onToggleSort}
+        containerClassName="flex items-center gap-2"
+        className="w-auto"
+      >
         {filterText?.trim() && (
           <span className="truncate rounded border border-sky-500/30 bg-sky-500/10 px-1.5 py-0.2 text-2xs font-medium text-sky-400">
             {filteredCount} of {totalCount}
@@ -219,16 +231,15 @@ export const FileListHeader: React.FC<FileListHeaderProps> = ({
           onWidthsChange={onColumnWidthsChange}
           onWidthsCommit={onColumnWidthsCommit}
         />
-      </div>
-      <div className="relative min-w-0">
-        <SortHeader
-          label="Size"
-          sortKeyName="size"
-          sortKey={sortKey}
-          sortDir={sortDir}
-          onToggleSort={onToggleSort}
-          className="justify-end"
-        />
+      </SortHeader>
+      <SortHeader
+        label="Size"
+        sortKeyName="size"
+        sortKey={sortKey}
+        sortDir={sortDir}
+        onToggleSort={onToggleSort}
+        className="justify-end"
+      >
         <ColumnResizeHandle
           divider="size-perms"
           label="Resize Size and Permissions columns"
@@ -240,16 +251,15 @@ export const FileListHeader: React.FC<FileListHeaderProps> = ({
           onWidthsChange={onColumnWidthsChange}
           onWidthsCommit={onColumnWidthsCommit}
         />
-      </div>
-      <div className="relative min-w-0">
-        <SortHeader
-          label="Perms"
-          title="Permissions"
-          sortKeyName="permissions"
-          sortKey={sortKey}
-          sortDir={sortDir}
-          onToggleSort={onToggleSort}
-        />
+      </SortHeader>
+      <SortHeader
+        label="Perms"
+        title="Permissions"
+        sortKeyName="permissions"
+        sortKey={sortKey}
+        sortDir={sortDir}
+        onToggleSort={onToggleSort}
+      >
         <ColumnResizeHandle
           divider="perms-modified"
           label="Resize Permissions and Modified columns"
@@ -261,7 +271,7 @@ export const FileListHeader: React.FC<FileListHeaderProps> = ({
           onWidthsChange={onColumnWidthsChange}
           onWidthsCommit={onColumnWidthsCommit}
         />
-      </div>
+      </SortHeader>
       <SortHeader label="Modified" sortKeyName="mtime" sortKey={sortKey} sortDir={sortDir} onToggleSort={onToggleSort} />
     </div>
   );

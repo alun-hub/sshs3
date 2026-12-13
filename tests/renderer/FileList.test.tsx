@@ -928,6 +928,10 @@ describe('FileList Component', () => {
       const grid = screen.getByRole('grid', { name: 'Files' });
       expect(grid.style.getPropertyValue('--file-list-cols')).toBe('minmax(120px, 1fr) 72px 52px 128px');
 
+      // Every direct child of the header row must be a columnheader (ARIA required-children)
+      const headerRow = within(grid).getAllByRole('row')[0];
+      expect(Array.from(headerRow.children).every((el) => el.getAttribute('role') === 'columnheader')).toBe(true);
+
       const divider = screen.getByRole('separator', { name: 'Resize Name and Size columns' });
       fireEvent.pointerDown(divider, { clientX: 300, pointerId: 1 });
       fireEvent.pointerMove(window, { clientX: 270 });
