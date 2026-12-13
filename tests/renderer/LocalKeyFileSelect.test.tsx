@@ -76,6 +76,34 @@ describe('key file list from ~/.ssh (#212)', () => {
     expect(screen.queryByLabelText('Keys found in ~/.ssh')).not.toBeInTheDocument();
   });
 
+  it('shows a key written as ~/.ssh/… as the chosen one in the list', async () => {
+    render(<SSHProfileForm initial={{ ...base, privateKeyPath: '~/.ssh/id_ed25519_sk' }} onSave={vi.fn()} onCancel={vi.fn()} />);
+    expect(await screen.findByLabelText('Keys found in ~/.ssh')).toHaveValue('/home/u/.ssh/id_ed25519_sk');
+  });
+
+  it('reads ~/.ssh again after a key is generated, so the new key replaces the hint', async () => {
+    const generated = '/home/u/.ssh/id_ed25519_sk';
+    window.multissh.listPublicKeys = vi
+      .fn()
+      .mockResolvedValueOnce([fileKey('ssh-ed25519', '/home/u/.ssh/id_ed25519')])
+      .mockResolvedValue([fileKey('ssh-ed25519', '/home/u/.ssh/id_ed25519'), fileKey('sk-ssh-ed25519@openssh.com', generated)]) as any;
+    window.multissh.fido2GenerateKey = vi.fn().mockResolvedValue({
+      publicKey: 'sk-ssh-ed25519@openssh.com AAAA',
+      privateKeyPath: generated,
+      publicKeyPath: `${generated}.pub`,
+    }) as any;
+    render(<SSHProfileForm initial={base} onSave={vi.fn()} onCancel={vi.fn()} />);
+    expect(await screen.findByText(/ordinary SSH keys/)).toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole('button', { name: /Generate a new key on this security key/i }));
+    const resident = screen.getByLabelText(/Resident \(discoverable\) — no file needed/i) as HTMLInputElement;
+    if (resident.checked) fireEvent.click(resident);
+    fireEvent.click(screen.getByRole('button', { name: /^Generate Key$/i }));
+
+    expect(await screen.findByLabelText('Keys found in ~/.ssh')).toHaveValue(generated);
+    expect(screen.queryByText(/ordinary SSH keys/)).not.toBeInTheDocument();
+  });
+
   it('shows no list when ~/.ssh has no key files', async () => {
     window.multissh.listPublicKeys = vi.fn().mockResolvedValue([]) as any;
     render(<SSHProfileForm initial={base} onSave={vi.fn()} onCancel={vi.fn()} />);

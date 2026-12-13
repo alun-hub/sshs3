@@ -1,12 +1,15 @@
 import React, { useEffect, useId, useState } from 'react';
 import type { LocalPublicKey } from '@shared/types/ssh';
-import { keyFileChoices, type KeyFileKind } from '../../lib/keyFileChoices';
+import { keyFileChoices, sameKeyFile, type KeyFileKind } from '../../lib/keyFileChoices';
+import { IS_WINDOWS } from '../../lib/platform';
 
 interface LocalKeyFileSelectProps {
   kind: KeyFileKind;
   /** The key file now in the field; the list shows it as chosen when it is one of the files found. */
   value: string | undefined;
   onChoose: (path: string) => void;
+  /** Changing it reads ~/.ssh again, e.g. after a new key was generated there. */
+  refreshKey?: string;
 }
 
 /**
@@ -14,7 +17,7 @@ interface LocalKeyFileSelectProps {
  * picked without browsing (#212). Shows nothing until keys are found; for a FIDO2 field it explains when
  * ~/.ssh only holds ordinary keys, which cannot be used with a security key.
  */
-export const LocalKeyFileSelect: React.FC<LocalKeyFileSelectProps> = ({ kind, value, onChoose }) => {
+export const LocalKeyFileSelect: React.FC<LocalKeyFileSelectProps> = ({ kind, value, onChoose, refreshKey }) => {
   const [keys, setKeys] = useState<LocalPublicKey[]>([]);
   const selectId = useId();
 
@@ -32,7 +35,7 @@ export const LocalKeyFileSelect: React.FC<LocalKeyFileSelectProps> = ({ kind, va
     return () => {
       cancelled = true;
     };
-  }, []);
+  }, [refreshKey]);
 
   const { choices, otherKinds } = keyFileChoices(keys, kind);
 
@@ -48,7 +51,7 @@ export const LocalKeyFileSelect: React.FC<LocalKeyFileSelectProps> = ({ kind, va
     return null;
   }
 
-  const selected = choices.some((c) => c.path === value) ? value : '';
+  const selected = choices.find((c) => sameKeyFile(value, c.path, IS_WINDOWS))?.path ?? '';
 
   return (
     <div className="flex flex-col gap-1 text-txt-secondary">

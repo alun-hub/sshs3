@@ -22,15 +22,16 @@ function fileName(p: string): string {
 }
 
 /**
- * The key files the profile form can offer from `listPublicKeys`: only keys read from a `.pub` file that
- * has its private key beside it, split by whether they are security-key (`sk-`) keys. One entry per file,
- * sorted by name.
+ * The key files the profile form can offer from `listPublicKeys`: only keys with a private key file beside
+ * their `.pub` file, split by whether they are security-key (`sk-`) keys. The source is not checked: when the
+ * same key is also loaded in an agent, `dedupeKeys` marks it `fido2`/`smartcard` but keeps the file path.
+ * One entry per file, sorted by name.
  */
 export function keyFileChoices(keys: readonly LocalPublicKey[], kind: KeyFileKind): KeyFileChoices {
   const byPath = new Map<string, KeyFileChoice>();
   let otherKinds = 0;
   for (const k of keys) {
-    if (k.source !== 'file' || !k.privateKeyPath) continue;
+    if (!k.privateKeyPath) continue;
     const isSk = k.type.startsWith('sk-');
     if (isSk !== (kind === 'fido2')) {
       otherKinds++;
@@ -42,4 +43,21 @@ export function keyFileChoices(keys: readonly LocalPublicKey[], kind: KeyFileKin
   }
   const choices = [...byPath.values()].sort((a, b) => a.label.localeCompare(b.label));
   return { choices, otherKinds };
+}
+
+function normalizeKeyPath(p: string, caseInsensitive: boolean): string {
+  const slashes = p.trim().replace(/\\/g, '/');
+  return caseInsensitive ? slashes.toLowerCase() : slashes;
+}
+
+/**
+ * Whether the key field names this listed file. The field may hold `~/.ssh/…` or use `/` on Windows, while the
+ * list has the absolute path from main; Windows paths are compared without regard to case.
+ */
+export function sameKeyFile(fieldValue: string | undefined, filePath: string, caseInsensitive: boolean): boolean {
+  if (!fieldValue?.trim()) return false;
+  const value = normalizeKeyPath(fieldValue, caseInsensitive);
+  const file = normalizeKeyPath(filePath, caseInsensitive);
+  if (value === file) return true;
+  return value.startsWith('~/') && file.endsWith(value.slice(1));
 }

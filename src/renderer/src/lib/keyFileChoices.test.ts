@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest';
 import type { LocalPublicKey } from '@shared/types/ssh';
-import { keyFileChoices } from './keyFileChoices';
+import { keyFileChoices, sameKeyFile } from './keyFileChoices';
 
 const key = (over: Partial<LocalPublicKey>): LocalPublicKey => ({
   id: over.fingerprint ?? 'SHA256:x',
@@ -35,9 +35,30 @@ describe('keyFileChoices', () => {
     expect(otherKinds).toBe(2);
   });
 
+  it('keeps a key file that is also loaded in an agent, which marks it fido2 (#216 review)', () => {
+    const inAgent = key({ type: 'sk-ssh-ed25519@openssh.com', source: 'fido2', privateKeyPath: '/home/u/.ssh/id_ed25519_sk' });
+    expect(keyFileChoices([inAgent], 'fido2').choices.map((c) => c.path)).toEqual(['/home/u/.ssh/id_ed25519_sk']);
+  });
+
   it('skips keys without a private key file, agent keys and duplicates', () => {
     const dup = key({ type: 'ssh-ed25519', privateKeyPath: '/k/a', fingerprint: 'SHA256:a' });
     expect(keyFileChoices([dup, { ...dup }], 'privateKey').choices).toHaveLength(1);
     expect(keyFileChoices([keys[3], keys[4]], 'fido2')).toEqual({ choices: [], otherKinds: 0 });
+  });
+});
+
+describe('sameKeyFile', () => {
+  it('matches the same path, a ~ path under the home folder, and either separator', () => {
+    expect(sameKeyFile('/home/u/.ssh/id_ed25519_sk', '/home/u/.ssh/id_ed25519_sk', false)).toBe(true);
+    expect(sameKeyFile('~/.ssh/id_ed25519_sk', '/home/u/.ssh/id_ed25519_sk', false)).toBe(true);
+    expect(sameKeyFile('~\\.ssh\\id_ed25519_sk', 'C:\\Users\\u\\.ssh\\id_ed25519_sk', true)).toBe(true);
+    expect(sameKeyFile('C:/Users/U/.ssh/ID_ED25519_SK', 'C:\\Users\\u\\.ssh\\id_ed25519_sk', true)).toBe(true);
+  });
+
+  it('does not match another file, another case outside Windows, or an empty field', () => {
+    expect(sameKeyFile('~/.ssh/id_ed25519', '/home/u/.ssh/id_ed25519_sk', false)).toBe(false);
+    expect(sameKeyFile('~/.ssh/ID_ED25519_SK', '/home/u/.ssh/id_ed25519_sk', false)).toBe(false);
+    expect(sameKeyFile('', '/home/u/.ssh/id_ed25519_sk', false)).toBe(false);
+    expect(sameKeyFile(undefined, '/home/u/.ssh/id_ed25519_sk', false)).toBe(false);
   });
 });
