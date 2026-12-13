@@ -15,6 +15,7 @@ import type { StorageConnectConfig } from '@shared/types/ipc';
 import type { SSHAuthType, SSHConnectionConfig, DetectedSmartcardLib } from '@shared/types/ssh';
 import type { SFTPConfig, S3Config, S3AuthMode, S3SsoConfig } from '@shared/types/storage';
 import { AwsSsoSignInPanel } from '../AwsSsoSignInPanel';
+import { keyFileDialogOptions } from '../../lib/keyFileDialog';
 
 export interface SyncTargetDraft {
   type: 'sftp' | 's3';
@@ -276,7 +277,8 @@ export const SyncTargetForm: React.FC<SyncTargetFormProps> = ({ draft, onChange,
   };
 
   const browseFor = async (key: 'privateKeyPath' | 'pkcs11LibPath' | 'agentPath') => {
-    const path = await window.multissh?.dialogOpenFile?.({ title: 'Choose File' });
+    const options = key === 'privateKeyPath' ? keyFileDialogOptions('Choose File', draft.privateKeyPath) : { title: 'Choose File' };
+    const path = await window.multissh?.dialogOpenFile?.(options);
     if (path) set(key, path);
   };
 

@@ -27,6 +27,7 @@ import { Fido2AuthSection } from './Fido2AuthSection';
 import { AdvancedSshOptions } from './AdvancedSshOptions';
 import { SshProfileSectionNav } from './SshProfileSectionNav';
 import { SshProxySection } from './SshProxySection';
+import { keyFileDialogOptions } from '../../lib/keyFileDialog';
 
 interface SSHProfileFormProps {
   initial?: SSHConnectionConfig;
@@ -184,7 +185,9 @@ export const SSHProfileForm: React.FC<SSHProfileFormProps> = ({
   };
 
   const browseFor = async (key: 'privateKeyPath' | 'pkcs11LibPath' | 'agentPath') => {
-    const path = await window.multissh.dialogOpenFile({ title: 'Choose File' });
+    // Key files start in ~/.ssh (or at the key already chosen) instead of the system default folder (#212).
+    const options = key === 'privateKeyPath' ? keyFileDialogOptions('Choose File', config.privateKeyPath) : { title: 'Choose File' };
+    const path = await window.multissh.dialogOpenFile(options);
     if (path) update(key, path);
   };
 

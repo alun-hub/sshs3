@@ -1148,7 +1148,7 @@ export const api: MultiSSHApi = {
   x11StopServer: (): Promise<{ success: boolean }> =>
     ipcRenderer.invoke(IPC_CHANNELS.X11_STOP_SERVER),
 
-  dialogOpenFile: (options?: { title?: string; filters?: { name: string; extensions: string[] }[] }): Promise<string | null> =>
+  dialogOpenFile: (options?: { title?: string; defaultPath?: string; fallbackPath?: string; showHiddenFiles?: boolean; filters?: { name: string; extensions: string[] }[] }): Promise<string | null> =>
     ipcRenderer.invoke(IPC_CHANNELS.DIALOG_OPEN_FILE, options),
 
   dialogSaveFile: (options?: { title?: string; defaultPath?: string; filters?: { name: string; extensions: string[] }[] }): Promise<string | null> =>

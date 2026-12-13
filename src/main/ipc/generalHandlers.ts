@@ -1,3 +1,4 @@
+import fs from 'node:fs/promises';
 import os from 'node:os';
 import { execFile } from 'node:child_process';
 import { promisify } from 'node:util';
@@ -7,6 +8,7 @@ import { isEncryptionAvailable } from '../crypto/SecretFieldCrypto';
 import { XServerManager } from '../x11/XServerManager';
 import { IPC_CHANNELS } from '../../shared/types/ipc';
 import type { IpcBridge } from '../IpcBridge';
+import { resolveOpenDialogDefaultPath } from './ipcHelpers';
 import { elevatedShellExecutable, elevatedStartCommand, isUacDeclined } from './elevatedShell';
 
 /** The part of IpcBridge this handler group may use. */
@@ -152,11 +154,30 @@ export function registerGeneralHandlers(bridge: GeneralHost): void {
 
   bridge.registerHandler(
     IPC_CHANNELS.DIALOG_OPEN_FILE,
-    async (_event, options?: { title?: string; filters?: { name: string; extensions: string[] }[] }) => {
+    async (
+      _event,
+      options?: {
+        title?: string;
+        defaultPath?: string;
+        fallbackPath?: string;
+        showHiddenFiles?: boolean;
+        filters?: { name: string; extensions: string[] }[];
+      }
+    ) => {
+      const exists = (p: string) =>
+        fs.stat(p).then(
+          () => true,
+          () => false
+        );
+      const resolveStart = (p: unknown) => resolveOpenDialogDefaultPath(p, os.homedir(), exists);
+      const defaultPath = (await resolveStart(options?.defaultPath)) ?? (await resolveStart(options?.fallbackPath));
+      const properties: Array<'openFile' | 'showHiddenFiles'> = ['openFile'];
+      if (options?.showHiddenFiles === true) properties.push('showHiddenFiles');
       const result = await electronDialog.showOpenDialog({
         title: options?.title,
+        defaultPath,
         filters: options?.filters,
-        properties: ['openFile'],
+        properties,
       });
       if (result.canceled || result.filePaths.length === 0) {
         return null;
