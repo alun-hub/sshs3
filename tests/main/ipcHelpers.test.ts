@@ -207,39 +207,76 @@ describe('assertOptionalNumber', () => {
 });
 
 describe('resolveOpenDialogDefaultPath', () => {
-  const home = path.join(path.sep, 'home', 'usti');
-  const sshDir = path.join(home, '.ssh');
-  const existing = new Set([home, sshDir, path.join(sshDir, 'id_ed25519_sk')]);
-  const exists = async (p: string) => existing.has(p);
+  describe('on Linux and macOS', () => {
+    const p = path.posix;
+    const home = '/home/user';
+    const sshDir = '/home/user/.ssh';
+    const existing = new Set([home, sshDir, '/home/user/.ssh/id_ed25519_sk']);
+    const exists = async (x: string) => existing.has(x);
+    const resolve = (raw: unknown) => resolveOpenDialogDefaultPath(raw, home, exists, p);
 
-  it('expands ~ and returns an existing folder or file as it is', async () => {
-    expect(await resolveOpenDialogDefaultPath('~/.ssh', home, exists)).toBe(sshDir);
-    expect(await resolveOpenDialogDefaultPath('~\\.ssh', home, exists)).toBe(sshDir);
-    expect(await resolveOpenDialogDefaultPath('~/.ssh/id_ed25519_sk', home, exists)).toBe(
-      path.join(sshDir, 'id_ed25519_sk')
-    );
+    it('expands ~ and returns an existing folder or file as it is', async () => {
+      expect(await resolve('~/.ssh')).toBe(sshDir);
+      expect(await resolve('~')).toBe(home);
+      expect(await resolve('~/.ssh/id_ed25519_sk')).toBe('/home/user/.ssh/id_ed25519_sk');
+      expect(await resolve('/home/user/.ssh/../.ssh/id_ed25519_sk')).toBe('/home/user/.ssh/id_ed25519_sk');
+    });
+
+    it('falls back to the folder when the file is gone', async () => {
+      expect(await resolve('~/.ssh/deleted_key')).toBe(sshDir);
+    });
+
+    it('gives no start path when neither the path nor its folder exists, or the value is not a path', async () => {
+      expect(await resolve('~/nowhere/key')).toBeUndefined();
+      for (const bad of [undefined, null, 5, {}, '', '   ', 'x'.repeat(5000)]) {
+        expect(await resolve(bad)).toBeUndefined();
+      }
+    });
   });
 
-  it('falls back to the folder when the file is gone', async () => {
-    expect(await resolveOpenDialogDefaultPath('~/.ssh/deleted_key', home, exists)).toBe(sshDir);
+  describe('on Windows', () => {
+    const p = path.win32;
+    const home = 'C:\\Users\\user';
+    const sshDir = 'C:\\Users\\user\\.ssh';
+    const existing = new Set([home, sshDir, 'C:\\Users\\user\\.ssh\\id_ed25519_sk']);
+    const exists = async (x: string) => existing.has(x);
+    const resolve = (raw: unknown) => resolveOpenDialogDefaultPath(raw, home, exists, p);
+
+    it('expands ~ with either separator', async () => {
+      expect(await resolve('~/.ssh')).toBe(sshDir);
+      expect(await resolve('~\\.ssh\\id_ed25519_sk')).toBe('C:\\Users\\user\\.ssh\\id_ed25519_sk');
+    });
+
+    it('turns forward slashes into backslashes, which the Windows dialog needs', async () => {
+      expect(await resolve('C:/Users/user/.ssh/id_ed25519_sk')).toBe('C:\\Users\\user\\.ssh\\id_ed25519_sk');
+      expect(await resolve('C:/Users/user/.ssh/gone')).toBe(sshDir);
+    });
+
+    it('gives no start path for a path without a drive letter, such as one synced from Linux', async () => {
+      const seen: string[] = [];
+      const record = async (x: string) => {
+        seen.push(x);
+        return true;
+      };
+      for (const bad of ['/home/alun/.ssh/id_ed25519', '\\Users\\user\\.ssh', 'C:relative\\key']) {
+        expect(await resolveOpenDialogDefaultPath(bad, home, record, p)).toBeUndefined();
+      }
+      expect(seen).toEqual([]);
+    });
   });
 
   it('never looks up a network, device or relative path', async () => {
     const seen: string[] = [];
-    const record = async (p: string) => {
-      seen.push(p);
+    const record = async (x: string) => {
+      seen.push(x);
       return true;
     };
-    for (const bad of ['\\\\attacker\\share\\key', '//attacker/share/key', '\\\\?\\C:\\key', 'id_ed25519', '.ssh/key']) {
-      expect(await resolveOpenDialogDefaultPath(bad, home, record)).toBeUndefined();
+    const bad = ['\\\\attacker\\share\\key', '//attacker/share/key', '\\\\?\\C:\\key', '\\\\.\\pipe\\x', 'id_ed25519', '.ssh/key'];
+    for (const api of [path.posix, path.win32]) {
+      for (const raw of bad) {
+        expect(await resolveOpenDialogDefaultPath(raw, api === path.win32 ? 'C:\\Users\\user' : '/home/user', record, api)).toBeUndefined();
+      }
     }
     expect(seen).toEqual([]);
-  });
-
-  it('gives no start path when neither the path nor its folder exists, or the value is not a path', async () => {
-    expect(await resolveOpenDialogDefaultPath('~/nowhere/key', home, exists)).toBeUndefined();
-    for (const bad of [undefined, null, 5, {}, '', '   ', 'x'.repeat(5000)]) {
-      expect(await resolveOpenDialogDefaultPath(bad, home, exists)).toBeUndefined();
-    }
   });
 });

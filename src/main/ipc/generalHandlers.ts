@@ -154,18 +154,30 @@ export function registerGeneralHandlers(bridge: GeneralHost): void {
 
   bridge.registerHandler(
     IPC_CHANNELS.DIALOG_OPEN_FILE,
-    async (_event, options?: { title?: string; defaultPath?: string; filters?: { name: string; extensions: string[] }[] }) => {
-      const defaultPath = await resolveOpenDialogDefaultPath(options?.defaultPath, os.homedir(), (p) =>
+    async (
+      _event,
+      options?: {
+        title?: string;
+        defaultPath?: string;
+        fallbackPath?: string;
+        showHiddenFiles?: boolean;
+        filters?: { name: string; extensions: string[] }[];
+      }
+    ) => {
+      const exists = (p: string) =>
         fs.stat(p).then(
           () => true,
           () => false
-        )
-      );
+        );
+      const resolveStart = (p: unknown) => resolveOpenDialogDefaultPath(p, os.homedir(), exists);
+      const defaultPath = (await resolveStart(options?.defaultPath)) ?? (await resolveStart(options?.fallbackPath));
+      const properties: Array<'openFile' | 'showHiddenFiles'> = ['openFile'];
+      if (options?.showHiddenFiles === true) properties.push('showHiddenFiles');
       const result = await electronDialog.showOpenDialog({
         title: options?.title,
         defaultPath,
         filters: options?.filters,
-        properties: ['openFile'],
+        properties,
       });
       if (result.canceled || result.filePaths.length === 0) {
         return null;

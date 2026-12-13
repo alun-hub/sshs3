@@ -91,26 +91,33 @@ const MAX_DIALOG_PATH_LENGTH = 4096;
 
 /**
  * Where an open-file dialog should start, from the path the renderer suggests (e.g. `~/.ssh` or the
- * key already in a field). A leading `~` is expanded to `homeDir`. The path itself is used when it
- * exists, otherwise its folder; when neither exists the result is undefined, so the dialog falls
- * back to the system default instead of failing (Windows otherwise opens Downloads, #212).
+ * key already in a field). A leading `~` is expanded to `homeDir` and separators are normalized (Windows
+ * dialogs ignore a folder written with `/`). The path itself is used when it exists, otherwise its folder;
+ * when neither exists the result is undefined, so the caller can try a fallback or let the dialog use the
+ * system default (Windows otherwise opens Downloads, #212). `pathApi` is only for tests of the other platform.
  */
 export async function resolveOpenDialogDefaultPath(
   raw: unknown,
   homeDir: string,
-  exists: (p: string) => Promise<boolean>
+  exists: (p: string) => Promise<boolean>,
+  pathApi: path.PlatformPath = path
 ): Promise<string | undefined> {
   if (typeof raw !== 'string') return undefined;
   const trimmed = raw.trim();
   if (!trimmed || trimmed.length > MAX_DIALOG_PATH_LENGTH) return undefined;
-  let expanded = trimmed;
-  if (trimmed === '~') expanded = homeDir;
-  else if (trimmed.startsWith('~/') || trimmed.startsWith('~\\')) expanded = path.join(homeDir, trimmed.slice(2));
   // Never stat a network or device path (`\\host\share`, `//host`, `\\?\…`): on Windows that alone
   // contacts the host and can hand it the user's NTLM credentials, and the path may come from a synced profile.
-  if (/^[\\/]{2}/.test(expanded) || !path.isAbsolute(expanded)) return undefined;
+  if (/^[\\/]{2}/.test(trimmed)) return undefined;
+  let expanded = trimmed;
+  if (trimmed === '~') expanded = homeDir;
+  else if (trimmed.startsWith('~/') || trimmed.startsWith('~\\')) expanded = pathApi.join(homeDir, trimmed.slice(2));
+  expanded = pathApi.normalize(expanded);
+  if (/^[\\/]{2}/.test(expanded) || !pathApi.isAbsolute(expanded)) return undefined;
+  // On Windows a path without a drive letter (`\Users\…`, e.g. a profile synced from Linux) is relative to
+  // the current drive, and the dialog ignores it.
+  if (pathApi.sep === '\\' && !/^[A-Za-z]:\\/.test(expanded)) return undefined;
   if (await exists(expanded)) return expanded;
-  const dir = path.dirname(expanded);
+  const dir = pathApi.dirname(expanded);
   if (dir !== expanded && (await exists(dir))) return dir;
   return undefined;
 }

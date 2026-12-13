@@ -457,7 +457,7 @@ describe('SSHProfileForm', () => {
       render(<SSHProfileForm initial={base} onSave={vi.fn()} onCancel={vi.fn()} />);
       fireEvent.click(screen.getByRole('button', { name: 'Browse for security key file' }));
       await waitFor(() =>
-        expect(window.multissh.dialogOpenFile).toHaveBeenCalledWith(expect.objectContaining({ defaultPath: '~/.ssh' }))
+        expect(window.multissh.dialogOpenFile).toHaveBeenCalledWith(expect.objectContaining({ defaultPath: '~/.ssh', fallbackPath: '~/.ssh', showHiddenFiles: true }))
       );
     });
 
@@ -467,7 +467,7 @@ describe('SSHProfileForm', () => {
       fireEvent.click(screen.getByRole('button', { name: 'Browse for private key' }));
       await waitFor(() =>
         expect(window.multissh.dialogOpenFile).toHaveBeenCalledWith(
-          expect.objectContaining({ defaultPath: '~/.ssh/work_ed25519' })
+          expect.objectContaining({ defaultPath: '~/.ssh/work_ed25519', fallbackPath: '~/.ssh' })
         )
       );
     });
