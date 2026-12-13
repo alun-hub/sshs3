@@ -1038,6 +1038,7 @@ export const FilePane: React.FC<FilePaneProps> = ({
         }
       >
         <FileList
+          columnStorageKey={side}
           entries={visibleEntries}
           loading={loading}
           selectedPaths={selectedPaths}

@@ -1,6 +1,13 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { makeNameMatcher } from '../../lib/nameFilter';
 import { sortFileEntries, type FileSortDir as SortDir, type FileSortKey as SortKey } from '../../lib/fileSort';
+import {
+  formatFileListGridColumns,
+  loadFileListColumnWidths,
+  saveFileListColumnWidths,
+  type FileListColumnWidths,
+} from '../../lib/fileListColumns';
+import { FileListHeader } from './FileListHeader';
 import { useVirtualizer } from '@tanstack/react-virtual';
 import { File, FileArchive, FileCode, FileImage, FileText, Folder, GitBranch, Loader2, Search } from 'lucide-react';
 import type { FileEntry } from '@shared/types/storage';
@@ -41,6 +48,8 @@ interface FileListProps {
   cutPaths?: Set<string>;
   /** Invoked when the user presses Delete/Backspace with a selection and no rename/typeahead in progress. */
   onDeleteSelected?: () => void;
+  /** Optional persistence scope for column widths (e.g. 'left' / 'right'). */
+  columnStorageKey?: string;
 }
 
 function iconForEntry(entry: FileEntry) {
@@ -88,9 +97,15 @@ export const FileList: React.FC<FileListProps> = ({
   onPaste,
   cutPaths,
   onDeleteSelected,
+  columnStorageKey,
 }) => {
   const [sortKey, setSortKey] = useState<SortKey>('name');
   const [sortDir, setSortDir] = useState<SortDir>('asc');
+  const [columnWidths, setColumnWidths] = useState<FileListColumnWidths>(() => loadFileListColumnWidths(columnStorageKey));
+  const handleColumnWidthsCommit = useCallback(
+    (next: FileListColumnWidths) => saveFileListColumnWidths(next, columnStorageKey),
+    [columnStorageKey]
+  );
   const [lastClickedIndex, setLastClickedIndex] = useState<number | null>(null);
   const [focusedPath, setFocusedPath] = useState<string | null>(null);
   const [typeaheadText, setTypeaheadText] = useState('');
@@ -603,62 +618,26 @@ export const FileList: React.FC<FileListProps> = ({
     ]
   );
 
-  const SortHeader: React.FC<{ label: string; sortKeyName: SortKey; className?: string; title?: string }> = ({
-    label,
-    sortKeyName,
-    className,
-    title,
-  }) => (
-    <div
-      role="columnheader"
-      aria-sort={sortKey === sortKeyName ? (sortDir === 'asc' ? 'ascending' : 'descending') : 'none'}
-      className="min-w-0"
-    >
-      <button
-        type="button"
-        onClick={() => toggleSort(sortKeyName)}
-        title={title}
-        aria-label={title ? `${label} (${title.toLowerCase()})` : undefined}
-        className={classNames(
-          'flex min-h-6 w-full items-center gap-1 text-left text-2xs font-semibold uppercase tracking-wider text-txt-muted hover:text-txt-primary transition-colors min-w-0',
-          className
-        )}
-      >
-        <span className="truncate">{label}</span>
-        {sortKey === sortKeyName && (
-          <span aria-hidden="true" className="text-sky-400 font-bold shrink-0">
-            {sortDir === 'asc' ? '▲' : '▼'}
-          </span>
-        )}
-      </button>
-    </div>
-  );
-
   return (
     <div
       role="grid"
       aria-label="Files"
       aria-multiselectable="true"
       aria-rowcount={sorted.length + 1}
+      style={{ '--file-list-cols': formatFileListGridColumns(columnWidths) } as React.CSSProperties}
       className="relative flex h-full flex-col overflow-hidden bg-app-card"
     >
-      <div
-        role="row"
-        aria-rowindex={1}
-        className="grid grid-cols-[minmax(120px,1fr)_72px_52px_128px] items-center gap-2 border-b border-divider bg-app-surface py-0 pl-3 pr-[18px]"
-      >
-        <div className="flex items-center gap-2 min-w-0">
-          <SortHeader label="Name" sortKeyName="name" />
-          {filterText?.trim() && (
-            <span className="truncate rounded border border-sky-500/30 bg-sky-500/10 px-1.5 py-0.2 text-2xs font-medium text-sky-400">
-              {sorted.length} of {entries.length}
-            </span>
-          )}
-        </div>
-        <SortHeader label="Size" sortKeyName="size" className="justify-end" />
-        <SortHeader label="Perms" title="Permissions" sortKeyName="permissions" />
-        <SortHeader label="Modified" sortKeyName="mtime" />
-      </div>
+      <FileListHeader
+        sortKey={sortKey}
+        sortDir={sortDir}
+        onToggleSort={toggleSort}
+        filterText={filterText}
+        filteredCount={sorted.length}
+        totalCount={entries.length}
+        columnWidths={columnWidths}
+        onColumnWidthsChange={setColumnWidths}
+        onColumnWidthsCommit={handleColumnWidthsCommit}
+      />
       <div
         ref={containerRef}
         tabIndex={0}
@@ -821,9 +800,10 @@ export const FileList: React.FC<FileListProps> = ({
                     width: '100%',
                     height: `${virtualRow.size}px`,
                     transform: `translateY(${virtualRow.start}px)`,
+                    gridTemplateColumns: 'var(--file-list-cols)',
                   }}
                   className={classNames(
-                    'grid cursor-default grid-cols-[minmax(120px,1fr)_72px_52px_128px] items-center gap-2 border-b border-divider/60 px-3 text-sm select-none transition-colors outline-none',
+                    'grid cursor-default items-center gap-2 border-b border-divider/60 px-3 text-sm select-none transition-colors outline-none',
                     selected
                       ? 'bg-sky-500/15 text-txt-primary font-medium [&>span]:text-txt-secondary'
                       : 'text-txt-primary hover:bg-app-surface-hover',
