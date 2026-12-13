@@ -437,4 +437,39 @@ describe('SSHProfileForm', () => {
       expect('system' in onSave.mock.calls[0][0] && onSave.mock.calls[0][0].system !== undefined).toBe(false);
     });
   });
+
+  describe('key file browse button (#212)', () => {
+    const base: SSHConnectionConfig = {
+      id: 'test-browse',
+      name: 'Key Host',
+      host: 'key.example.com',
+      port: 22,
+      username: 'admin',
+      authType: 'fido2',
+      fido2Resident: false,
+    };
+
+    beforeEach(() => {
+      window.multissh.dialogOpenFile = vi.fn().mockResolvedValue(null) as any;
+    });
+
+    it('opens the dialog in ~/.ssh for a security key file when no key is set yet', async () => {
+      render(<SSHProfileForm initial={base} onSave={vi.fn()} onCancel={vi.fn()} />);
+      fireEvent.click(screen.getByRole('button', { name: 'Browse for security key file' }));
+      await waitFor(() =>
+        expect(window.multissh.dialogOpenFile).toHaveBeenCalledWith(expect.objectContaining({ defaultPath: '~/.ssh' }))
+      );
+    });
+
+    it('opens the dialog at the key already in the field for a private key', async () => {
+      const initial: SSHConnectionConfig = { ...base, authType: 'privateKey', privateKeyPath: '~/.ssh/work_ed25519' };
+      render(<SSHProfileForm initial={initial} onSave={vi.fn()} onCancel={vi.fn()} />);
+      fireEvent.click(screen.getByRole('button', { name: 'Browse for private key' }));
+      await waitFor(() =>
+        expect(window.multissh.dialogOpenFile).toHaveBeenCalledWith(
+          expect.objectContaining({ defaultPath: '~/.ssh/work_ed25519' })
+        )
+      );
+    });
+  });
 });

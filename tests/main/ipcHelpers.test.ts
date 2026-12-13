@@ -1,3 +1,4 @@
+import path from 'node:path';
 import { describe, it, expect, afterEach } from 'vitest';
 import {
   assertOptionalNumber,
@@ -8,6 +9,7 @@ import {
   paneTreeHasAuthType,
   parseK8sProfile,
   resolveDirSyncTargetRoot,
+  resolveOpenDialogDefaultPath,
   sessionUsesAuthType,
 } from '../../src/main/ipc/ipcHelpers';
 
@@ -200,6 +202,32 @@ describe('assertOptionalNumber', () => {
   it('rejects anything else, including NaN and Infinity', () => {
     for (const bad of ['5', NaN, Infinity, {}, true]) {
       expect(() => assertOptionalNumber('maxBytes', bad)).toThrow('Invalid argument: maxBytes');
+    }
+  });
+});
+
+describe('resolveOpenDialogDefaultPath', () => {
+  const home = path.join(path.sep, 'home', 'usti');
+  const sshDir = path.join(home, '.ssh');
+  const existing = new Set([home, sshDir, path.join(sshDir, 'id_ed25519_sk')]);
+  const exists = async (p: string) => existing.has(p);
+
+  it('expands ~ and returns an existing folder or file as it is', async () => {
+    expect(await resolveOpenDialogDefaultPath('~/.ssh', home, exists)).toBe(sshDir);
+    expect(await resolveOpenDialogDefaultPath('~\\.ssh', home, exists)).toBe(sshDir);
+    expect(await resolveOpenDialogDefaultPath('~/.ssh/id_ed25519_sk', home, exists)).toBe(
+      path.join(sshDir, 'id_ed25519_sk')
+    );
+  });
+
+  it('falls back to the folder when the file is gone', async () => {
+    expect(await resolveOpenDialogDefaultPath('~/.ssh/deleted_key', home, exists)).toBe(sshDir);
+  });
+
+  it('gives no start path when neither the path nor its folder exists, or the value is not a path', async () => {
+    expect(await resolveOpenDialogDefaultPath('~/nowhere/key', home, exists)).toBeUndefined();
+    for (const bad of [undefined, null, 5, {}, '', '   ', 'x'.repeat(5000)]) {
+      expect(await resolveOpenDialogDefaultPath(bad, home, exists)).toBeUndefined();
     }
   });
 });
