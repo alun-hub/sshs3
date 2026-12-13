@@ -15,7 +15,7 @@ const key = (over: Partial<LocalPublicKey>): LocalPublicKey => ({
 
 describe('keyFileChoices', () => {
   const keys = [
-    key({ type: 'ssh-ed25519', privateKeyPath: 'C:\\Users\\usti\\.ssh\\id_ed25519', comment: 'usti@pc' }),
+    key({ type: 'ssh-ed25519', privateKeyPath: 'C:\\Users\\user\\.ssh\\id_ed25519', comment: 'user@pc' }), // pragma: allowlist secret -- a file path, not a key
     key({ type: 'sk-ssh-ed25519@openssh.com', privateKeyPath: '/home/u/.ssh/id_ed25519_sk' }),
     key({ type: 'sk-ecdsa-sha2-nistp256@openssh.com', privateKeyPath: '/home/u/.ssh/id_ecdsa_sk' }),
     key({ type: 'ssh-rsa', privateKeyPath: undefined }),
@@ -31,7 +31,7 @@ describe('keyFileChoices', () => {
 
   it('offers only ordinary key files for a private key field, with Windows paths named by file', () => {
     const { choices, otherKinds } = keyFileChoices(keys, 'privateKey');
-    expect(choices).toEqual([{ path: 'C:\\Users\\usti\\.ssh\\id_ed25519', label: 'id_ed25519 (ssh-ed25519) · usti@pc' }]);
+    expect(choices).toEqual([{ path: 'C:\\Users\\user\\.ssh\\id_ed25519', label: 'id_ed25519 (ssh-ed25519) · user@pc' }]);
     expect(otherKinds).toBe(2);
   });
 
