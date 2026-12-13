@@ -5,6 +5,17 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.98.15] - 2026-12-13
+
+### Added
+- **Resizable file-list columns:** drag the dividers between **Name**, **Size**, **Perms**, and **Modified** (or resize with `Left`/`Right` arrow keys, double-click or `Enter` to reset); widths are saved independently per pane.
+- **Default local folder for SSH/SFTP profiles:** set an optional **Initial Local Folder** alongside **Initial SFTP Path (Remote)** under **Organization & Session** for personal profiles (supports `~` expansion, local-only and excluded from profile sync).
+- **Pick existing keys from `~/.ssh`:** the SSH Key and FIDO2 sections in the SSH profile form now list matching key files discovered in `~/.ssh`.
+
+### Fixed
+- **SSH key file browser start folder:** browsing for a private key or FIDO2 key file now opens in `~/.ssh` (or at the currently selected key) with hidden files shown instead of falling back to the OS Downloads folder.
+- **SSH profile section sidebar width:** widened the sidebar so **Organization & Session** no longer clips after `&` at lower resolutions.
+
 ## [0.98.14] - 2026-12-12
 
 ### Changed
