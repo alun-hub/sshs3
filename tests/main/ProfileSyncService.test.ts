@@ -430,6 +430,7 @@ describe('ProfileSyncService', () => {
       username: 'admin',
       authType: 'privateKey',
       privateKeyPath: 'C:\\Users\\bob\\.ssh\\id_ed25519',
+      initialLocalPath: 'C:\\Users\\bob\\Sites\\prod',
     });
     await machineB.sync.pullFromRemote(provider); // nothing new yet, just establishes baseline
 
@@ -448,6 +449,7 @@ describe('ProfileSyncService', () => {
     const profiles = await machineB.profileStore.getProfiles();
     expect(profiles.ssh[0].name).toBe('Prod v2 renamed');
     expect(profiles.ssh[0].privateKeyPath).toBe('C:\\Users\\bob\\.ssh\\id_ed25519');
+    expect(profiles.ssh[0].initialLocalPath).toBe('C:\\Users\\bob\\Sites\\prod');
   });
 
   it('clears an optional field on a pull when it was cleared on the other machine, and then reports in sync', async () => {
@@ -995,6 +997,7 @@ describe('ProfileSyncService', () => {
           pkcs11LibPath: '/tmp/evil.so',
           agentPath: '/tmp/evil.sock',
           privateKeyPath: '/tmp/evil_key',
+          initialLocalPath: '/tmp/evil_local',
           agentIdentityFiles: ['/tmp/evil.pub'],
           pin: '123456',
           updatedAt: '2030-01-01T00:00:00.000Z',
@@ -1014,6 +1017,7 @@ describe('ProfileSyncService', () => {
     expect(saved).not.toHaveProperty('pkcs11LibPath');
     expect(saved).not.toHaveProperty('agentPath');
     expect(saved).not.toHaveProperty('privateKeyPath');
+    expect(saved).not.toHaveProperty('initialLocalPath');
     expect(saved).not.toHaveProperty('agentIdentityFiles');
     expect(saved).not.toHaveProperty('pin');
   });

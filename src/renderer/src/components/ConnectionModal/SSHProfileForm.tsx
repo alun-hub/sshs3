@@ -90,6 +90,7 @@ export const SSHProfileForm: React.FC<SSHProfileFormProps> = ({
   const passwordHintId = `${hintBaseId}-password-hint`;
   const passphraseWarningId = `${hintBaseId}-passphrase-warning`;
   const proxyPasswordWarningId = `${hintBaseId}-proxy-password-warning`;
+  const localFolderInputId = `${hintBaseId}-local-folder`;
   const encryptionAvailable = useCredentialEncryptionAvailable(canEditSecret && !isTeamVault);
   const passwordHint = sshPasswordStorageHint({ canEditSecret, isTeamVault, encryptionAvailable });
   const plaintextWarning = plaintextCredentialWarning({ canEditSecret, isTeamVault, encryptionAvailable });
@@ -190,6 +191,14 @@ export const SSHProfileForm: React.FC<SSHProfileFormProps> = ({
     const options = key === 'privateKeyPath' ? keyFileDialogOptions('Choose File', config.privateKeyPath) : { title: 'Choose File' };
     const path = await window.multissh.dialogOpenFile(options);
     if (path) update(key, path);
+  };
+
+  const browseForLocalFolder = async () => {
+    const folder = await window.multissh.dialogOpenFolder?.({
+      title: 'Choose Default Local Folder',
+      defaultPath: config.initialLocalPath?.trim() || undefined,
+    });
+    if (folder) update('initialLocalPath', folder);
   };
 
   const isValid = config.name.trim() && hostIsValid(config) && usernameOk(config);
@@ -584,17 +593,44 @@ export const SSHProfileForm: React.FC<SSHProfileFormProps> = ({
               suggestions={systemSuggestions}
             />
             {!ssmShell && (
-              <label className="flex flex-col gap-1 text-txt-secondary">
-                Initial SFTP Path (optional)
-                <input
-                  autoComplete="off"
-                  spellCheck={false}
-                  value={config.initialPath ?? ''}
-                  onChange={(e) => update('initialPath', e.target.value)}
-                  className="rounded-lg border border-border-subtle bg-app-input px-2.5 py-1.5 text-sm text-txt-primary outline-none focus:border-sky-500 placeholder-txt-muted"
-                  placeholder="e.g. /var/www or /home/user"
-                />
-              </label>
+              <>
+                <label className="flex flex-col gap-1 text-txt-secondary">
+                  Initial SFTP Path (Remote, optional)
+                  <input
+                    autoComplete="off"
+                    spellCheck={false}
+                    value={config.initialPath ?? ''}
+                    onChange={(e) => update('initialPath', e.target.value)}
+                    className="rounded-lg border border-border-subtle bg-app-input px-2.5 py-1.5 text-sm text-txt-primary outline-none focus:border-sky-500 placeholder-txt-muted"
+                    placeholder="e.g. /var/www or /home/user"
+                  />
+                </label>
+                {!isTeamVault && (
+                  <div className="flex flex-col gap-1 text-txt-secondary">
+                    <label htmlFor={localFolderInputId}>Initial Local Folder (optional)</label>
+                    <div className="flex gap-1.5">
+                      <input
+                        id={localFolderInputId}
+                        autoComplete="off"
+                        spellCheck={false}
+                        value={config.initialLocalPath ?? ''}
+                        onChange={(e) => update('initialLocalPath', e.target.value)}
+                        className="flex-1 rounded-lg border border-border-subtle bg-app-input px-2.5 py-1.5 text-sm text-txt-primary outline-none focus:border-sky-500 placeholder-txt-muted"
+                        placeholder="e.g. /home/user/projects or C:\Users\user\Documents"
+                      />
+                      <button
+                        aria-label="Browse for local folder"
+                        type="button"
+                        onClick={() => void browseForLocalFolder()}
+                        className="rounded-lg border border-border-subtle px-2.5 text-txt-secondary hover:bg-app-surface-hover hover:text-txt-primary transition-colors"
+                        title="Browse for local folder"
+                      >
+                        <FolderOpen className="h-4 w-4" />
+                      </button>
+                    </div>
+                  </div>
+                )}
+              </>
             )}
             {/* Dotfiles Pool (opt-in, hidden unless enabled in Settings) */}
             {dotfilesPoolEnabled && !ssmShell && (

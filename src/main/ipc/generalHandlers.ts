@@ -188,9 +188,16 @@ export function registerGeneralHandlers(bridge: GeneralHost): void {
 
   bridge.registerHandler(
     IPC_CHANNELS.DIALOG_OPEN_FOLDER,
-    async (_event, options?: { title?: string }) => {
+    async (_event, options?: { title?: string; defaultPath?: string }) => {
+      const exists = (p: string) =>
+        fs.stat(p).then(
+          () => true,
+          () => false
+        );
+      const defaultPath = await resolveOpenDialogDefaultPath(options?.defaultPath, os.homedir(), exists);
       const result = await electronDialog.showOpenDialog({
         title: options?.title,
+        defaultPath,
         properties: ['openDirectory', 'createDirectory'],
       });
       if (result.canceled || result.filePaths.length === 0) {

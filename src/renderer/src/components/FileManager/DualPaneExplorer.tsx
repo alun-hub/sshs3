@@ -22,6 +22,7 @@ import { useDialogFocus } from '../../lib/useDialogFocus';
 import { createRendererLogger } from '../../lib/log';
 import { useNotice } from '../../lib/confirmContext';
 import { registerFileManager, type FileManagerSnapshot } from '../../lib/fileManagerState';
+import { profileInitialLocalPath, resolveInitialLocalPath } from '../../lib/initialLocalPath';
 const log = createRendererLogger('DualPaneExplorer');
 
 const DEFAULT_SOURCE: Record<PaneSide, PaneSource> = {
@@ -258,13 +259,16 @@ export const DualPaneExplorer: React.FC<DualPaneExplorerProps> = ({
           };
         };
 
-        const left = initialLocalPath
-          ? { source: { providerId: 'local', sourceType: 'local' as const, label: 'Local Disk' }, path: initialLocalPath }
+        const effectiveInitialLocalPath =
+          resolveInitialLocalPath(initialLocalPath, userHome || undefined) ??
+          profileInitialLocalPath(initialSSHConfig, userHome || undefined);
+        const left = effectiveInitialLocalPath
+          ? { source: { providerId: 'local', sourceType: 'local' as const, label: 'Local Disk' }, path: effectiveInitialLocalPath }
           : await restoreSide('left', session?.panes?.left);
         const right = await restoreSide('right', session?.panes?.right);
 
         if (mounted) {
-          if (initialLocalPath) {
+          if (effectiveInitialLocalPath) {
             autoConnectedLocalRef.current = true;
           }
           setPanes({ left, right });
@@ -402,11 +406,16 @@ export const DualPaneExplorer: React.FC<DualPaneExplorerProps> = ({
             initialPath = defaultHome;
           }
         }
+        const localFolder = profileInitialLocalPath(config, homeDir || undefined);
+        const otherSide: PaneSide = side === 'right' ? 'left' : 'right';
         setPanes((prev) => {
-          const next = {
+          const next: Record<PaneSide, PaneState> = {
             ...prev,
             [side]: { source: { providerId, sourceType: 'sftp' as const, label: config.name }, path: initialPath },
           };
+          if (localFolder && prev[otherSide].source.sourceType === 'local') {
+            next[otherSide] = { ...prev[otherSide], path: localFolder };
+          }
           persistPaneState(next);
           return next;
         });
@@ -419,7 +428,7 @@ export const DualPaneExplorer: React.FC<DualPaneExplorerProps> = ({
         setConnecting(false);
       }
     },
-    [connectionRequest, passwordPrompt, notice]
+    [connectionRequest, passwordPrompt, notice, homeDir]
   );
 
   const handlePasswordPromptSubmit = async (e: React.FormEvent) => {
@@ -552,15 +561,17 @@ export const DualPaneExplorer: React.FC<DualPaneExplorerProps> = ({
   useEffect(() => {
     if (initialLocalPath && ready && !autoConnectedLocalRef.current) {
       autoConnectedLocalRef.current = true;
+      const resolved = resolveInitialLocalPath(initialLocalPath, homeDir || undefined);
+      if (!resolved) return;
       setPanes((prev) => ({
         ...prev,
         left: {
           source: { providerId: 'local', sourceType: 'local', label: 'Local Disk' },
-          path: initialLocalPath,
+          path: resolved,
         },
       }));
     }
-  }, [initialLocalPath, ready]);
+  }, [initialLocalPath, ready, homeDir]);
 
   const handleOpenTerminal = useCallback(
     async (providerId: string, path: string) => {
@@ -671,7 +682,7 @@ export const DualPaneExplorer: React.FC<DualPaneExplorerProps> = ({
             side="left"
             source={panes.left.source}
             currentPath={panes.left.path}
-            initialSelectedPath={initialLocalPath ? initialSelectedPath : undefined}
+            initialSelectedPath={initialLocalPath && !initialSSHConfig ? initialSelectedPath : undefined}
             isActive={activeSide === 'left'}
             onFocus={handleLeftFocus}
             onPathChange={handleLeftPathChange}

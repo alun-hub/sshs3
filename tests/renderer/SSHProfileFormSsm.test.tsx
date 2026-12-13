@@ -31,6 +31,7 @@ describe('SSHProfileForm: which fields an SSM profile shows', () => {
     show(base({ ssm: undefined }));
     expect(has(/^Authentication$/)).toBe(true);
     expect(has(/Initial SFTP Path/)).toBe(true);
+    expect(has(/Initial Local Folder/)).toBe(true);
     expect(has(/Jump Host \/ ProxyJump/)).toBe(true);
     expect(screen.getByText(/Enable Outgoing Proxy/)).toBeInTheDocument();
     expect(has(/^Port$/)).toBe(true);
@@ -43,6 +44,7 @@ describe('SSHProfileForm: which fields an SSM profile shows', () => {
     expect(has(/^Port$/)).toBe(true);
     expect(screen.getByRole('tab', { name: 'Advanced' })).toBeInTheDocument();
     expect(has(/Initial SFTP Path/)).toBe(true); // the file manager works over SSH
+    expect(has(/Initial Local Folder/)).toBe(true);
     expect(has(/Jump Host \/ ProxyJump/)).toBe(false);
     expect(screen.queryByText(/Enable Outgoing Proxy/)).toBeNull();
   });
@@ -54,6 +56,7 @@ describe('SSHProfileForm: which fields an SSM profile shows', () => {
     expect(has(/^Port$/)).toBe(false);
     expect(has(/Username/)).toBe(false);
     expect(has(/Initial SFTP Path/)).toBe(false);
+    expect(has(/Initial Local Folder/)).toBe(false);
     expect(has(/Jump Host \/ ProxyJump/)).toBe(false);
     expect(screen.queryByRole('tab', { name: 'Advanced' })).toBeNull();
     expect(screen.getByLabelText(/Connect via AWS Systems Manager/)).toBeChecked();

@@ -173,4 +173,117 @@ describe('DualPaneExplorer SFTP default start path', () => {
     fireEvent.doubleClick(divider);
     expect(divider).toHaveAttribute('aria-valuenow', '50');
   });
+
+  it('opens the left local pane at initialLocalPath (with ~ expansion) alongside initialPath on the right (#213)', async () => {
+    const config: SSHConnectionConfig = {
+      id: 'test-profile-local',
+      name: 'Deploy Server',
+      host: 'deploy.example.com',
+      port: 22,
+      username: 'deploy',
+      authType: 'agent',
+      initialPath: '/var/www/site',
+      initialLocalPath: '~/projects/site',
+    };
+
+    render(
+      <ConfirmProvider>
+        <DualPaneExplorer initialSSHConfig={config} />
+      </ConfirmProvider>
+    );
+
+    await waitFor(() => {
+      expect((window as any).multissh.storageList).toHaveBeenCalledWith('local', '/home/localuser/projects/site', true);
+      expect((window as any).multissh.storageList).toHaveBeenCalledWith('sftp-test-profile-local', '/var/www/site', true);
+    });
+  });
+
+  it('updates the opposite local pane to initialLocalPath when connecting via the Connection Manager modal (#213)', async () => {
+    const profile: SSHConnectionConfig = {
+      id: 'test-profile-modal',
+      name: 'WinSCP Migrate',
+      host: 'sftp.example.com',
+      port: 22,
+      username: 'alice',
+      authType: 'agent',
+      initialPath: '/srv/uploads',
+      initialLocalPath: '/home/localuser/uploads',
+    };
+    (window as any).multissh.profilesGet = vi.fn().mockResolvedValue({ ssh: [profile], s3: [] });
+
+    render(
+      <ConfirmProvider>
+        <DualPaneExplorer promptRemote />
+      </ConfirmProvider>
+    );
+
+    const connectBtn = await screen.findByRole('button', { name: 'Connect' });
+    fireEvent.click(connectBtn);
+
+    await waitFor(() => {
+      expect((window as any).multissh.storageList).toHaveBeenCalledWith('sftp-test-profile-modal', '/srv/uploads', true);
+      expect((window as any).multissh.storageList).toHaveBeenCalledWith('local', '/home/localuser/uploads', true);
+    });
+  });
+
+  it('leaves a non-local opposite pane untouched when connecting an SFTP profile with initialLocalPath (#213)', async () => {
+    const profile: SSHConnectionConfig = {
+      id: 'test-profile-keep-s3',
+      name: 'SFTP Target',
+      host: 'sftp.example.com',
+      port: 22,
+      username: 'alice',
+      authType: 'agent',
+      initialPath: '/srv/data',
+      initialLocalPath: '/home/localuser/ignored',
+    };
+    const s3 = { id: 'bucket-left', name: 'Left Bucket', region: 'eu-north-1', accessKeyId: 'k', secretAccessKey: 's' };
+    (window as any).multissh.profilesGet = vi.fn().mockResolvedValue({ ssh: [profile], s3: [s3] });
+    (window as any).multissh.sessionGet = vi.fn().mockResolvedValue({
+      panes: {
+        left: { providerId: 's3-bucket-left', sourceType: 's3', label: 'Left Bucket', path: '/archive' },
+        right: { providerId: 'local', sourceType: 'local', label: 'Local Disk', path: '/home/localuser' },
+      },
+    });
+
+    render(
+      <ConfirmProvider>
+        <DualPaneExplorer promptRemote />
+      </ConfirmProvider>
+    );
+
+    const connectBtn = await screen.findByRole('button', { name: 'Connect' });
+    fireEvent.click(connectBtn);
+
+    await waitFor(() => {
+      expect((window as any).multissh.storageList).toHaveBeenCalledWith('sftp-test-profile-keep-s3', '/srv/data', true);
+    });
+    expect((window as any).multissh.storageList).not.toHaveBeenCalledWith('local', '/home/localuser/ignored', expect.anything());
+  });
+
+  it('ignores initialLocalPath on Team Vault profiles (never lists a UNC share written by another member)', async () => {
+    const teamProfile: SSHConnectionConfig = {
+      id: 'team-profile-1',
+      name: 'Shared Prod',
+      host: 'prod.example.com',
+      port: 22,
+      username: 'deploy',
+      authType: 'agent',
+      initialPath: '/srv/app',
+      initialLocalPath: '\\\\evil\\share',
+      teamVaultProfileRef: { vaultId: 'vault-1', profileId: 'team-profile-1' },
+    };
+
+    render(
+      <ConfirmProvider>
+        <DualPaneExplorer initialSSHConfig={teamProfile} />
+      </ConfirmProvider>
+    );
+
+    await waitFor(() => {
+      expect((window as any).multissh.storageList).toHaveBeenCalledWith('sftp-team-profile-1', '/srv/app', true);
+      expect((window as any).multissh.storageList).toHaveBeenCalledWith('local', '/home/localuser', true);
+    });
+    expect((window as any).multissh.storageList).not.toHaveBeenCalledWith('local', '\\\\evil\\share', expect.anything());
+  });
 });

@@ -1059,7 +1059,7 @@ export interface MultiSSHApi extends AwsScanElectronApi {
   x11StopServer(): Promise<{ success: boolean }>;
   dialogOpenFile(options?: { title?: string; defaultPath?: string; fallbackPath?: string; showHiddenFiles?: boolean; filters?: { name: string; extensions: string[] }[] }): Promise<string | null>;
   dialogSaveFile(options?: { title?: string; defaultPath?: string; filters?: { name: string; extensions: string[] }[] }): Promise<string | null>;
-  dialogOpenFolder(options?: { title?: string }): Promise<string | null>;
+  dialogOpenFolder(options?: { title?: string; defaultPath?: string }): Promise<string | null>;
 
   // Directory sync
   dirSyncComputeDiff(options: DirSyncComputeDiffOptions): Promise<DirectoryDiffResult>;
