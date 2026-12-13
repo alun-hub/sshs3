@@ -90,6 +90,8 @@ export interface SSHConnectionConfig {
   fido2Resident?: boolean;
   extraOptions?: Record<string, string>;
   initialPath?: string;
+  /** Default local folder to open alongside this connection in SFTP. Local-only (excluded from profile sync). */
+  initialLocalPath?: string;
   proxy?: ProxyConfig;
   /** Connect through AWS Systems Manager (SSH over SSM); `host` is then the instance id (`i-…`). */
   ssm?: SshSsmConfig;

@@ -63,3 +63,43 @@ describe('DIALOG_OPEN_FILE (#212)', () => {
     expect(await open()).toBeNull();
   });
 });
+
+describe('DIALOG_OPEN_FOLDER (#213)', () => {
+  const handlers = new Map<string, Handler>();
+  let dir: string;
+
+  beforeEach(async () => {
+    handlers.clear();
+    showOpenDialog.mockReset().mockResolvedValue({ canceled: false, filePaths: ['/picked-dir'] });
+    registerGeneralHandlers({
+      registerHandler: (channel: string, h: Handler) => handlers.set(channel, h),
+    } as unknown as GeneralHost);
+    dir = await fs.mkdtemp(path.join(os.tmpdir(), 'sshs3-folder-dialog-'));
+  });
+
+  afterEach(async () => {
+    await fs.rm(dir, { recursive: true, force: true });
+  });
+
+  const openFolder = (options?: unknown) => handlers.get(IPC_CHANNELS.DIALOG_OPEN_FOLDER)!({}, options);
+  const lastOptions = () => showOpenDialog.mock.calls.at(-1)![0] as { defaultPath?: string; properties: string[] };
+
+  it('starts at an existing defaultPath and returns the chosen folder', async () => {
+    expect(await openFolder({ title: 'Choose Default Local Folder', defaultPath: dir })).toBe('/picked-dir');
+    expect(lastOptions().defaultPath).toBe(dir);
+    expect(lastOptions().properties).toEqual(['openDirectory', 'createDirectory']);
+  });
+
+  it('falls back to the parent folder when the configured leaf no longer exists', async () => {
+    await openFolder({ defaultPath: path.join(dir, 'removed-sub') });
+    expect(lastOptions().defaultPath).toBe(dir);
+  });
+
+  it('ignores missing or network paths and returns null on cancel', async () => {
+    await openFolder({ defaultPath: '\\\\server\\share\\folder' });
+    expect(lastOptions().defaultPath).toBeUndefined();
+
+    showOpenDialog.mockResolvedValue({ canceled: true, filePaths: [] });
+    expect(await openFolder({ defaultPath: dir })).toBeNull();
+  });
+});

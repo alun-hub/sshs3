@@ -36,7 +36,7 @@ export const SshProfileSectionNav: React.FC<SshProfileSectionNavProps> = ({
   const buttonRefs = useRef<Partial<Record<SshProfileSectionId, HTMLButtonElement | null>>>({});
 
   return (
-    <aside className="w-44 shrink-0 border-r border-divider bg-app-surface p-2">
+    <aside className="w-52 shrink-0 border-r border-divider bg-app-surface p-2">
       <div
         role="tablist"
         aria-orientation="vertical"
@@ -79,7 +79,7 @@ export const SshProfileSectionNav: React.FC<SshProfileSectionNavProps> = ({
             >
               <span className="flex min-w-0 items-center gap-2">
                 <Icon className={`h-3.5 w-3.5 shrink-0 ${isActive ? 'text-sky-400' : 'text-txt-muted'}`} aria-hidden={true} />
-                <span className="truncate">{section.label}</span>
+                <span className="leading-snug">{section.label}</span>
               </span>
               {showBadge && (
                 <>

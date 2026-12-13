@@ -472,4 +472,51 @@ describe('SSHProfileForm', () => {
       );
     });
   });
+
+  describe('default local and remote SFTP folders (#213)', () => {
+    const base: SSHConnectionConfig = {
+      id: 'test-folders',
+      name: 'SFTP Host',
+      host: 'sftp.example.com',
+      port: 22,
+      username: 'deploy',
+      authType: 'password',
+    };
+
+    beforeEach(() => {
+      window.multissh.dialogOpenFolder = vi.fn().mockResolvedValue('/home/user/site-local') as any;
+    });
+
+    it('lets the user configure both remote and local folders and browse for the local folder', async () => {
+      const onSave = vi.fn();
+      render(<SSHProfileForm initial={{ ...base, initialLocalPath: '/home/user/old' }} onSave={onSave} onCancel={vi.fn()} />);
+
+      fireEvent.click(screen.getByRole('tab', { name: 'Organization & Session' }));
+
+      const remoteInput = screen.getByLabelText(/Initial SFTP Path/i);
+      const localInput = screen.getByLabelText(/Initial Local Folder/i);
+      expect(localInput).toHaveValue('/home/user/old');
+
+      fireEvent.change(remoteInput, { target: { value: '/var/www/site' } });
+      fireEvent.click(screen.getByRole('button', { name: 'Browse for local folder' }));
+
+      await waitFor(() => {
+        expect(window.multissh.dialogOpenFolder).toHaveBeenCalledWith({
+          title: 'Choose Default Local Folder',
+          defaultPath: '/home/user/old',
+        });
+        expect(localInput).toHaveValue('/home/user/site-local');
+      });
+
+      fireEvent.click(screen.getByRole('button', { name: /Save Profile/i }));
+      await waitFor(() => {
+        expect(onSave).toHaveBeenCalledWith(
+          expect.objectContaining({
+            initialPath: '/var/www/site',
+            initialLocalPath: '/home/user/site-local',
+          })
+        );
+      });
+    });
+  });
 });

@@ -218,6 +218,7 @@ describe('ProfileStore', () => {
       username: 'user',
       authType: 'password',
       initialPath: '/var/www/html',
+      initialLocalPath: '/home/user/projects/site',
     });
 
     await store.saveS3({
@@ -231,6 +232,7 @@ describe('ProfileStore', () => {
 
     const profiles = await store.getProfiles();
     expect(profiles.ssh.find((p) => p.id === 'ssh-custom-path')?.initialPath).toBe('/var/www/html');
+    expect(profiles.ssh.find((p) => p.id === 'ssh-custom-path')?.initialLocalPath).toBe('/home/user/projects/site');
     expect(profiles.s3.find((p) => p.id === 's3-custom-path')?.initialPath).toBe('my-bucket/backups/2026');
   });
 

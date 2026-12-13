@@ -1154,7 +1154,7 @@ export const api: MultiSSHApi = {
   dialogSaveFile: (options?: { title?: string; defaultPath?: string; filters?: { name: string; extensions: string[] }[] }): Promise<string | null> =>
     ipcRenderer.invoke(IPC_CHANNELS.DIALOG_SAVE_FILE, options),
 
-  dialogOpenFolder: (options?: { title?: string }): Promise<string | null> =>
+  dialogOpenFolder: (options?: { title?: string; defaultPath?: string }): Promise<string | null> =>
     ipcRenderer.invoke(IPC_CHANNELS.DIALOG_OPEN_FOLDER, options),
 
   // Directory sync

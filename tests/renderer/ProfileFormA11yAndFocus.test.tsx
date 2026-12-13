@@ -172,6 +172,7 @@ describe('Profile form accessibility and focus (B1–B10)', () => {
       screen.getByLabelText(/Hostname \/ IP/i),
       screen.getByLabelText(/Username/i),
       screen.getByLabelText(/Initial SFTP Path/i),
+      screen.getByLabelText(/Initial Local Folder/i),
       screen.getByPlaceholderText(/bastion\.example\.com/i),
       screen.getByLabelText(/Custom Ciphers/i),
       screen.getByLabelText(/Custom KEX Algorithms/i),
