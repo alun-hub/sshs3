@@ -2,9 +2,11 @@ import React, { useCallback, useEffect, useRef, useState } from 'react';
 import type { FileEntry } from '@shared/types/storage';
 import {
   findTypeaheadMatchIndex,
-  nextNavigationIndex,
   nextTypeaheadBuffer,
+  selectionAfterKeyNavigation,
   selectionAfterRowClick,
+  selectionAfterSpaceToggle,
+  type FileListNavKey,
 } from '../../lib/fileListSelection';
 
 export interface UseFileListKeyboardOptions {
@@ -35,7 +37,7 @@ export interface UseFileListKeyboardResult {
   typeaheadText: string;
   typeaheadMatch: boolean;
   suppressNextClickRef: React.MutableRefObject<boolean>;
-  setLastClickedIndex: React.Dispatch<React.SetStateAction<number | null>>;
+  setAnchorPath: React.Dispatch<React.SetStateAction<string | null>>;
   handleRowClick: (entry: FileEntry, index: number, e: React.MouseEvent) => void;
   handleContainerKeyDown: (e: React.KeyboardEvent) => void;
 }
@@ -66,7 +68,7 @@ export function useFileListKeyboard({
   onPaste,
   onDeleteSelected,
 }: UseFileListKeyboardOptions): UseFileListKeyboardResult {
-  const [lastClickedIndex, setLastClickedIndex] = useState<number | null>(null);
+  const [anchorPath, setAnchorPath] = useState<string | null>(null);
   const [typeaheadText, setTypeaheadText] = useState('');
   const [typeaheadMatch, setTypeaheadMatch] = useState(true);
   const typeaheadBufferRef = useRef('');
@@ -103,15 +105,15 @@ export function useFileListKeyboard({
         sorted.map((item) => item.path),
         index,
         selectedPaths,
-        lastClickedIndex,
+        anchorPath,
         { shiftKey: e.shiftKey, ctrlKey: e.ctrlKey, metaKey: e.metaKey }
       );
-      if (result.lastClickedIndex !== lastClickedIndex) {
-        setLastClickedIndex(result.lastClickedIndex);
+      if (result.anchorPath !== anchorPath) {
+        setAnchorPath(result.anchorPath);
       }
       onSelectionChange(result.selectedPaths);
     },
-    [lastClickedIndex, selectedPaths, sorted, onSelectionChange, clearTypeahead, setFocusedPath]
+    [anchorPath, selectedPaths, sorted, onSelectionChange, clearTypeahead, setFocusedPath]
   );
 
   const searchAndSelect = useCallback(
@@ -127,7 +129,7 @@ export function useFileListKeyboard({
         setTypeaheadMatch(true);
         const match = sorted[targetIndex];
         setFocusedPath(match.path);
-        setLastClickedIndex(targetIndex);
+        setAnchorPath(match.path);
         onSelectionChange(new Set([match.path]));
         scrollToIndex(targetIndex);
       } else {
@@ -140,6 +142,16 @@ export function useFileListKeyboard({
   const handleContainerKeyDown = useCallback(
     (e: React.KeyboardEvent) => {
       if (renamingPath) return;
+
+      // Never intercept Ctrl+Shift+Arrow (or Cmd+Shift+Arrow): owned by global spatial navigation.
+      if (
+        (e.ctrlKey || e.metaKey) &&
+        e.shiftKey &&
+        (e.key === 'ArrowDown' || e.key === 'ArrowUp' || e.key === 'ArrowLeft' || e.key === 'ArrowRight')
+      ) {
+        return;
+      }
+
       if (e.key === 'a' && (e.ctrlKey || e.metaKey)) {
         e.preventDefault();
         e.stopPropagation();
@@ -219,29 +231,53 @@ export function useFileListKeyboard({
         return;
       }
 
-      let matchIndex = -1;
-
-      if (e.key === 'ArrowDown') {
+      if (e.key === ' ' && !typeaheadBufferRef.current && !e.altKey && !e.metaKey) {
         e.preventDefault();
-        clearTypeahead();
-        matchIndex = nextNavigationIndex(sorted.length, currentIndex, 'ArrowDown');
-      } else if (e.key === 'ArrowUp') {
-        e.preventDefault();
-        clearTypeahead();
-        if (e.altKey) {
-          onNavigateParent?.();
-          return;
+        const toggled = selectionAfterSpaceToggle(
+          sorted.map((item) => item.path),
+          activeIndex,
+          selectedPaths
+        );
+        if (toggled) {
+          setAnchorPath(toggled.anchorPath);
+          onSelectionChange(toggled.selectedPaths);
         }
-        matchIndex = nextNavigationIndex(sorted.length, currentIndex, 'ArrowUp');
-      } else if (e.key === 'Home') {
+        return;
+      }
+
+      if (e.key === 'ArrowUp' && e.altKey) {
         e.preventDefault();
         clearTypeahead();
-        matchIndex = nextNavigationIndex(sorted.length, currentIndex, 'Home');
-      } else if (e.key === 'End') {
+        onNavigateParent?.();
+        return;
+      }
+
+      if (e.key === 'ArrowDown' || e.key === 'ArrowUp' || e.key === 'Home' || e.key === 'End') {
+        if (e.altKey) return;
         e.preventDefault();
         clearTypeahead();
-        matchIndex = nextNavigationIndex(sorted.length, currentIndex, 'End');
-      } else if (e.key === 'Enter') {
+        const navKey: FileListNavKey = e.key;
+        // Ctrl+Arrow (focus-only) checks `e.ctrlKey` only — not `e.metaKey` — so macOS Cmd+Arrow stays free.
+        const nav = selectionAfterKeyNavigation(
+          sorted.map((item) => item.path),
+          currentIndex,
+          navKey,
+          anchorPath,
+          { shiftKey: e.shiftKey, ctrlKey: e.ctrlKey && !e.metaKey }
+        );
+        if (!nav) return;
+        setFocusedPath(nav.focusedPath);
+        if (nav.anchorPath !== anchorPath) {
+          setAnchorPath(nav.anchorPath);
+        }
+        if (nav.selectedPaths !== null) {
+          onSelectionChange(nav.selectedPaths);
+        }
+        scrollToIndex(nav.targetIndex);
+        return;
+      }
+
+      if (e.key === 'Enter') {
         e.preventDefault();
         clearTypeahead();
         const selected =
@@ -249,7 +285,9 @@ export function useFileListKeyboard({
           (selectedPaths.size === 1 ? sorted.find((it) => selectedPaths.has(it.path)) : undefined);
         if (selected) onOpen(selected);
         return;
-      } else if (e.key === 'ContextMenu' || (e.shiftKey && e.key === 'F10')) {
+      }
+
+      if (e.key === 'ContextMenu' || (e.shiftKey && e.key === 'F10')) {
         e.preventDefault();
         e.stopPropagation();
         clearTypeahead();
@@ -281,7 +319,9 @@ export function useFileListKeyboard({
           onPaneContextMenu(fakeEvent);
         }
         return;
-      } else if (e.key === 'Escape') {
+      }
+
+      if (e.key === 'Escape') {
         if (typeaheadBufferRef.current) {
           e.preventDefault();
           clearTypeahead();
@@ -290,10 +330,14 @@ export function useFileListKeyboard({
         if (selectedPaths.size > 0 || focusedPath) {
           e.preventDefault();
           setFocusedPath(null);
+          setAnchorPath(null);
           onSelectionChange(new Set());
           return;
         }
-      } else if (e.key === 'Backspace') {
+        return;
+      }
+
+      if (e.key === 'Backspace') {
         if (typeaheadBufferRef.current) {
           e.preventDefault();
           const next = typeaheadBufferRef.current.slice(0, -1);
@@ -310,12 +354,11 @@ export function useFileListKeyboard({
           } else {
             clearTypeahead();
           }
-          return;
         }
-      } else if (e.key.length === 1 && !e.ctrlKey && !e.metaKey && !e.altKey) {
-        if (e.key === ' ' && !typeaheadBufferRef.current) {
-          return;
-        }
+        return;
+      }
+
+      if (e.key.length === 1 && !e.ctrlKey && !e.metaKey && !e.altKey) {
         e.preventDefault();
 
         const next = nextTypeaheadBuffer(
@@ -335,24 +378,14 @@ export function useFileListKeyboard({
         }, 1000);
 
         searchAndSelect(next, currentIndex);
-        return;
       }
-
-      if (matchIndex === -1) return;
-
-      const match = sorted[matchIndex];
-      setFocusedPath(match.path);
-      setLastClickedIndex(matchIndex);
-      const next = new Set<string>();
-      next.add(match.path);
-      onSelectionChange(next);
-      scrollToIndex(matchIndex);
     },
     [
       sorted,
       onSelectionChange,
       renamingPath,
       selectedPaths,
+      anchorPath,
       onOpen,
       scrollToIndex,
       clearTypeahead,
@@ -379,7 +412,7 @@ export function useFileListKeyboard({
     typeaheadText,
     typeaheadMatch,
     suppressNextClickRef,
-    setLastClickedIndex,
+    setAnchorPath,
     handleRowClick,
     handleContainerKeyDown,
   };

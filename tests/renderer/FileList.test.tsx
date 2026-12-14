@@ -1,4 +1,5 @@
 // @vitest-environment jsdom
+import { useState } from 'react';
 import { describe, it, expect, vi } from 'vitest';
 import { render, screen, fireEvent, within } from '@testing-library/react';
 import '@testing-library/jest-dom/vitest';
@@ -1010,6 +1011,179 @@ describe('FileList Component', () => {
       expect(screen.getByRole('grid', { name: 'Files' }).style.getPropertyValue('--file-list-cols')).toBe(
         'minmax(120px, 1fr) 72px 52px 128px'
       );
+    });
+  });
+
+  describe('Multi-select keyboard and Shift+Click selection (#221)', () => {
+    const ControlledFileList = ({
+      entries = mockEntries,
+      initialSelected = [] as string[],
+      focusRequest = null as { path: string; id: number } | null,
+    }) => {
+      const [selected, setSelected] = useState<Set<string>>(() => new Set(initialSelected));
+      return (
+        <FileList
+          entries={entries}
+          loading={false}
+          selectedPaths={selected}
+          onSelectionChange={setSelected}
+          focusRequest={focusRequest}
+          onOpen={vi.fn()}
+        />
+      );
+    };
+
+    const getSelectedPaths = () =>
+      screen
+        .getAllByRole('row', { selected: true })
+        .map((row) => row.getAttribute('data-entry-path'));
+
+    // Default sorted order of mockEntries (dirs first, then files alphabetically):
+    // 0: /documents, 1: /backup.tar.gz, 2: /config.json, 3: /image.png
+
+    it('extends and shrinks consecutive selection with Shift+ArrowDown/ArrowUp and clamps at list ends', () => {
+      const { container } = render(<ControlledFileList />);
+      const list = container.querySelector('[data-file-list="true"]') as HTMLElement;
+
+      // Focus first row (/documents)
+      fireEvent.keyDown(list, { key: 'ArrowDown' });
+      expect(getSelectedPaths()).toEqual(['/documents']);
+
+      // Shift+ArrowDown twice -> selects 3 consecutive rows
+      fireEvent.keyDown(list, { key: 'ArrowDown', shiftKey: true });
+      fireEvent.keyDown(list, { key: 'ArrowDown', shiftKey: true });
+      expect(getSelectedPaths()).toEqual(['/documents', '/backup.tar.gz', '/config.json']);
+
+      // Shift+ArrowUp -> shrinks back to 2 rows
+      fireEvent.keyDown(list, { key: 'ArrowUp', shiftKey: true });
+      expect(getSelectedPaths()).toEqual(['/documents', '/backup.tar.gz']);
+
+      // Shift+ArrowDown to end and one extra step -> clamps at last row (no wrap)
+      fireEvent.keyDown(list, { key: 'ArrowDown', shiftKey: true });
+      fireEvent.keyDown(list, { key: 'ArrowDown', shiftKey: true });
+      fireEvent.keyDown(list, { key: 'ArrowDown', shiftKey: true });
+      expect(getSelectedPaths()).toEqual(['/documents', '/backup.tar.gz', '/config.json', '/image.png']);
+      expect(container.querySelector('[data-focused="true"]')).toHaveAttribute('data-entry-path', '/image.png');
+    });
+
+    it('selects single boundary row when Shift+Arrow is pressed with no active focus', () => {
+      const { container } = render(<ControlledFileList />);
+      const list = container.querySelector('[data-file-list="true"]') as HTMLElement;
+
+      fireEvent.keyDown(list, { key: 'ArrowDown', shiftKey: true });
+      expect(getSelectedPaths()).toEqual(['/documents']);
+    });
+
+    it('selects range to first or last row with Shift+Home and Shift+End', () => {
+      const { container } = render(<ControlledFileList />);
+      const list = container.querySelector('[data-file-list="true"]') as HTMLElement;
+
+      // Click /backup.tar.gz (index 1)
+      fireEvent.click(screen.getByText('backup.tar.gz').closest('[role="row"]')!);
+      expect(getSelectedPaths()).toEqual(['/backup.tar.gz']);
+
+      fireEvent.keyDown(list, { key: 'End', shiftKey: true });
+      expect(getSelectedPaths()).toEqual(['/backup.tar.gz', '/config.json', '/image.png']);
+
+      fireEvent.keyDown(list, { key: 'Home', shiftKey: true });
+      expect(getSelectedPaths()).toEqual(['/documents', '/backup.tar.gz']);
+    });
+
+    it('moves focus without changing selection on Ctrl+Arrow and toggles non-contiguous rows with Space', () => {
+      const { container } = render(<ControlledFileList />);
+      const list = container.querySelector('[data-file-list="true"]') as HTMLElement;
+
+      // Select row 0 (/documents)
+      fireEvent.keyDown(list, { key: 'ArrowDown' });
+      expect(getSelectedPaths()).toEqual(['/documents']);
+
+      // Move focus down twice with Ctrl+ArrowDown -> selection unchanged, focused row is unselected
+      fireEvent.keyDown(list, { key: 'ArrowDown', ctrlKey: true });
+      fireEvent.keyDown(list, { key: 'ArrowDown', ctrlKey: true });
+      expect(getSelectedPaths()).toEqual(['/documents']);
+
+      const focusedRow = container.querySelector('[data-focused="true"]') as HTMLElement;
+      expect(focusedRow).toHaveAttribute('data-entry-path', '/config.json');
+      expect(focusedRow).toHaveAttribute('aria-selected', 'false');
+      expect(focusedRow.className).not.toContain('bg-sky-500/25');
+
+      // Space toggles focused row into selection without losing /documents, and prevents scroll
+      const notPrevented = fireEvent.keyDown(list, { key: ' ' });
+      expect(notPrevented).toBe(false);
+      expect(getSelectedPaths()).toEqual(['/documents', '/config.json']);
+
+      // Space again toggles /config.json back off
+      fireEvent.keyDown(list, { key: ' ' });
+      expect(getSelectedPaths()).toEqual(['/documents']);
+    });
+
+    it('toggles a single selected focused row off and back on with Space', () => {
+      const { container } = render(<ControlledFileList />);
+      const list = container.querySelector('[data-file-list="true"]') as HTMLElement;
+
+      fireEvent.keyDown(list, { key: 'ArrowDown' });
+      expect(getSelectedPaths()).toEqual(['/documents']);
+
+      fireEvent.keyDown(list, { key: ' ' });
+      expect(screen.queryAllByRole('row', { selected: true })).toHaveLength(0);
+      expect(container.querySelector('[data-focused="true"]')).toHaveAttribute('data-entry-path', '/documents');
+
+      fireEvent.keyDown(list, { key: ' ' });
+      expect(getSelectedPaths()).toEqual(['/documents']);
+    });
+
+    it('ignores Ctrl+Shift+Arrow so global spatial navigation keeps ownership', () => {
+      const { container } = render(<ControlledFileList />);
+      const list = container.querySelector('[data-file-list="true"]') as HTMLElement;
+
+      fireEvent.keyDown(list, { key: 'ArrowDown' });
+      expect(getSelectedPaths()).toEqual(['/documents']);
+
+      fireEvent.keyDown(list, { key: 'ArrowDown', ctrlKey: true, shiftKey: true });
+      expect(getSelectedPaths()).toEqual(['/documents']);
+      expect(container.querySelector('[data-focused="true"]')).toHaveAttribute('data-entry-path', '/documents');
+    });
+
+    it('shrinks Shift+Click range when clicking closer to anchor and preserves anchor by path after re-sorting', () => {
+      render(<ControlledFileList />);
+
+      // Click /backup.tar.gz (index 1), Shift+Click /image.png (index 3) -> [1..3]
+      fireEvent.click(screen.getByText('backup.tar.gz').closest('[role="row"]')!);
+      fireEvent.click(screen.getByText('image.png').closest('[role="row"]')!, { shiftKey: true });
+      expect(getSelectedPaths()).toEqual(['/backup.tar.gz', '/config.json', '/image.png']);
+
+      // Shift+Click /config.json (index 2) -> shrinks to [1..2]
+      fireEvent.click(screen.getByText('config.json').closest('[role="row"]')!, { shiftKey: true });
+      expect(getSelectedPaths()).toEqual(['/backup.tar.gz', '/config.json']);
+
+      // Flip Name sort to descending: order becomes /documents (0), /image.png (1), /config.json (2), /backup.tar.gz (3)
+      // Anchor is still /backup.tar.gz (now at index 3!), NOT stale index 1 (/image.png)
+      fireEvent.click(screen.getByRole('button', { name: 'Name' }));
+      fireEvent.click(screen.getByText('config.json').closest('[role="row"]')!, { shiftKey: true });
+      expect(getSelectedPaths()).toEqual(['/config.json', '/backup.tar.gz']);
+    });
+
+    it('handles Shift+Space as toggle without starting typeahead', () => {
+      const { container } = render(<ControlledFileList />);
+      const list = container.querySelector('[data-file-list="true"]') as HTMLElement;
+
+      fireEvent.keyDown(list, { key: 'ArrowDown' });
+      expect(getSelectedPaths()).toEqual(['/documents']);
+
+      fireEvent.keyDown(list, { key: ' ', shiftKey: true });
+      expect(screen.queryByTestId('typeahead-badge')).not.toBeInTheDocument();
+      expect(screen.queryAllByRole('row', { selected: true })).toHaveLength(0);
+    });
+
+    it('leaves external multi-selection untouched when Space is pressed with no visible focus', () => {
+      const { container } = render(
+        <ControlledFileList initialSelected={['/documents', '/backup.tar.gz']} />
+      );
+      const list = container.querySelector('[data-file-list="true"]') as HTMLElement;
+
+      expect(container.querySelector('[data-focused="true"]')).toBeNull();
+      fireEvent.keyDown(list, { key: ' ' });
+      expect(getSelectedPaths()).toEqual(['/documents', '/backup.tar.gz']);
     });
   });
 });

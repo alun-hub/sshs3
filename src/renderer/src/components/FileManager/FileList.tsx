@@ -111,10 +111,6 @@ export const FileList: React.FC<FileListProps> = ({
 
   const activePath = focusedPath ?? (selectedPaths.size === 1 ? Array.from(selectedPaths)[0] : null);
 
-  useEffect(() => {
-    if (focusRequest) setFocusedPath(focusRequest.path);
-  }, [focusRequest]);
-
   const filtered = useMemo(() => {
     if (!(filterText ?? '').trim()) return entries;
     const matches = makeNameMatcher(filterText ?? '');
@@ -280,7 +276,7 @@ export const FileList: React.FC<FileListProps> = ({
     typeaheadText,
     typeaheadMatch,
     suppressNextClickRef,
-    setLastClickedIndex,
+    setAnchorPath,
     handleRowClick,
     handleContainerKeyDown,
   } = useFileListKeyboard({
@@ -306,6 +302,13 @@ export const FileList: React.FC<FileListProps> = ({
     onPaste,
     onDeleteSelected,
   });
+
+  useEffect(() => {
+    if (focusRequest) {
+      setFocusedPath(focusRequest.path);
+      setAnchorPath(focusRequest.path);
+    }
+  }, [focusRequest, setAnchorPath]);
 
   return (
     <div
@@ -362,6 +365,7 @@ export const FileList: React.FC<FileListProps> = ({
         onClick={(e) => {
           if (e.currentTarget === e.target) {
             setFocusedPath(null);
+            setAnchorPath(null);
             onSelectionChange(new Set());
           }
         }}
@@ -369,6 +373,7 @@ export const FileList: React.FC<FileListProps> = ({
           if (e.currentTarget === e.target) {
             e.preventDefault();
             setFocusedPath(null);
+            setAnchorPath(null);
             onSelectionChange(new Set());
             onPaneContextMenu?.(e);
           }
@@ -477,7 +482,7 @@ export const FileList: React.FC<FileListProps> = ({
                     if (!selectedPaths.has(entry.path)) {
                       const next = new Set<string>();
                       next.add(entry.path);
-                      setLastClickedIndex(index);
+                      setAnchorPath(entry.path);
                       onSelectionChange(next);
                     }
                     onEntryContextMenu?.(entry, e);
@@ -494,9 +499,12 @@ export const FileList: React.FC<FileListProps> = ({
                   className={classNames(
                     'grid cursor-default items-center gap-2 border-b border-divider/60 px-3 text-sm select-none transition-colors outline-none',
                     selected
-                      ? 'bg-sky-500/15 text-txt-primary font-medium [&>span]:text-txt-secondary'
-                      : 'text-txt-primary hover:bg-app-surface-hover',
-                    isFocused && 'ring-1 ring-inset ring-sky-400 bg-sky-500/25 [&>span]:text-txt-secondary',
+                      ? isFocused
+                        ? 'bg-sky-500/25 ring-1 ring-inset ring-sky-400 text-txt-primary font-medium [&>span]:text-txt-secondary'
+                        : 'bg-sky-500/15 text-txt-primary font-medium [&>span]:text-txt-secondary'
+                      : isFocused
+                        ? 'ring-1 ring-inset ring-sky-400 text-txt-primary hover:bg-app-surface-hover'
+                        : 'text-txt-primary hover:bg-app-surface-hover',
                     isDropHover && 'ring-1 ring-inset ring-sky-400 bg-sky-500/20 animate-pulse',
                     cutPaths?.has(entry.path) && 'opacity-40'
                   )}
@@ -555,6 +563,7 @@ export const FileList: React.FC<FileListProps> = ({
           onClick={(e) => {
             if (e.currentTarget === e.target) {
               setFocusedPath(null);
+              setAnchorPath(null);
               onSelectionChange(new Set());
             }
           }}
@@ -562,6 +571,7 @@ export const FileList: React.FC<FileListProps> = ({
             if (e.currentTarget === e.target) {
               e.preventDefault();
               setFocusedPath(null);
+              setAnchorPath(null);
               onSelectionChange(new Set());
               onPaneContextMenu?.(e);
             }

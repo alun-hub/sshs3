@@ -8,21 +8,48 @@ export interface RowClickModifiers {
 
 export interface RowClickSelectionResult {
   selectedPaths: Set<string>;
-  lastClickedIndex: number | null;
+  anchorPath: string | null;
+}
+
+export interface KeyNavModifiers {
+  shiftKey: boolean;
+  ctrlKey: boolean;
+}
+
+export interface KeyNavSelectionResult {
+  targetIndex: number;
+  focusedPath: string;
+  anchorPath: string | null;
+  /** `null` when only focus moves (Ctrl+Arrow) and the selection must stay untouched. */
+  selectedPaths: Set<string> | null;
+}
+
+export interface SpaceToggleResult {
+  selectedPaths: Set<string>;
+  anchorPath: string;
 }
 
 /**
  * Computes the next row index for keyboard list navigation.
- * ArrowDown and ArrowUp wrap around at the ends; returns -1 for an empty list.
+ * Plain ArrowDown/ArrowUp wrap at the ends; pass `clamp: true` (for Shift/Ctrl navigation) to stop at boundaries.
+ * Returns -1 for an empty list.
  */
-export function nextNavigationIndex(count: number, currentIndex: number, key: FileListNavKey): number {
+export function nextNavigationIndex(
+  count: number,
+  currentIndex: number,
+  key: FileListNavKey,
+  options?: { clamp?: boolean }
+): number {
   if (count <= 0) return -1;
+  const clamp = options?.clamp ?? false;
   switch (key) {
     case 'ArrowDown':
       if (currentIndex === -1) return 0;
+      if (clamp) return Math.min(count - 1, currentIndex + 1);
       return currentIndex < count - 1 ? currentIndex + 1 : 0;
     case 'ArrowUp':
       if (currentIndex === -1) return count - 1;
+      if (clamp) return Math.max(0, currentIndex - 1);
       return currentIndex > 0 ? currentIndex - 1 : count - 1;
     case 'Home':
       return 0;
@@ -32,32 +59,127 @@ export function nextNavigationIndex(count: number, currentIndex: number, key: Fi
 }
 
 /**
- * Computes the updated selection set and anchor index for a click on row `index`.
+ * Builds the inclusive path set between `anchorIndex` and `targetIndex`.
+ * When `preserveExisting` is given (Ctrl/Cmd+Shift+Click), adds the range to that set instead of replacing it.
+ */
+export function selectRangeBetween(
+  paths: readonly string[],
+  anchorIndex: number,
+  targetIndex: number,
+  preserveExisting?: ReadonlySet<string>
+): Set<string> {
+  const start = Math.min(anchorIndex, targetIndex);
+  const end = Math.max(anchorIndex, targetIndex);
+  const next = preserveExisting ? new Set(preserveExisting) : new Set<string>();
+  for (let i = start; i <= end; i++) {
+    if (i >= 0 && i < paths.length) {
+      next.add(paths[i]);
+    }
+  }
+  return next;
+}
+
+/**
+ * Computes focus, anchor, and selection changes for ArrowUp/ArrowDown/Home/End keys.
+ * Returns `null` when the list is empty or when both Ctrl and Shift are held (reserved for global spatial navigation).
+ */
+export function selectionAfterKeyNavigation(
+  paths: readonly string[],
+  currentIndex: number,
+  key: FileListNavKey,
+  anchorPath: string | null,
+  modifiers: KeyNavModifiers
+): KeyNavSelectionResult | null {
+  if (paths.length === 0) return null;
+  if (modifiers.ctrlKey && modifiers.shiftKey) return null;
+
+  if (modifiers.ctrlKey) {
+    const targetIndex = nextNavigationIndex(paths.length, currentIndex, key, { clamp: true });
+    return {
+      targetIndex,
+      focusedPath: paths[targetIndex],
+      anchorPath,
+      selectedPaths: null,
+    };
+  }
+
+  if (modifiers.shiftKey) {
+    if (currentIndex === -1) {
+      const targetIndex = key === 'ArrowUp' || key === 'End' ? paths.length - 1 : 0;
+      const targetPath = paths[targetIndex];
+      return {
+        targetIndex,
+        focusedPath: targetPath,
+        anchorPath: targetPath,
+        selectedPaths: new Set([targetPath]),
+      };
+    }
+
+    const targetIndex = nextNavigationIndex(paths.length, currentIndex, key, { clamp: true });
+    const resolvedAnchorIndex = anchorPath !== null ? paths.indexOf(anchorPath) : -1;
+    const anchorIndex = resolvedAnchorIndex !== -1 ? resolvedAnchorIndex : currentIndex;
+    return {
+      targetIndex,
+      focusedPath: paths[targetIndex],
+      anchorPath: paths[anchorIndex],
+      selectedPaths: selectRangeBetween(paths, anchorIndex, targetIndex),
+    };
+  }
+
+  const targetIndex = nextNavigationIndex(paths.length, currentIndex, key, { clamp: false });
+  const targetPath = paths[targetIndex];
+  return {
+    targetIndex,
+    focusedPath: targetPath,
+    anchorPath: targetPath,
+    selectedPaths: new Set([targetPath]),
+  };
+}
+
+/**
+ * Toggles the focused row in `selectedPaths` (leaving other selected rows untouched) and updates the anchor.
+ * Returns `null` when no row is focused.
+ */
+export function selectionAfterSpaceToggle(
+  paths: readonly string[],
+  currentIndex: number,
+  selectedPaths: ReadonlySet<string>
+): SpaceToggleResult | null {
+  if (currentIndex < 0 || currentIndex >= paths.length) return null;
+  const targetPath = paths[currentIndex];
+  const next = new Set(selectedPaths);
+  if (next.has(targetPath)) next.delete(targetPath);
+  else next.add(targetPath);
+  return { selectedPaths: next, anchorPath: targetPath };
+}
+
+/**
+ * Computes the updated selection set and path anchor for a click on row `index`.
  */
 export function selectionAfterRowClick(
   paths: readonly string[],
   index: number,
   selectedPaths: ReadonlySet<string>,
-  lastClickedIndex: number | null,
+  anchorPath: string | null,
   modifiers: RowClickModifiers
 ): RowClickSelectionResult {
   const clickedPath = paths[index];
-  if (modifiers.shiftKey && lastClickedIndex !== null) {
-    const start = Math.min(lastClickedIndex, index);
-    const end = Math.max(lastClickedIndex, index);
-    const range = new Set(selectedPaths);
-    for (let i = start; i <= end; i++) {
-      range.add(paths[i]);
-    }
-    return { selectedPaths: range, lastClickedIndex };
+  const anchorIndex = anchorPath !== null ? paths.indexOf(anchorPath) : -1;
+
+  if (modifiers.shiftKey && anchorIndex !== -1) {
+    const additive = modifiers.ctrlKey || modifiers.metaKey;
+    return {
+      selectedPaths: selectRangeBetween(paths, anchorIndex, index, additive ? selectedPaths : undefined),
+      anchorPath,
+    };
   }
   if (modifiers.ctrlKey || modifiers.metaKey) {
     const next = new Set(selectedPaths);
     if (next.has(clickedPath)) next.delete(clickedPath);
     else next.add(clickedPath);
-    return { selectedPaths: next, lastClickedIndex: index };
+    return { selectedPaths: next, anchorPath: clickedPath };
   }
-  return { selectedPaths: new Set([clickedPath]), lastClickedIndex: index };
+  return { selectedPaths: new Set([clickedPath]), anchorPath: clickedPath };
 }
 
 /**

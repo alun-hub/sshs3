@@ -18,6 +18,9 @@ The dual-pane explorer is engineered to be 100% operable without a mouse:
 | :--- | :--- | :--- |
 | <kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>Left</kbd> / <kbd>Right</kbd> | Switch Active Pane | Toggles keyboard focus between the left and right file panes. |
 | <kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>Up</kbd> | Escape to Tab Bar | Focuses the Tab Bar to switch active workspace tabs with <kbd>Left</kbd>/<kbd>Right</kbd>. |
+| <kbd>Shift</kbd>+<kbd>Up</kbd> / <kbd>Down</kbd> / <kbd>Home</kbd> / <kbd>End</kbd> | Extend / Shrink Selection | Selects a contiguous range from the anchor row to the focused row (clamps at list ends). |
+| <kbd>Ctrl</kbd>+<kbd>Up</kbd> / <kbd>Down</kbd> / <kbd>Home</kbd> / <kbd>End</kbd> | Move Focus Only *(Windows/Linux)* | Moves row focus without changing the current selection (on macOS, use <kbd>Cmd</kbd>+click as in Finder, since Mission Control reserves <kbd>Ctrl</kbd>+Arrow). |
+| <kbd>Space</kbd> | Toggle Row Selection | Adds or removes the focused row from the selection without affecting other selected rows (when type-to-jump is inactive). |
 | <kbd>Enter</kbd> | Open / Edit | Enters the highlighted directory, or opens file in built-in editor. |
 | <kbd>Backspace</kbd> / <kbd>Alt</kbd>+<kbd>Up</kbd> | Ascend Directory | Navigates one directory level up the folder hierarchy. |
 | <kbd>Alt</kbd>+<kbd>Left</kbd> / <kbd>Right</kbd> | History Back / Forward | Navigates backward and forward through visited directories. |
@@ -31,7 +34,7 @@ The dual-pane explorer is engineered to be 100% operable without a mouse:
 | <kbd>Delete</kbd> | Delete | Prompts for confirmation and deletes selected items. |
 
 > [!TIP]
-> **Type to Jump & Resizable Columns:** Typing letters anywhere in the file list instantly jumps selection to the first file or folder matching those characters. Drag the dividers between column headers (or focus a divider and press <kbd>Left</kbd>/<kbd>Right</kbd>) to resize **Name**, **Size**, **Perms**, and **Modified**; double-click or press <kbd>Enter</kbd> on a divider to reset to defaults. Column widths are remembered per pane.
+> **Type to Jump & Resizable Columns:** Typing letters anywhere in the file list instantly jumps selection to the first file or folder matching those characters. Drag the dividers between column headers (or focus a divider and press <kbd>Left</kbd>/<kbd>Right</kbd>) to resize **Name**, **Size**, **Perms**, and **Modified**; double-click or press <kbd>Enter</kbd> on a divider to reset to defaults. Column widths are remembered per pane. For multi-selection, <kbd>Ctrl</kbd>+<kbd>Shift</kbd>+Arrow remains reserved for switching panes and escaping to the Tab Bar; use <kbd>Ctrl</kbd>+Arrow with <kbd>Space</kbd> (or <kbd>Ctrl</kbd>/<kbd>Cmd</kbd>+<kbd>Shift</kbd>+click) for non-contiguous selections.
 
 ### Disk Space, Search & Archives
 - **Disk space indicator (local panes):** Click it to list every drive (Windows: `C:`, `D:`, ...) or mounted filesystem (Linux/macOS) with its fill level, and pick one to jump to its root. Offline network drives are skipped rather than freezing the list. **Up one level** from a drive root stays on that drive.
