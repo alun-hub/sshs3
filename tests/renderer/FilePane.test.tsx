@@ -574,6 +574,25 @@ describe('FilePane Ctrl+F filter shortcut and dialog guard', () => {
     });
   });
 
+  it('keeps focus in the filter input while typing even when an active row still matches the filter', async () => {
+    setup();
+    const row = (await screen.findByText('notes.txt')).closest('[role="row"]') as HTMLElement;
+    const list = screen.getByTestId('file-pane-left').querySelector('[data-file-list="true"]') as HTMLElement;
+
+    // Focus/select a row first so FileList has an activePath
+    fireEvent.click(row);
+    fireEvent.keyDown(list, { key: 'f', ctrlKey: true });
+
+    const filterInput = (await screen.findByPlaceholderText(/Filter files in current folder/i)) as HTMLInputElement;
+    await waitFor(() => expect(document.activeElement).toBe(filterInput));
+
+    // Typing a character that still matches notes.txt recomputes sorted; FileList must not steal focus back
+    fireEvent.change(filterInput, { target: { value: 'n' } });
+    expect(document.activeElement).toBe(filterInput);
+    await new Promise((r) => setTimeout(r, 60));
+    expect(document.activeElement).toBe(filterInput);
+  });
+
   it('ignores Ctrl+F and F5 when focus is inside an open modal dialog such as FileEditorModal', async () => {
     const { storageList } = setup();
     const row = (await screen.findByText('notes.txt')).closest('[role="row"]') as HTMLElement;
