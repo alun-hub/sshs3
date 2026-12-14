@@ -231,11 +231,11 @@ export function useFileListKeyboard({
         return;
       }
 
-      if (e.key === ' ' && !typeaheadBufferRef.current && !e.altKey && !e.metaKey && !e.shiftKey) {
+      if (e.key === ' ' && !typeaheadBufferRef.current && !e.altKey && !e.metaKey) {
         e.preventDefault();
         const toggled = selectionAfterSpaceToggle(
           sorted.map((item) => item.path),
-          currentIndex,
+          activeIndex,
           selectedPaths
         );
         if (toggled) {

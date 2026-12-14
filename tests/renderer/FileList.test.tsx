@@ -1162,5 +1162,28 @@ describe('FileList Component', () => {
       fireEvent.click(screen.getByText('config.json').closest('[role="row"]')!, { shiftKey: true });
       expect(getSelectedPaths()).toEqual(['/config.json', '/backup.tar.gz']);
     });
+
+    it('handles Shift+Space as toggle without starting typeahead', () => {
+      const { container } = render(<ControlledFileList />);
+      const list = container.querySelector('[data-file-list="true"]') as HTMLElement;
+
+      fireEvent.keyDown(list, { key: 'ArrowDown' });
+      expect(getSelectedPaths()).toEqual(['/documents']);
+
+      fireEvent.keyDown(list, { key: ' ', shiftKey: true });
+      expect(screen.queryByTestId('typeahead-badge')).not.toBeInTheDocument();
+      expect(screen.queryAllByRole('row', { selected: true })).toHaveLength(0);
+    });
+
+    it('leaves external multi-selection untouched when Space is pressed with no visible focus', () => {
+      const { container } = render(
+        <ControlledFileList initialSelected={['/documents', '/backup.tar.gz']} />
+      );
+      const list = container.querySelector('[data-file-list="true"]') as HTMLElement;
+
+      expect(container.querySelector('[data-focused="true"]')).toBeNull();
+      fireEvent.keyDown(list, { key: ' ' });
+      expect(getSelectedPaths()).toEqual(['/documents', '/backup.tar.gz']);
+    });
   });
 });
