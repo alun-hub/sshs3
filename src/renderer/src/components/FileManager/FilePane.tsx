@@ -775,12 +775,29 @@ export const FilePane: React.FC<FilePaneProps> = ({
 
   const handlePaneKeyDown = (e: React.KeyboardEvent<HTMLDivElement>) => {
     const target = e.target as HTMLElement | null;
+    // Modals (FileEditorModal, PropertiesModal, ChmodModal, ...) render inside this pane div,
+    // so their React keydown events bubble here and must not trigger pane-level shortcuts.
+    if (target?.closest('[role="dialog"]')) return;
+
     const isInput =
       target &&
       (target.tagName === 'INPUT' ||
         target.tagName === 'TEXTAREA' ||
         target.tagName === 'SELECT' ||
         target.isContentEditable);
+
+    const modFilter = IS_MAC ? e.metaKey && !e.ctrlKey : e.ctrlKey && !e.metaKey;
+    if (e.key.toLowerCase() === 'f' && modFilter && !e.shiftKey && !e.altKey) {
+      e.preventDefault();
+      setShowFilter(true);
+      const focusFilter = () => {
+        filterInputRef.current?.focus();
+        filterInputRef.current?.select();
+      };
+      if (filterInputRef.current) focusFilter();
+      else setTimeout(focusFilter, 0);
+      return;
+    }
 
     if (e.key === 'F5') {
       e.preventDefault();
