@@ -287,7 +287,10 @@ describe('K8sPodStorageProvider', () => {
         fs.chmodSync(dir, 0o555);
         fs.symlinkSync(target, path.join(tmp, 'conf-link'));
         fs.symlinkSync(dir, path.join(tmp, 'lib'));
-        fs.symlinkSync(path.join(tmp, 'missing'), path.join(tmp, 'dangling'));
+        const danglingPath = path.join(tmp, 'dangling');
+        fs.symlinkSync(path.join(tmp, 'missing'), danglingPath);
+        // Linux symlinks always have mode 777; BSD/macOS symlinks inherit the umask (e.g. 755).
+        const danglingMode = (fs.lstatSync(danglingPath).mode & 0o777).toString(8).padStart(3, '0');
 
         wireRealSh();
 
@@ -300,12 +303,12 @@ describe('K8sPodStorageProvider', () => {
           mtimeMs: targetTime.getTime(),
         });
         expect(byName['lib']).toMatchObject({ isSymlink: true, isDirectory: true, permissions: '555' });
-        expect(byName['dangling']).toMatchObject({ isSymlink: true, isDirectory: false, permissions: '777' });
+        expect(byName['dangling']).toMatchObject({ isSymlink: true, isDirectory: false, permissions: danglingMode });
 
         const statted = await provider.stat(path.join(tmp, 'conf-link'));
         expect(statted).toMatchObject({ isSymlink: true, permissions: '640', size: 12, mtimeMs: targetTime.getTime() });
-        const danglingStat = await provider.stat(path.join(tmp, 'dangling'));
-        expect(danglingStat).toMatchObject({ isSymlink: true, permissions: '777' });
+        const danglingStat = await provider.stat(danglingPath);
+        expect(danglingStat).toMatchObject({ isSymlink: true, permissions: danglingMode });
       } finally {
         fs.chmodSync(path.join(tmp, 'usr-lib'), 0o755);
         fs.rmSync(tmp, { recursive: true, force: true });
