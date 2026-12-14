@@ -1349,5 +1349,37 @@ describe('FileList Component', () => {
       expect(getSelectedPaths()).toEqual(['/documents', '/backup.tar.gz', '/config.json']);
       expect(container.querySelector('[data-focused="true"]')).toHaveAttribute('data-entry-path', '/backup.tar.gz');
     });
+
+    it('does not steal focus from column sort buttons or inline rename inputs when sorted rows update, while honoring focusRequest', async () => {
+      const { rerender } = render(
+        <FileList
+          entries={mockEntries}
+          loading={false}
+          selectedPaths={new Set(['/config.json'])}
+          onSelectionChange={vi.fn()}
+          onOpen={vi.fn()}
+        />
+      );
+
+      const sizeHeaderBtn = screen.getByRole('button', { name: 'Size' });
+      sizeHeaderBtn.focus();
+      fireEvent.click(sizeHeaderBtn);
+      expect(document.activeElement).toBe(sizeHeaderBtn);
+      await new Promise((r) => setTimeout(r, 60));
+      expect(document.activeElement).toBe(sizeHeaderBtn);
+
+      // Explicit focusRequest still moves focus into the list even when focus was outside
+      rerender(
+        <FileList
+          entries={mockEntries}
+          loading={false}
+          selectedPaths={new Set(['/documents'])}
+          focusRequest={{ path: '/documents', id: 1 }}
+          onSelectionChange={vi.fn()}
+          onOpen={vi.fn()}
+        />
+      );
+      expect(document.activeElement).toHaveAttribute('data-entry-path', '/documents');
+    });
   });
 });

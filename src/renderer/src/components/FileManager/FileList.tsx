@@ -210,10 +210,20 @@ export const FileList: React.FC<FileListProps> = ({
     };
   }, [stopAutoScroll, clearSpringLoadedTimer]);
 
-  const focusElement = useCallback((path: string) => {
-    if (!containerRef.current) return;
+  const focusElement = useCallback((path: string, force = false) => {
+    const container = containerRef.current;
+    if (!container) return;
+    if (!force) {
+      const active = document.activeElement as HTMLElement | null;
+      // Never steal focus from elements outside this list (filter bar, sort headers, modals, other pane)
+      // or from an inline rename input inside the list.
+      if (active && active !== document.body && !container.contains(active)) return;
+      if (active && (active.tagName === 'INPUT' || active.tagName === 'TEXTAREA' || active.isContentEditable)) {
+        return;
+      }
+    }
     const escaped = typeof CSS !== 'undefined' && CSS.escape ? CSS.escape(path) : path.replace(/\\/g, '\\\\').replace(/"/g, '\\"');
-    const el = containerRef.current.querySelector<HTMLElement>(`[data-entry-path="${escaped}"]`);
+    const el = container.querySelector<HTMLElement>(`[data-entry-path="${escaped}"]`);
     if (el) {
       el.focus({ preventScroll: true });
     }
@@ -317,11 +327,13 @@ export const FileList: React.FC<FileListProps> = ({
   });
 
   useEffect(() => {
-    if (focusRequest) {
-      setFocusedPath(focusRequest.path);
-      setAnchorPath(focusRequest.path);
-    }
-  }, [focusRequest, setAnchorPath]);
+    if (!focusRequest) return;
+    setFocusedPath(focusRequest.path);
+    setAnchorPath(focusRequest.path);
+    focusElement(focusRequest.path, true);
+    const timer = setTimeout(() => focusElement(focusRequest.path, true), 40);
+    return () => clearTimeout(timer);
+  }, [focusRequest, setAnchorPath, focusElement]);
 
   return (
     <div
