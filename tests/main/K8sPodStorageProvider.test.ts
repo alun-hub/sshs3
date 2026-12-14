@@ -273,6 +273,45 @@ describe('K8sPodStorageProvider', () => {
       }
     });
 
+    // A symlink's own mode is always 777 on Linux; list() and stat() must report the target's attributes.
+    it("reports a symlink's target permissions, size and date, and the link's own for a broken one", async () => {
+      const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'sshs3-k8s-linkattrs-'));
+      try {
+        const target = path.join(tmp, 'secret.conf');
+        fs.writeFileSync(target, 'twelve bytes');
+        fs.chmodSync(target, 0o640);
+        const targetTime = new Date('2026-12-12T20:45:00Z');
+        fs.utimesSync(target, targetTime, targetTime);
+        const dir = path.join(tmp, 'usr-lib');
+        fs.mkdirSync(dir);
+        fs.chmodSync(dir, 0o555);
+        fs.symlinkSync(target, path.join(tmp, 'conf-link'));
+        fs.symlinkSync(dir, path.join(tmp, 'lib'));
+        fs.symlinkSync(path.join(tmp, 'missing'), path.join(tmp, 'dangling'));
+
+        wireRealSh();
+
+        const byName = Object.fromEntries((await provider.list(tmp)).map((e) => [e.name, e]));
+        expect(byName['conf-link']).toMatchObject({
+          isSymlink: true,
+          isDirectory: false,
+          permissions: '640',
+          size: 12,
+          mtimeMs: targetTime.getTime(),
+        });
+        expect(byName['lib']).toMatchObject({ isSymlink: true, isDirectory: true, permissions: '555' });
+        expect(byName['dangling']).toMatchObject({ isSymlink: true, isDirectory: false, permissions: '777' });
+
+        const statted = await provider.stat(path.join(tmp, 'conf-link'));
+        expect(statted).toMatchObject({ isSymlink: true, permissions: '640', size: 12, mtimeMs: targetTime.getTime() });
+        const danglingStat = await provider.stat(path.join(tmp, 'dangling'));
+        expect(danglingStat).toMatchObject({ isSymlink: true, permissions: '777' });
+      } finally {
+        fs.chmodSync(path.join(tmp, 'usr-lib'), 0o755);
+        fs.rmSync(tmp, { recursive: true, force: true });
+      }
+    });
+
     it('flags a broken symlink as symlink (not special) while keeping FIFOs and links-to-FIFOs special', async () => {
       const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'sshs3-k8s-links-'));
       try {

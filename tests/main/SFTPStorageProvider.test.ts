@@ -108,6 +108,9 @@ describe('SFTPStorageProvider', () => {
 
   beforeEach(async () => {
     vi.clearAllMocks();
+    // clearAllMocks keeps queued *Once implementations; drop them so one test's unused stat replies never leak.
+    mockStat.mockReset();
+    mockLstat.mockReset();
     resetEventHandlers();
     mockConnect.mockResolvedValue(undefined);
     mockEnd.mockResolvedValue(true);
@@ -292,6 +295,60 @@ describe('SFTPStorageProvider', () => {
       expect(entries).toHaveLength(1);
       expect(entries[0].isSymlink).toBe(true);
       expect(entries[0].isDirectory).toBe(false);
+    });
+
+    // A symlink's own mode is always 777 on Linux and says nothing; show the target's attributes like the local pane.
+    it('describes a symlink by its target: permissions, size, date and folder status', async () => {
+      const linkTime = new Date('2026-01-16T01:00:00Z').getTime();
+      const dirTime = new Date('2026-12-12T20:45:00Z').getTime();
+      const fileTime = new Date('2026-11-02T08:30:00Z').getTime();
+      mockList.mockResolvedValue([
+        { name: 'lib', type: 'l', size: 7, modifyTime: linkTime, permissions: '777' },
+        { name: 'conf', type: 'l', size: 11, modifyTime: linkTime, permissions: '777' },
+        { name: 'plain.txt', type: '-', size: 5, modifyTime: fileTime, permissions: '644' },
+      ]);
+      const statTarget = async (p: string) => {
+        if (p === '/folder/lib') {
+          return { size: 4096, isDirectory: true, isSymlink: false, modifyTime: dirTime, permissions: '555' };
+        }
+        if (p === '/folder/conf') {
+          return { size: 926, isDirectory: false, isSymlink: false, modifyTime: fileTime, permissions: '640' };
+        }
+        throw new Error(`unexpected stat ${p}`);
+      };
+      mockStat.mockImplementationOnce(statTarget).mockImplementationOnce(statTarget);
+
+      const entries = await new SFTPStorageProvider(baseConfig).list('/folder');
+      const byName = Object.fromEntries(entries.map((e) => [e.name, e]));
+
+      expect(byName.lib).toMatchObject({
+        isSymlink: true,
+        isDirectory: true,
+        permissions: '555',
+        mtime: formatDate(new Date(dirTime)),
+        mtimeMs: dirTime,
+      });
+      expect(byName.lib.mimeType).toBeUndefined();
+      expect(byName.conf).toMatchObject({
+        isSymlink: true,
+        isDirectory: false,
+        permissions: '640',
+        size: 926,
+        mtimeMs: fileTime,
+      });
+      // Only symlinks cost an extra round trip.
+      expect(mockStat).toHaveBeenCalledTimes(2);
+      expect(mockStat).not.toHaveBeenCalledWith('/folder/plain.txt');
+    });
+
+    it("keeps a broken symlink's own attributes when its target cannot be stat'ed", async () => {
+      const linkTime = new Date('2026-01-16T01:00:00Z').getTime();
+      mockList.mockResolvedValue([{ name: 'dangling', type: 'l', size: 9, modifyTime: linkTime, permissions: '777' }]);
+      mockStat.mockRejectedValueOnce(new Error('No such file'));
+
+      const [entry] = await new SFTPStorageProvider(baseConfig).list('/folder');
+
+      expect(entry).toMatchObject({ isSymlink: true, isDirectory: false, permissions: '777', size: 9, mtimeMs: linkTime });
     });
 
     it('lstat describes a symlink itself and does not follow it', async () => {
@@ -514,6 +571,18 @@ describe('SFTPStorageProvider', () => {
       expect(mockRmdir).toHaveBeenCalledTimes(1);
       expect(mockRmdir).toHaveBeenCalledWith('/remote/some-dir', true);
       expect(mockDelete).not.toHaveBeenCalled();
+    });
+
+    // A folder symlink is listed as a folder; deleting it must remove the link, never recurse into the target.
+    it('removes a folder symlink itself instead of recursing into its target', async () => {
+      mockLstat.mockResolvedValueOnce({ size: 7, isDirectory: false, isSymlink: true });
+      mockDelete.mockResolvedValueOnce(undefined);
+
+      await new SFTPStorageProvider(baseConfig).delete('/remote/lib', true);
+
+      expect(mockLstat).toHaveBeenCalledWith('/remote/lib');
+      expect(mockDelete).toHaveBeenCalledWith('/remote/lib');
+      expect(mockRmdir).not.toHaveBeenCalled();
     });
 
     it('should call delete(remotePath) when isDirectory is false', async () => {
