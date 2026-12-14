@@ -164,6 +164,7 @@ export const IPC_CHANNELS = {
   STORAGE_CHMOD: 'storage:chmod',
   STORAGE_GET_WIN_ATTRIBUTES: 'storage:get-win-attributes',
   STORAGE_SET_WIN_ATTRIBUTES: 'storage:set-win-attributes',
+  STORAGE_SHOW_IN_FOLDER: 'storage:show-in-folder',
   STORAGE_SET_METADATA: 'storage:set-metadata',
   STORAGE_GET_TAGS: 'storage:get-tags',
   STORAGE_SET_TAGS: 'storage:set-tags',
@@ -698,6 +699,7 @@ export interface MultiSSHApi extends AwsScanElectronApi {
   storageChmod(providerId: string, remotePath: string, mode: number | string): Promise<void>;
   storageGetWinAttributes(providerId: string, remotePath: string): Promise<WinAttributes>;
   storageSetWinAttributes(providerId: string, remotePath: string, changes: Partial<WinAttributes>, recursive?: boolean): Promise<void>;
+  storageShowInFolder(providerId: string, remotePath: string): Promise<void>;
   storageSetMetadata(providerId: string, remotePath: string, metadata: ObjectMetadata): Promise<void>;
   storageGetTags(providerId: string, remotePath: string): Promise<S3Tag[]>;
   storageSetTags(providerId: string, remotePath: string, tags: S3Tag[]): Promise<void>;

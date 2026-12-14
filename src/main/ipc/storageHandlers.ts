@@ -1,3 +1,4 @@
+import { shell as electronShell } from 'electron';
 import { assertSsmSignedIn } from './ssmPreflight';
 import fs from 'node:fs';
 import os from 'node:os';
@@ -16,6 +17,7 @@ import type {
 import type { SSHConnectionConfig } from '../../shared/types/ssh';
 import type { IpcBridge } from '../IpcBridge';
 import type { SmartcardCoordinator } from '../smartcard/SmartcardCoordinator';
+import { LocalStorageProvider } from '../storage/LocalStorageProvider';
 import type { S3StorageProvider } from '../storage/S3StorageProvider';
 import { resolveTerminalControlPath } from '../storage/terminalControlPath';
 import { describeS3Error } from '../aws/awsErrors';
@@ -306,6 +308,23 @@ export function registerStorageHandlers(bridge: StorageHost): void {
         if (typeof changes?.[key] === 'boolean') clean[key] = changes[key];
       }
       await provider.setWinAttributes(remotePath, clean, recursive === true);
+    }
+  );
+
+  bridge.registerHandler(
+    IPC_CHANNELS.STORAGE_SHOW_IN_FOLDER,
+    async (_event, providerId: string, remotePath: string): Promise<void> => {
+      assertStrings({ providerId, remotePath });
+      const provider = bridge.storageRegistry.get(providerId);
+      if (!provider) {
+        throw new Error(`Storage provider not found: ${providerId}`);
+      }
+      if (!(provider instanceof LocalStorageProvider)) {
+        throw new Error(`Storage provider "${providerId}" does not support showing items in the system file manager`);
+      }
+      const fullPath = provider.resolvePath(remotePath);
+      await fs.promises.lstat(fullPath);
+      electronShell.showItemInFolder(fullPath);
     }
   );
 

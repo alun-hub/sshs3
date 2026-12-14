@@ -11,6 +11,7 @@ import { watchDragReleasedOutsideWindow } from '../../lib/dragLeaveWindow';
 import { makeNameMatcher } from '../../lib/nameFilter';
 import { invertSelection } from '../../lib/selectionOps';
 import { useArchiveActions } from './useArchiveActions';
+import { useExternalFileActions } from './useExternalFileActions';
 import { FileList } from './FileList';
 import { useDragDrop } from './DragDropContext';
 import { useConfirm } from '../ConfirmDialog';
@@ -440,16 +441,7 @@ export const FilePane: React.FC<FilePaneProps> = ({
     [onPathChange]
   );
 
-  const handleOpenExternal = useCallback(
-    async (entry: FileEntry) => {
-      try {
-        await window.multissh.fileOpenExternal(source.providerId, entry.path);
-      } catch (err) {
-        setError(describeIpcError(err, 'Failed to open external editor'));
-      }
-    },
-    [source.providerId]
-  );
+  const { handleOpenExternal, handleShowInFolder } = useExternalFileActions(source.providerId, setError);
 
   const handleNewFolder = useCallback(() => {
     setNewFolderOpen(true);
@@ -741,6 +733,7 @@ export const FilePane: React.FC<FilePaneProps> = ({
     selectedAreAllFiles,
     handleOpen,
     handleOpenExternal,
+    handleShowInFolder,
     handleCut,
     handleCopy,
     handlePaste,

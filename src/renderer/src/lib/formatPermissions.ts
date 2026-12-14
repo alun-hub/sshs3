@@ -10,7 +10,7 @@ export interface PermissionsCellDisplay {
 const OCTAL_RE = /^[0-7]{3,4}$/;
 
 export const WINDOWS_ATTRIBUTES_TOOLTIP =
-  'Windows uses access control lists. Use Change Attributes, or Windows Explorer → Properties → Security.';
+  'Windows uses access control lists. Use Change Attributes, or Show in Explorer → Properties → Security.';
 
 function triadToRwx(digit: number, specialBit: boolean, specialLower: string, specialUpper: string): string {
   const r = (digit & 4) !== 0 ? 'r' : '-';

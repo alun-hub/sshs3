@@ -31,7 +31,7 @@ import {
 import type { FileEntry } from '@shared/types/storage';
 import type { GitRepoStatus } from '@shared/types/git';
 import { parentPath } from '../../lib/format';
-import { IS_MAC, IS_WINDOWS, MOD_KEY } from '../../lib/platform';
+import { IS_MAC, IS_WINDOWS, MOD_KEY, showInFileManagerLabel } from '../../lib/platform';
 import type { ContextMenuItem } from './ContextMenu';
 import type { SourceType } from './types';
 import { canCreateFileIn } from './filePaneHelpers';
@@ -55,6 +55,10 @@ export interface FilePaneContextMenuInput {
   selectedAreAllFiles: boolean;
   handleOpen: (entry: FileEntry) => void;
   handleOpenExternal: (entry: FileEntry) => Promise<void> | void;
+  /** Local panes only: reveals a single selected entry in Explorer / Finder / the system file manager. */
+  handleShowInFolder?: (entry: FileEntry) => Promise<void> | void;
+  /** Optional OS override for deterministic tests; defaults to the running renderer's platform. */
+  platform?: { isWindows: boolean; isMac: boolean };
   handleCut: () => void;
   handleCopy: () => void;
   handlePaste: () => void;
@@ -103,6 +107,8 @@ export function buildContextMenuItems(input: FilePaneContextMenuInput): ContextM
     selectedAreAllFiles,
     handleOpen,
     handleOpenExternal,
+    handleShowInFolder,
+    platform,
     handleCut,
     handleCopy,
     handlePaste,
@@ -237,6 +243,16 @@ export function buildContextMenuItems(input: FilePaneContextMenuInput): ContextM
             disabled: !supportsChmod,
             onSelect: () => setChmodOpen(true),
           },
+          ...(sourceType === 'local' && selectedEntries.length === 1 && handleShowInFolder
+            ? [
+                {
+                  key: 'show-in-folder',
+                  label: showInFileManagerLabel(platform),
+                  icon: FolderOpen,
+                  onSelect: () => void handleShowInFolder(selectedEntries[0]),
+                },
+              ]
+            : []),
           {
             // Renamed from "Copy Path" (UX review #14): the old name was
             // indistinguishable from "Copy File Location" below even
