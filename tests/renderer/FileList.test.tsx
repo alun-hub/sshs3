@@ -1421,5 +1421,59 @@ describe('FileList Component', () => {
       );
       expect(document.activeElement).toHaveAttribute('data-entry-path', '/documents');
     });
+
+    it('keeps focus on an externally selected single row after toggling it off with Space', () => {
+      const { container } = render(
+        <ControlledFileList initialSelected={['/backup.tar.gz']} />
+      );
+      const list = container.querySelector('[data-file-list="true"]') as HTMLElement;
+
+      // Externally selected single row shows focus ring via activePath fallback
+      expect(container.querySelector('[data-focused="true"]')).toHaveAttribute('data-entry-path', '/backup.tar.gz');
+
+      // First Space deselects it but must preserve focus on that row
+      fireEvent.keyDown(list, { key: ' ' });
+      expect(screen.queryAllByRole('row', { selected: true })).toHaveLength(0);
+      expect(container.querySelector('[data-focused="true"]')).toHaveAttribute('data-entry-path', '/backup.tar.gz');
+
+      // Second Space re-selects the same row
+      fireEvent.keyDown(list, { key: ' ' });
+      expect(getSelectedPaths()).toEqual(['/backup.tar.gz']);
+    });
+
+    it('does not preventDefault on Ctrl+Shift+Home/End/PageUp/PageDown', () => {
+      const { container } = render(<ControlledFileList initialSelected={['/backup.tar.gz']} />);
+      const list = container.querySelector('[data-file-list="true"]') as HTMLElement;
+
+      for (const key of ['Home', 'End', 'PageUp', 'PageDown']) {
+        const notPrevented = fireEvent.keyDown(list, { key, ctrlKey: true, shiftKey: true });
+        expect(notPrevented).toBe(true);
+      }
+    });
+
+    it('exposes symlink and special-file types to screen readers via sr-only text', () => {
+      render(
+        <FileList
+          entries={[
+            { name: 'resolv.conf', path: '/etc/resolv.conf', size: 926, isDirectory: false, isSymlink: true, permissions: '644' },
+            { name: 'docker.sock', path: '/var/run/docker.sock', size: 0, isDirectory: false, isSpecial: true, permissions: '660' },
+            { name: 'plain.txt', path: '/etc/plain.txt', size: 10, isDirectory: false, permissions: '644' },
+          ]}
+          loading={false}
+          selectedPaths={new Set()}
+          onSelectionChange={vi.fn()}
+          onOpen={vi.fn()}
+        />
+      );
+
+      const linkCell = within(screen.getByText('resolv.conf').closest('[role="row"]') as HTMLElement).getAllByRole('gridcell')[0];
+      expect(linkCell.querySelector('.sr-only')).toHaveTextContent('Symbolic link');
+
+      const specialCell = within(screen.getByText('docker.sock').closest('[role="row"]') as HTMLElement).getAllByRole('gridcell')[0];
+      expect(specialCell.querySelector('.sr-only')).toHaveTextContent('Special file (socket, pipe, or device)');
+
+      const plainCell = within(screen.getByText('plain.txt').closest('[role="row"]') as HTMLElement).getAllByRole('gridcell')[0];
+      expect(plainCell.querySelector('.sr-only')).toBeNull();
+    });
   });
 });
