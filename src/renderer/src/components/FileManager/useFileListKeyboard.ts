@@ -258,6 +258,7 @@ export function useFileListKeyboard({
           selectedPaths
         );
         if (toggled) {
+          setFocusedPath(toggled.anchorPath);
           setAnchorPath(toggled.anchorPath);
           onSelectionChange(toggled.selectedPaths);
         }
@@ -300,7 +301,7 @@ export function useFileListKeyboard({
         e.key === 'PageDown' ||
         e.key === 'PageUp'
       ) {
-        if (e.altKey || e.metaKey) return;
+        if (e.altKey || e.metaKey || (e.ctrlKey && e.shiftKey)) return;
         e.preventDefault();
         clearTypeahead();
         const navKey: FileListNavKey = e.key;
