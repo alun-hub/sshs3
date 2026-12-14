@@ -10,7 +10,7 @@ import { ConfirmProvider } from '../../src/renderer/src/components/ConfirmDialog
 vi.mock('../../src/renderer/src/components/FileManager/FileEditorModal', () => ({
   FileEditorModal: (p: { entry: { name: string } | null; isTailMode?: boolean; onClose: () => void }) =>
     p.entry ? (
-      <div data-testid="editor" data-tail={String(Boolean(p.isTailMode))}>
+      <div role="dialog" data-testid="editor" data-tail={String(Boolean(p.isTailMode))}>
         <button onClick={p.onClose}>close-editor</button>
       </div>
     ) : null,
@@ -512,5 +512,84 @@ describe('FilePane AWS SSO sign-in', () => {
     renderPane();
     await screen.findByText(/Access denied/);
     expect(screen.queryByRole('button', { name: 'Sign in again' })).toBeNull();
+  });
+});
+
+describe('FilePane Ctrl+F filter shortcut and dialog guard', () => {
+  const sampleEntries = [
+    { name: 'notes.txt', path: '/notes.txt', size: 12, isDirectory: false, mtime: '2026-12-14 10:00' },
+  ];
+
+  const setup = () => {
+    const storageList = vi.fn().mockResolvedValue(sampleEntries);
+    (window as any).multissh = {
+      storageList,
+      gitGetStatus: vi.fn().mockResolvedValue(null),
+      getHomeDir: vi.fn().mockResolvedValue('/home/user'),
+      storageGetHomeDir: vi.fn().mockResolvedValue('/home/user'),
+      onTransferProgress: vi.fn().mockReturnValue(() => {}),
+      onSearchResult: vi.fn().mockReturnValue(() => {}),
+      onSearchProgress: vi.fn().mockReturnValue(() => {}),
+      onSearchError: vi.fn().mockReturnValue(() => {}),
+      onSearchDone: vi.fn().mockReturnValue(() => {}),
+    };
+
+    const view = render(
+      <ConfirmProvider>
+        <DragDropProvider>
+          <FilePane
+            side="left"
+            source={{ providerId: 'local', sourceType: 'local', label: 'Local Disk' }}
+            currentPath="/home/user"
+            onPathChange={vi.fn()}
+            onSourceTypeRequest={vi.fn()}
+            onTransferRequested={vi.fn()}
+            refreshToken={0}
+          />
+        </DragDropProvider>
+      </ConfirmProvider>
+    );
+    return { ...view, storageList };
+  };
+
+  it('opens and focuses the filter input on Ctrl+F, and selects existing text when pressed again inside it', async () => {
+    setup();
+    await screen.findByText('notes.txt');
+
+    const list = screen.getByTestId('file-pane-left').querySelector('[data-file-list="true"]') as HTMLElement;
+    fireEvent.keyDown(list, { key: 'f', ctrlKey: true });
+
+    const filterInput = (await screen.findByPlaceholderText(/Filter files in current folder/i)) as HTMLInputElement;
+    await waitFor(() => expect(document.activeElement).toBe(filterInput));
+
+    fireEvent.change(filterInput, { target: { value: '*.log' } });
+    filterInput.setSelectionRange(5, 5);
+
+    fireEvent.keyDown(filterInput, { key: 'f', ctrlKey: true });
+    expect(filterInput).toBeInTheDocument();
+    await waitFor(() => {
+      expect(document.activeElement).toBe(filterInput);
+      expect(filterInput.selectionStart).toBe(0);
+      expect(filterInput.selectionEnd).toBe(5);
+    });
+  });
+
+  it('ignores Ctrl+F and F5 when focus is inside an open modal dialog such as FileEditorModal', async () => {
+    const { storageList } = setup();
+    const row = (await screen.findByText('notes.txt')).closest('[role="row"]') as HTMLElement;
+    expect(storageList).toHaveBeenCalledTimes(1);
+
+    // Double-click opens FileEditorModal (role="dialog")
+    fireEvent.doubleClick(row);
+    const editorDialog = await screen.findByTestId('editor');
+    const closeBtn = screen.getByRole('button', { name: 'close-editor' });
+    closeBtn.focus();
+
+    fireEvent.keyDown(closeBtn, { key: 'f', ctrlKey: true });
+    expect(editorDialog).toBeInTheDocument();
+    expect(screen.queryByPlaceholderText(/Filter files in current folder/i)).toBeNull();
+
+    fireEvent.keyDown(closeBtn, { key: 'F5' });
+    expect(storageList).toHaveBeenCalledTimes(1);
   });
 });
