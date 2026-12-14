@@ -214,6 +214,93 @@ describe('K8sPodStorageProvider', () => {
     expect(statted.permissions).toBeUndefined();
   });
 
+  describe.skipIf(process.platform === 'win32')('list() and stat() pod shell scripts (real sh)', () => {
+    const wireRealSh = (env?: NodeJS.ProcessEnv) => {
+      execMock.mockImplementation(
+        async (
+          _ns: string,
+          _pod: string,
+          _container: string,
+          cmd: string[],
+          stdout: PassThrough,
+          stderr: PassThrough,
+          _stdin: any,
+          _tty: boolean,
+          statusCb: any
+        ) => {
+          const r = spawnSync(cmd[0], cmd.slice(1), { encoding: 'utf-8', env: env ?? process.env });
+          if (r.stdout) stdout.write(r.stdout);
+          stdout.end();
+          if (r.stderr) stderr.write(r.stderr);
+          stderr.end();
+          if (r.status === 0) {
+            statusCb({ status: 'Success' });
+          } else {
+            statusCb({
+              status: 'Failure',
+              message: `command terminated with exit code ${r.status}`,
+              details: { causes: [{ reason: 'ExitCode', message: String(r.status) }] },
+            });
+          }
+          return new FakeConnection();
+        }
+      );
+    };
+
+    it('does not fabricate 755 permissions when stat fails in list() or stat()', async () => {
+      const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'sshs3-k8s-nostat-'));
+      try {
+        const fakeBin = path.join(tmp, 'bin');
+        const dataDir = path.join(tmp, 'data');
+        fs.mkdirSync(fakeBin);
+        fs.mkdirSync(dataDir);
+        fs.writeFileSync(path.join(dataDir, 'plain.txt'), 'hi');
+        fs.mkdirSync(path.join(dataDir, 'sub'));
+        const stubStat = path.join(fakeBin, 'stat');
+        fs.writeFileSync(stubStat, '#!/bin/sh\nexit 1\n');
+        fs.chmodSync(stubStat, 0o755);
+
+        wireRealSh({ ...process.env, PATH: `${fakeBin}:${process.env.PATH ?? ''}` });
+
+        const listed = await provider.list(dataDir);
+        expect(listed.find((e) => e.name === 'plain.txt')?.permissions).toBeUndefined();
+        expect(listed.find((e) => e.name === 'sub')?.permissions).toBeUndefined();
+
+        const statted = await provider.stat(path.join(dataDir, 'plain.txt'));
+        expect(statted.permissions).toBeUndefined();
+      } finally {
+        fs.rmSync(tmp, { recursive: true, force: true });
+      }
+    });
+
+    it('flags a broken symlink as symlink (not special) while keeping FIFOs and links-to-FIFOs special', async () => {
+      const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'sshs3-k8s-links-'));
+      try {
+        fs.writeFileSync(path.join(tmp, 'plain.txt'), 'hi');
+        fs.mkdirSync(path.join(tmp, 'sub'));
+        fs.symlinkSync(path.join(tmp, 'missing-target'), path.join(tmp, 'broken-link'));
+        fs.symlinkSync(path.join(tmp, 'plain.txt'), path.join(tmp, 'file-link'));
+        fs.symlinkSync(path.join(tmp, 'sub'), path.join(tmp, 'dir-link'));
+        spawnSync('mkfifo', [path.join(tmp, 'events.fifo')]);
+        fs.symlinkSync(path.join(tmp, 'events.fifo'), path.join(tmp, 'fifo-link'));
+
+        wireRealSh();
+
+        const byName = Object.fromEntries((await provider.list(tmp)).map((e) => [e.name, e]));
+        expect(byName['broken-link']).toMatchObject({ isDirectory: false, isSymlink: true, isSpecial: false });
+        expect(byName['file-link']).toMatchObject({ isDirectory: false, isSymlink: true, isSpecial: false });
+        expect(byName['dir-link']).toMatchObject({ isDirectory: true, isSymlink: true, isSpecial: false });
+        expect(byName['events.fifo']).toMatchObject({ isDirectory: false, isSymlink: false, isSpecial: true });
+        expect(byName['fifo-link']).toMatchObject({ isDirectory: false, isSymlink: true, isSpecial: true });
+
+        const brokenStat = await provider.stat(path.join(tmp, 'broken-link'));
+        expect(brokenStat).toMatchObject({ isDirectory: false, isSymlink: true, isSpecial: false });
+      } finally {
+        fs.rmSync(tmp, { recursive: true, force: true });
+      }
+    });
+  });
+
   it('creates folder', async () => {
     execMock.mockImplementation(
       async (
