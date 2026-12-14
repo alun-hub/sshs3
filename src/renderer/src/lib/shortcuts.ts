@@ -146,3 +146,16 @@ export function getShortcutLabel(id: string, shortcuts: Record<string, string> |
 export function getShortcutName(id: string): string {
   return SHORTCUT_DEFINITIONS.find((def) => def.id === id)?.name ?? id;
 }
+
+/**
+ * Matches a keyboard event against a single ASCII letter (`'a'`..`'z'`), independent of modifier keys.
+ * Handles Caps Lock (`'A'`) and falls back to `KeyboardEvent.code` (`'KeyA'`) ONLY when `e.key` is
+ * not a Latin letter (e.g. Cyrillic/Greek/Hebrew layouts or macOS Option-composed characters), so
+ * AZERTY/QWERTZ/Dvorak layouts keep their own letter positions.
+ */
+export function matchesLetter(e: Pick<ShortcutKeyEventLike, 'key' | 'code'>, letter: string): boolean {
+  const lower = letter.toLowerCase();
+  if (e.key && e.key.toLowerCase() === lower) return true;
+  if (e.key && /^[a-zA-Z]$/.test(e.key)) return false;
+  return e.code === `Key${lower.toUpperCase()}`;
+}

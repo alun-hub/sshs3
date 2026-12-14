@@ -95,4 +95,39 @@ describe('app shortcuts on macOS', () => {
     const e = press({ key: 'ArrowLeft', code: 'ArrowLeft', metaKey: true, shiftKey: true }, input);
     expect(e.defaultPrevented).toBe(false);
   });
+
+  it('leaves nextPane/prevPane free in File Manager tabs while keeping them active in terminal tabs outside xterm', () => {
+    // Terminal tab with 2 split panes and focus on document.body (e.g. TabBar) still switches pane
+    const termCtx = setup();
+    (termCtx.tabs[0] as any).paneTree = {
+      type: 'split',
+      orientation: 'row',
+      children: [
+        { type: 'leaf', id: 'p1' },
+        { type: 'leaf', id: 'p2' },
+      ],
+    };
+    (termCtx.tabs[0] as any).activePaneId = 'p1';
+    const termEvent = press({ key: 'N', code: 'KeyN', ctrlKey: true, shiftKey: true });
+    expect(termEvent.defaultPrevented).toBe(true);
+    expect(termCtx.handleSelectPane).toHaveBeenCalledWith('a', 'p2');
+    cleanup();
+
+    // File Manager tab lets Ctrl+Shift+N, Cmd+Shift+N, and macOS File Manager shortcuts through untouched
+    const fmCtx = setup();
+    (fmCtx.tabs[0] as any).type = 'filemanager';
+    for (const init of [
+      { key: 'N', code: 'KeyN', ctrlKey: true, shiftKey: true },
+      { key: 'N', code: 'KeyN', metaKey: true, shiftKey: true },
+      { key: 'r', code: 'KeyR', metaKey: true },
+      { key: 'i', code: 'KeyI', metaKey: true },
+      { key: 'Backspace', code: 'Backspace', metaKey: true },
+      { key: 'ArrowUp', code: 'ArrowUp', metaKey: true },
+      { key: 'ArrowDown', code: 'ArrowDown', metaKey: true },
+    ]) {
+      const ev = press(init);
+      expect(ev.defaultPrevented).toBe(false);
+    }
+    expect(fmCtx.handleSelectPane).not.toHaveBeenCalled();
+  });
 });

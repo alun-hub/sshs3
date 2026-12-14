@@ -200,6 +200,11 @@ export function useAppKeyboard(ctx: AppKeyboardContext): void {
         }
         // Switched off in Settings: leave the key free instead of swallowing it.
         if (isMatch && actionId === 'globalSearch' && settings.enableGlobalSearch === false) continue;
+        // Split-pane cycling only applies to terminal tabs; leave Ctrl+Shift+N / Cmd+Shift+N free in File Manager (New Folder).
+        if (isMatch && (actionId === 'nextPane' || actionId === 'prevPane')) {
+          const tab = tabs.find((t) => t.id === activeTabId);
+          if (tab?.type !== 'terminal') continue;
+        }
         // Nothing to open (no SSH pane), or a dialog or menu is in front: leave the key free.
         let sftpConfig: SSHConnectionConfig | undefined;
         if (isMatch && actionId === 'openPaneSftp') {

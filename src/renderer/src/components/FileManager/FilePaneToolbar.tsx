@@ -115,7 +115,7 @@ export const FilePaneToolbar: React.FC<FilePaneToolbarProps> = ({
         {sourceType !== 's3' && sourceType !== 'k8s' && (
           <button
             type="button"
-            title="Home"
+            title={IS_MAC ? 'Home (⌥Fn+←)' : 'Home (Alt+Home)'}
             aria-label="Home"
             onClick={() => void handleGoHome()}
             className="rounded-lg p-1 text-txt-secondary hover:bg-app-surface-hover hover:text-txt-primary transition-colors"
@@ -145,7 +145,7 @@ export const FilePaneToolbar: React.FC<FilePaneToolbarProps> = ({
       <div className="flex items-center gap-0.5 shrink-0">
         <button
           type="button"
-          title="Refresh"
+          title={IS_MAC ? 'Refresh (⌘R)' : 'Refresh (F5 / Ctrl+R)'}
           aria-label="Refresh"
           onClick={() => void load(true)}
           className="rounded-lg p-1 text-txt-secondary hover:bg-app-surface-hover hover:text-txt-primary transition-colors"
@@ -154,7 +154,7 @@ export const FilePaneToolbar: React.FC<FilePaneToolbarProps> = ({
         </button>
         <button
           type="button"
-          title="New Folder"
+          title={IS_MAC ? 'New Folder (⇧⌘N / F7)' : 'New Folder (F7 / Ctrl+Shift+N)'}
           aria-label="New Folder"
           onClick={() => void handleNewFolder()}
           className="rounded-lg p-1 text-txt-secondary hover:bg-app-surface-hover hover:text-txt-primary transition-colors"
@@ -174,7 +174,7 @@ export const FilePaneToolbar: React.FC<FilePaneToolbarProps> = ({
         )}
         <button
           type="button"
-          title="View / Edit File"
+          title="View / Edit File (F4)"
           aria-label="View / Edit File"
           disabled={selectedCount !== 1 || Boolean(firstSelected?.isDirectory)}
           onClick={() => firstSelected && setEditorEntry(firstSelected)}
@@ -190,7 +190,7 @@ export const FilePaneToolbar: React.FC<FilePaneToolbarProps> = ({
       <div className="flex items-center gap-0.5 shrink-0">
         <button
           type="button"
-          title="Rename"
+          title="Rename (F2)"
           aria-label="Rename"
           disabled={selectedCount !== 1}
           onClick={handleRenameStart}

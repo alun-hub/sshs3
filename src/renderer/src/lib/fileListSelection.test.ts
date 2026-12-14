@@ -4,6 +4,7 @@ import {
   nextNavigationIndex,
   nextTypeaheadBuffer,
   selectRangeBetween,
+  selectionAfterInsertToggle,
   selectionAfterKeyNavigation,
   selectionAfterRowClick,
   selectionAfterSpaceToggle,
@@ -39,6 +40,15 @@ describe('nextNavigationIndex', () => {
   it('jumps to first and last items for Home and End', () => {
     expect(nextNavigationIndex(4, 2, 'Home')).toBe(0);
     expect(nextNavigationIndex(4, 1, 'End')).toBe(3);
+  });
+
+  it('steps by pageStep and clamps at ends for PageDown and PageUp', () => {
+    expect(nextNavigationIndex(20, 2, 'PageDown', { pageStep: 5 })).toBe(7);
+    expect(nextNavigationIndex(20, 17, 'PageDown', { pageStep: 5 })).toBe(19);
+    expect(nextNavigationIndex(20, 10, 'PageUp', { pageStep: 5 })).toBe(5);
+    expect(nextNavigationIndex(20, 2, 'PageUp', { pageStep: 5 })).toBe(0);
+    expect(nextNavigationIndex(20, -1, 'PageDown', { pageStep: 5 })).toBe(0);
+    expect(nextNavigationIndex(20, -1, 'PageUp', { pageStep: 5 })).toBe(19);
   });
 });
 
@@ -153,6 +163,30 @@ describe('selectionAfterSpaceToggle', () => {
     const emptied = selectionAfterSpaceToggle(paths, 2, removed.selectedPaths)!;
     expect([...emptied.selectedPaths]).toEqual([]);
     expect(emptied.anchorPath).toBe('/c');
+  });
+});
+
+describe('selectionAfterInsertToggle', () => {
+  const paths = ['/a', '/b', '/c'];
+
+  it('returns null on an empty list', () => {
+    expect(selectionAfterInsertToggle([], -1, new Set())).toBeNull();
+  });
+
+  it('toggles current row without clearing others and advances focus down (clamped at end)', () => {
+    const first = selectionAfterInsertToggle(paths, 0, new Set())!;
+    expect([...first.selectedPaths]).toEqual(['/a']);
+    expect(first.anchorPath).toBe('/a');
+    expect(first.focusedPath).toBe('/b');
+    expect(first.targetIndex).toBe(1);
+
+    const second = selectionAfterInsertToggle(paths, 2, first.selectedPaths)!;
+    expect([...second.selectedPaths]).toEqual(['/a', '/c']);
+    expect(second.focusedPath).toBe('/c');
+    expect(second.targetIndex).toBe(2);
+
+    const untoggled = selectionAfterInsertToggle(paths, 2, second.selectedPaths)!;
+    expect([...untoggled.selectedPaths]).toEqual(['/a']);
   });
 });
 
