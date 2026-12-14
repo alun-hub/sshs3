@@ -1316,5 +1316,38 @@ describe('FileList Component', () => {
       fireEvent.keyDown(list, { key: 'A', code: 'KeyA', metaKey: true });
       expect(getSelectedPaths()).toHaveLength(4);
     });
+
+    it('still triggers delete on Shift+Delete when entries are selected', () => {
+      const onDeleteSelected = vi.fn();
+      const { container } = render(
+        <FileList
+          entries={mockEntries}
+          loading={false}
+          selectedPaths={new Set(['/backup.tar.gz'])}
+          onSelectionChange={vi.fn()}
+          onOpen={vi.fn()}
+          onDeleteSelected={onDeleteSelected}
+          isMac={false}
+        />
+      );
+      const list = container.querySelector('[data-file-list="true"]') as HTMLElement;
+
+      fireEvent.keyDown(list, { key: 'Delete', shiftKey: true });
+      expect(onDeleteSelected).toHaveBeenCalledTimes(1);
+    });
+
+    it('starts Insert at row 0 rather than toggling the first selected row when no row has focus', () => {
+      const { container } = render(
+        <ControlledFileList initialSelected={['/backup.tar.gz', '/config.json']} />
+      );
+      const list = container.querySelector('[data-file-list="true"]') as HTMLElement;
+
+      expect(container.querySelector('[data-focused="true"]')).toBeNull();
+      fireEvent.keyDown(list, { key: 'Insert' });
+
+      // Row 0 (/documents) is toggled on; pre-selected /backup.tar.gz stays selected; focus moves to row 1
+      expect(getSelectedPaths()).toEqual(['/documents', '/backup.tar.gz', '/config.json']);
+      expect(container.querySelector('[data-focused="true"]')).toHaveAttribute('data-entry-path', '/backup.tar.gz');
+    });
   });
 });

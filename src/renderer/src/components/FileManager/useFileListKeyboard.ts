@@ -169,7 +169,7 @@ export function useFileListKeyboard({
       }
 
       if (
-        ((e.key === 'Delete' && !e.ctrlKey && !e.metaKey && !e.altKey && !e.shiftKey) ||
+        ((e.key === 'Delete' && !e.ctrlKey && !e.metaKey && !e.altKey) ||
           (isMac && e.key === 'Backspace' && e.metaKey && !e.ctrlKey && !e.altKey && !e.shiftKey)) &&
         selectedPaths.size > 0
       ) {
@@ -269,7 +269,7 @@ export function useFileListKeyboard({
         clearTypeahead();
         const res = selectionAfterInsertToggle(
           sorted.map((item) => item.path),
-          currentIndex,
+          activeIndex,
           selectedPaths
         );
         if (res) {
