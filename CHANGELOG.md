@@ -5,6 +5,20 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.98.16] - 2026-12-14
+
+### Added
+- **Symbolic file permissions by default:** file lists show `rwxr-xr-x` (switchable between **Symbolic** and **Octal** in **Settings → Files**, with a local Windows **Attributes** mode and symbolic previews in **Properties** and **Change Permissions**).
+- **Keyboard & mouse multi-selection:** `Shift+Arrow`/`Home`/`End`/`PageUp`/`PageDown` range selection, `Ctrl+Arrow`/`Home`/`End` + `Space` with focus rings, `Insert`, and path-anchored `Shift+Click` / `Ctrl/Cmd+Shift+Click`.
+- **Standard file-pane shortcuts:** `Ctrl/Cmd+F` filter focus, `Ctrl/Cmd+R` refresh, `Alt+Enter`/`Cmd+I` properties, `F7`/`Ctrl/Cmd+Shift+N` new folder, `F4` edit, `Alt+Home` home, and macOS `Cmd+Down`/`Up`/`Backspace` (Caps Lock & non-Latin layout aware).
+- **Show local items in OS file manager:** right-click a local item for **Show in Explorer**, **Reveal in Finder**, or **Show in File Manager**.
+- **Symlink & special-file indicators:** dedicated icons, italic symlink names, tooltips, screen-reader labels, and accurate **Properties** types.
+
+### Fixed
+- **Symlink attributes over SFTP & Kubernetes:** symlinks report target permissions, size, date, and folder type in file lists (matching **Properties** and local panes); deleting a folder symlink over SFTP removes only the link, and broken links keep their own attributes.
+- **File list focus stability:** typing in the quick filter or clicking sort headers keeps keyboard focus when rows update.
+- **Kubernetes pod listings:** removed the synthetic `755` fallback and stopped flagging broken symlinks as special files.
+
 ## [0.98.15] - 2026-12-13
 
 ### Added
