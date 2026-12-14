@@ -185,6 +185,7 @@ storage:set-bucket-versioning
 storage:set-metadata
 storage:set-tags
 storage:set-win-attributes
+storage:show-in-folder
 storage:stat
 team-vault:add-member
 team-vault:build-invite

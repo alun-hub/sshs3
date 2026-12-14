@@ -22,3 +22,12 @@ export const MOD_KEY = IS_MAC ? '⌘' : 'Ctrl+';
 
 /** The name of that modifier in running text: "Cmd" on a Mac, "Ctrl" elsewhere. */
 export const MOD_NAME = IS_MAC ? 'Cmd' : 'Ctrl';
+
+/** OS-idiomatic context menu label for revealing a local file or folder in the system file manager. */
+export function showInFileManagerLabel(
+  platform: { isWindows: boolean; isMac: boolean } = { isWindows: IS_WINDOWS, isMac: IS_MAC }
+): string {
+  if (platform.isWindows) return 'Show in Explorer';
+  if (platform.isMac) return 'Reveal in Finder';
+  return 'Show in File Manager';
+}

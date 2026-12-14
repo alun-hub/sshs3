@@ -629,4 +629,70 @@ describe('FilePane Ctrl+F filter shortcut and dialog guard', () => {
     fireEvent.keyDown(list, { key: 'F4' });
     expect(await screen.findByTestId('editor')).toBeInTheDocument();
   });
+
+  it('reveals a local file in the system file manager via context menu and surfaces IPC errors', async () => {
+    setup();
+    const storageShowInFolder = vi
+      .fn()
+      .mockResolvedValueOnce(undefined)
+      .mockRejectedValueOnce(new Error('ENOENT: no such file'));
+    (window as any).multissh.storageShowInFolder = storageShowInFolder;
+
+    const row = (await screen.findByText('notes.txt')).closest('[role="row"]') as HTMLElement;
+    fireEvent.contextMenu(row);
+
+    const item = await screen.findByRole('menuitem', {
+      name: /Show in Explorer|Reveal in Finder|Show in File Manager/,
+    });
+    fireEvent.click(item);
+    await waitFor(() => expect(storageShowInFolder).toHaveBeenCalledWith('local', '/notes.txt'));
+
+    // Second invocation rejects -> error banner is rendered (not swallowed)
+    fireEvent.contextMenu(row);
+    fireEvent.click(
+      await screen.findByRole('menuitem', {
+        name: /Show in Explorer|Reveal in Finder|Show in File Manager/,
+      })
+    );
+    expect(await screen.findByRole('alert')).toHaveTextContent(/no such file/i);
+  });
+
+  it('does not show the system file manager action on non-local (SFTP) panes', async () => {
+    const storageList = vi.fn().mockResolvedValue(sampleEntries);
+    (window as any).multissh = {
+      storageList,
+      gitGetStatus: vi.fn().mockResolvedValue(null),
+      getHomeDir: vi.fn().mockResolvedValue('/home/user'),
+      storageGetHomeDir: vi.fn().mockResolvedValue('/home/user'),
+      storageShowInFolder: vi.fn(),
+      onTransferProgress: vi.fn().mockReturnValue(() => {}),
+      onSearchResult: vi.fn().mockReturnValue(() => {}),
+      onSearchProgress: vi.fn().mockReturnValue(() => {}),
+      onSearchError: vi.fn().mockReturnValue(() => {}),
+      onSearchDone: vi.fn().mockReturnValue(() => {}),
+    };
+
+    render(
+      <ConfirmProvider>
+        <DragDropProvider>
+          <FilePane
+            side="right"
+            source={{ providerId: 'sftp-1', sourceType: 'sftp', label: 'My SFTP' }}
+            currentPath="/home/user"
+            onPathChange={vi.fn()}
+            onSourceTypeRequest={vi.fn()}
+            onTransferRequested={vi.fn()}
+            refreshToken={0}
+          />
+        </DragDropProvider>
+      </ConfirmProvider>
+    );
+
+    const row = (await screen.findByText('notes.txt')).closest('[role="row"]') as HTMLElement;
+    fireEvent.contextMenu(row);
+    await screen.findByRole('menuitem', { name: /Properties/i });
+    expect(
+      screen.queryByRole('menuitem', { name: /Show in Explorer|Reveal in Finder|Show in File Manager/ })
+    ).toBeNull();
+  });
 });

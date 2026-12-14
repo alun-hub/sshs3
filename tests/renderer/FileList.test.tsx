@@ -130,7 +130,7 @@ describe('FileList Component', () => {
     expect(lockedCell).toHaveTextContent('Read-only');
     expect(lockedCell).toHaveAttribute(
       'title',
-      'Windows uses access control lists. Use Change Attributes, or Windows Explorer → Properties → Security.'
+      'Windows uses access control lists. Use Change Attributes, or Show in Explorer → Properties → Security.'
     );
     const normalRow = screen.getByText('normal.txt').closest('[role="row"]') as HTMLElement;
     const normalCell = within(normalRow).getAllByRole('gridcell')[2];
@@ -138,7 +138,7 @@ describe('FileList Component', () => {
     expect(normalCell.className).toContain('self-stretch');
     expect(normalCell).toHaveAttribute(
       'title',
-      'Windows uses access control lists. Use Change Attributes, or Windows Explorer → Properties → Security.'
+      'Windows uses access control lists. Use Change Attributes, or Show in Explorer → Properties → Security.'
     );
   });
 

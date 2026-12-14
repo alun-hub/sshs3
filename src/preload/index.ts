@@ -353,6 +353,9 @@ export const api: MultiSSHApi = {
   storageSetWinAttributes: (providerId: string, remotePath: string, changes: Partial<WinAttributes>, recursive?: boolean): Promise<void> =>
     ipcRenderer.invoke(IPC_CHANNELS.STORAGE_SET_WIN_ATTRIBUTES, providerId, remotePath, changes, recursive === true),
 
+  storageShowInFolder: (providerId: string, remotePath: string): Promise<void> =>
+    ipcRenderer.invoke(IPC_CHANNELS.STORAGE_SHOW_IN_FOLDER, providerId, remotePath),
+
   storageSetMetadata: (providerId: string, remotePath: string, metadata: ObjectMetadata): Promise<void> =>
     ipcRenderer.invoke(IPC_CHANNELS.STORAGE_SET_METADATA, providerId, remotePath, metadata),
 
