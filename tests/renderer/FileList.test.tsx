@@ -1108,8 +1108,7 @@ describe('FileList Component', () => {
       expect(focusedRow.className).not.toContain('bg-sky-500/25');
 
       // Space toggles focused row into selection without losing /documents, and prevents scroll
-      const spaceEvent = new KeyboardEvent('keydown', { key: ' ', bubbles: true, cancelable: true });
-      const notPrevented = list.dispatchEvent(spaceEvent);
+      const notPrevented = fireEvent.keyDown(list, { key: ' ' });
       expect(notPrevented).toBe(false);
       expect(getSelectedPaths()).toEqual(['/documents', '/config.json']);
 
