@@ -145,6 +145,7 @@ export const FilePaneModals: React.FC<FilePaneModalsProps> = ({
       open={propertiesOpen}
       providerId={source.providerId}
       sourceType={source.sourceType}
+      permissionsColumnMode={IS_WINDOWS && source.sourceType === 'local' ? 'windowsLocal' : 'unix'}
       entries={selectedEntries}
       onClose={() => setPropertiesOpen(false)}
       onSaved={() => void load()}

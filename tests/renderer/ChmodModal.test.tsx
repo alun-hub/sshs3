@@ -221,4 +221,24 @@ describe('ChmodModal', () => {
     fireEvent.click(container.firstElementChild as Element);
     expect(onClose).toHaveBeenCalledTimes(2);
   });
+
+  it('shows a live symbolic preview alongside octal notation and updates as checkboxes or octal change', () => {
+    render(
+      <ChmodModal
+        open={true}
+        providerId="sftp-1"
+        entries={[sampleFile]}
+        onClose={vi.fn()}
+        onSaved={vi.fn()}
+      />
+    );
+
+    expect(screen.getByTestId('chmod-symbolic')).toHaveTextContent('rwxr-xr-x');
+
+    fireEvent.click(screen.getByRole('checkbox', { name: 'Others execute' }));
+    expect(screen.getByTestId('chmod-symbolic')).toHaveTextContent('rwxr-xr--');
+
+    fireEvent.change(screen.getByLabelText('Octal notation:'), { target: { value: '0600' } });
+    expect(screen.getByTestId('chmod-symbolic')).toHaveTextContent('rw-------');
+  });
 });

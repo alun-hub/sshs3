@@ -6,6 +6,7 @@ import { DEFAULT_PERF_ITEMS, type PerfLayout, type PerfMetricId } from './perf';
 
 export type AppTheme = 'dark' | 'light' | 'breeze' | 'system';
 export type SessionExitAction = 'reconnect' | 'close' | 'keep';
+export type FilePermissionsFormat = 'symbolic' | 'octal';
 
 export interface ShortcutDefinition {
   id: string;
@@ -126,6 +127,8 @@ export interface AppSettings {
   defaultNewTabType: 'terminal' | 'filemanager';
   confirmBeforeDelete?: boolean;
   showHiddenFiles?: boolean;
+  /** How POSIX file permissions are shown in the File Manager ('symbolic' like rwxr-xr-x, or 'octal' like 755). Default 'symbolic'. */
+  filePermissionsFormat?: FilePermissionsFormat;
   defaultConflictPolicy?: 'ask' | 'overwrite' | 'skip' | 'rename';
   /** Verify target file size and cryptographic checksum after file transfers. Default true. */
   verifyTransferIntegrity?: boolean;
@@ -244,6 +247,7 @@ export const DEFAULT_SETTINGS: AppSettings = {
   defaultNewTabType: 'terminal',
   confirmBeforeDelete: true,
   showHiddenFiles: false,
+  filePermissionsFormat: 'symbolic',
   defaultConflictPolicy: 'ask',
   verifyTransferIntegrity: true,
   shortcuts: { ...DEFAULT_SHORTCUTS },

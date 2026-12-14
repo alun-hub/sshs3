@@ -633,6 +633,7 @@ const AppContent: React.FC = () => {
                       initialSelectedPath={tab.initialSelectedPath}
                       showHiddenFiles={settings.showHiddenFiles ?? false}
                       onToggleHiddenFiles={handleToggleHiddenFiles}
+                      filePermissionsFormat={settings.filePermissionsFormat ?? 'symbolic'}
                       gitIntegrationEnabled={settings.fileManagerGitIntegration ?? true}
                     />
                   </div>

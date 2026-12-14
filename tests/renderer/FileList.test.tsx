@@ -64,12 +64,12 @@ describe('FileList Component', () => {
     expect(screen.getByText('No files match "nonexistent"')).toBeInTheDocument();
   });
 
-  it('renders permissions header and file permissions', () => {
+  it('renders permissions header and symbolic permissions by default with tooltip, and supports octal and windowsLocal modes', () => {
     const permEntries: FileEntry[] = [
       { name: 'app.sh', path: '/app.sh', size: 100, isDirectory: false, permissions: '755' },
     ];
 
-    render(
+    const { rerender } = render(
       <FileList
         entries={permEntries}
         loading={false}
@@ -81,7 +81,89 @@ describe('FileList Component', () => {
 
     // The accessible name starts with the visible text ("Perms"), then spells it out.
     expect(screen.getByRole('button', { name: 'Perms (permissions)' })).toBeInTheDocument();
-    expect(screen.getByText('755')).toBeInTheDocument();
+    const symbolicText = screen.getByText('rwxr-xr-x');
+    expect(symbolicText).toBeInTheDocument();
+    expect(symbolicText.closest('[role="gridcell"]')).toHaveAttribute(
+      'title',
+      'rwxr-xr-x (0755) — Owner: read, write, execute · Group: read, execute · Others: read, execute'
+    );
+
+    // Octal format shows numeric mode with the same explanatory tooltip
+    rerender(
+      <FileList
+        entries={permEntries}
+        loading={false}
+        selectedPaths={new Set()}
+        onSelectionChange={vi.fn()}
+        onOpen={vi.fn()}
+        permissionsFormat="octal"
+      />
+    );
+    const octalText = screen.getByText('755');
+    expect(octalText).toBeInTheDocument();
+    expect(octalText.closest('[role="gridcell"]')).toHaveAttribute(
+      'title',
+      'rwxr-xr-x (0755) — Owner: read, write, execute · Group: read, execute · Others: read, execute'
+    );
+
+    // Local Windows mode shows Attributes column, empty cell for normal files (with full-height hover target), and ACL tooltip
+    const winEntries: FileEntry[] = [
+      { name: 'normal.txt', path: 'C:\\normal.txt', size: 10, isDirectory: false, permissions: '' },
+      { name: 'locked.txt', path: 'C:\\locked.txt', size: 10, isDirectory: false, permissions: 'Read-only' },
+    ];
+    rerender(
+      <FileList
+        entries={winEntries}
+        loading={false}
+        selectedPaths={new Set()}
+        onSelectionChange={vi.fn()}
+        onOpen={vi.fn()}
+        permissionsFormat="octal"
+        permissionsColumnMode="windowsLocal"
+      />
+    );
+    expect(screen.getByRole('button', { name: 'Attributes' })).toBeInTheDocument();
+    expect(screen.getByRole('separator', { name: 'Resize Size and Attributes columns' })).toBeInTheDocument();
+    expect(screen.getByRole('separator', { name: 'Resize Attributes and Modified columns' })).toBeInTheDocument();
+    const lockedRow = screen.getByText('locked.txt').closest('[role="row"]') as HTMLElement;
+    const lockedCell = within(lockedRow).getAllByRole('gridcell')[2];
+    expect(lockedCell).toHaveTextContent('Read-only');
+    expect(lockedCell).toHaveAttribute(
+      'title',
+      'Windows uses access control lists. Use Change Attributes, or Windows Explorer → Properties → Security.'
+    );
+    const normalRow = screen.getByText('normal.txt').closest('[role="row"]') as HTMLElement;
+    const normalCell = within(normalRow).getAllByRole('gridcell')[2];
+    expect(normalCell).toHaveTextContent('');
+    expect(normalCell.className).toContain('self-stretch');
+    expect(normalCell).toHaveAttribute(
+      'title',
+      'Windows uses access control lists. Use Change Attributes, or Windows Explorer → Properties → Security.'
+    );
+  });
+
+  it('does not trigger onEntryDragLeave when dragging across a child cell inside the same row', () => {
+    const onEntryDragLeave = vi.fn();
+    render(
+      <FileList
+        entries={[{ name: 'folder', path: '/folder', size: 0, isDirectory: true, permissions: '755' }]}
+        loading={false}
+        selectedPaths={new Set()}
+        onSelectionChange={vi.fn()}
+        onOpen={vi.fn()}
+        isDropTarget={() => true}
+        onEntryDragLeave={onEntryDragLeave}
+      />
+    );
+    const row = screen.getByText('folder').closest('[role="row"]') as HTMLElement;
+    const permCell = within(row).getAllByRole('gridcell')[2];
+    const innerLeave = new MouseEvent('dragleave', { bubbles: true, relatedTarget: permCell });
+    fireEvent(row, innerLeave);
+    expect(onEntryDragLeave).not.toHaveBeenCalled();
+
+    const outerLeave = new MouseEvent('dragleave', { bubbles: true, relatedTarget: document.body });
+    fireEvent(row, outerLeave);
+    expect(onEntryDragLeave).toHaveBeenCalledTimes(1);
   });
 
   it('is a grid: named, with column headers that expose the sort order, and rows of cells', () => {
@@ -927,7 +1009,7 @@ describe('FileList Component', () => {
       );
 
       const grid = screen.getByRole('grid', { name: 'Files' });
-      expect(grid.style.getPropertyValue('--file-list-cols')).toBe('minmax(120px, 1fr) 72px 52px 128px');
+      expect(grid.style.getPropertyValue('--file-list-cols')).toBe('minmax(120px, 1fr) 72px 78px 128px');
 
       // Every direct child of the header row must be a columnheader (ARIA required-children)
       const headerRow = within(grid).getAllByRole('row')[0];
@@ -938,15 +1020,16 @@ describe('FileList Component', () => {
       fireEvent.pointerMove(window, { clientX: 270 });
       fireEvent.pointerUp(window, { clientX: 270 });
 
-      expect(grid.style.getPropertyValue('--file-list-cols')).toBe('minmax(120px, 1fr) 102px 52px 128px');
+      expect(grid.style.getPropertyValue('--file-list-cols')).toBe('minmax(120px, 1fr) 102px 78px 128px');
       expect(divider).toHaveAttribute('aria-valuenow', '102');
       // Sort order on Name did not flip from ascending to descending
       expect(screen.getAllByRole('columnheader')[0]).toHaveAttribute('aria-sort', 'ascending');
       // Saved under the pane's own localStorage key
       expect(JSON.parse(window.localStorage.getItem('fileList.columnWidths.right') || '{}')).toEqual({
         size: 102,
-        perms: 52,
+        perms: 78,
         modified: 128,
+        v: 2,
       });
     });
 
@@ -968,20 +1051,20 @@ describe('FileList Component', () => {
 
       // Right arrow widens Perms (+12px) and narrows Modified (-12px)
       fireEvent.keyDown(divider, { key: 'ArrowRight' });
-      expect(grid.style.getPropertyValue('--file-list-cols')).toBe('minmax(120px, 1fr) 72px 64px 116px');
+      expect(grid.style.getPropertyValue('--file-list-cols')).toBe('minmax(120px, 1fr) 72px 90px 116px');
 
       // Ctrl+Shift+ArrowLeft is ignored by the divider so global spatial navigation keeps working
       fireEvent.keyDown(divider, { key: 'ArrowLeft', ctrlKey: true, shiftKey: true });
-      expect(grid.style.getPropertyValue('--file-list-cols')).toBe('minmax(120px, 1fr) 72px 64px 116px');
+      expect(grid.style.getPropertyValue('--file-list-cols')).toBe('minmax(120px, 1fr) 72px 90px 116px');
 
       // Double-click resets back to defaults
       fireEvent.doubleClick(divider);
-      expect(grid.style.getPropertyValue('--file-list-cols')).toBe('minmax(120px, 1fr) 72px 52px 128px');
+      expect(grid.style.getPropertyValue('--file-list-cols')).toBe('minmax(120px, 1fr) 72px 78px 128px');
     });
 
     it('restores saved column widths independently per pane scope on mount', () => {
       window.localStorage.clear();
-      window.localStorage.setItem('fileList.columnWidths.left', JSON.stringify({ size: 88, perms: 96, modified: 140 }));
+      window.localStorage.setItem('fileList.columnWidths.left', JSON.stringify({ size: 88, perms: 96, modified: 140, v: 2 }));
 
       const { unmount } = render(
         <FileList
@@ -1009,7 +1092,7 @@ describe('FileList Component', () => {
         />
       );
       expect(screen.getByRole('grid', { name: 'Files' }).style.getPropertyValue('--file-list-cols')).toBe(
-        'minmax(120px, 1fr) 72px 52px 128px'
+        'minmax(120px, 1fr) 72px 78px 128px'
       );
     });
   });

@@ -2,7 +2,7 @@ import type { LogLevel } from '@shared/types/log';
 import React, { useState, useEffect, useRef } from 'react';
 import { useUpdateState } from '../../lib/useUpdateState';
 import { DEFAULT_PERF_ITEMS, type PerfLayout, type PerfMetricId } from '@shared/types/perf';
-import { SHORTCUT_DEFINITIONS, DEFAULT_SHORTCUTS, type AppSettings, type AppTheme, type SessionExitAction, type SmartcardAuthMode } from '@shared/types/settings';
+import { SHORTCUT_DEFINITIONS, DEFAULT_SHORTCUTS, type AppSettings, type AppTheme, type FilePermissionsFormat, type SessionExitAction, type SmartcardAuthMode } from '@shared/types/settings';
 import type { SshCaConfig } from '@shared/types/sshCa';
 import type { AwsNetworkSettings, AwsSignIn } from '@shared/types/aws';
 import { DEFAULT_K8S_DEBUG_IMAGES, type K8sDebugImage } from '@shared/types/kubernetes';
@@ -86,6 +86,9 @@ export function useSettingsForm({ open, initialCategory, currentSettings, onSave
   >(currentSettings.defaultConflictPolicy ?? 'ask');
   const [showHiddenFiles, setShowHiddenFiles] = useState<boolean>(
     currentSettings.showHiddenFiles ?? false
+  );
+  const [filePermissionsFormat, setFilePermissionsFormat] = useState<FilePermissionsFormat>(
+    currentSettings.filePermissionsFormat ?? 'symbolic'
   );
   const [verifyTransferIntegrity, setVerifyTransferIntegrity] = useState<boolean>(
     currentSettings.verifyTransferIntegrity ?? true
@@ -220,6 +223,7 @@ export function useSettingsForm({ open, initialCategory, currentSettings, onSave
       setDefaultNewTab(currentSettings.defaultNewTabType);
       setDefaultConflictPolicy(currentSettings.defaultConflictPolicy ?? 'ask');
       setShowHiddenFiles(currentSettings.showHiddenFiles ?? false);
+      setFilePermissionsFormat(currentSettings.filePermissionsFormat ?? 'symbolic');
       setVerifyTransferIntegrity(currentSettings.verifyTransferIntegrity ?? true);
       setShareFoldersAcrossTypes(currentSettings.shareFoldersAcrossTypes ?? false);
       setConfirmBeforeDelete(currentSettings.confirmBeforeDelete ?? true);
@@ -362,6 +366,7 @@ export function useSettingsForm({ open, initialCategory, currentSettings, onSave
       defaultNewTabType: defaultNewTab,
       defaultConflictPolicy,
       showHiddenFiles,
+      filePermissionsFormat,
       verifyTransferIntegrity,
       shareFoldersAcrossTypes,
       confirmBeforeDelete,
@@ -512,6 +517,8 @@ export function useSettingsForm({ open, initialCategory, currentSettings, onSave
     setDefaultConflictPolicy,
     showHiddenFiles,
     setShowHiddenFiles,
+    filePermissionsFormat,
+    setFilePermissionsFormat,
     verifyTransferIntegrity,
     setVerifyTransferIntegrity,
     shareFoldersAcrossTypes,

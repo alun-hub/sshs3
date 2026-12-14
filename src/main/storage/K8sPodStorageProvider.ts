@@ -195,7 +195,7 @@ done
       const mtimeSec = parseInt(statParts[1], 10);
       const mtimeMs = !isNaN(mtimeSec) && mtimeSec > 0 ? mtimeSec * 1000 : Date.now();
       const rawMode = statParts[2] || '';
-      const permissions = rawMode ? rawMode.slice(-3) : isDirectory ? '755' : '644';
+      const permissions = rawMode ? rawMode.slice(-3) : undefined;
 
       const entryPath = targetDir === '/' ? `/${name}` : `${targetDir}/${name}`;
 
@@ -271,7 +271,7 @@ printf "%s\t%s\t%s\t%s\n" "$isDir" "$out" "$isLink" "$isReg"
     const mtimeSec = parseInt(statParts[1], 10);
     const mtimeMs = !isNaN(mtimeSec) && mtimeSec > 0 ? mtimeSec * 1000 : Date.now();
     const rawMode = statParts[2] || '';
-    const permissions = rawMode ? rawMode.slice(-3) : isDirectory ? '755' : '644';
+    const permissions = rawMode ? rawMode.slice(-3) : undefined;
     const name = path.posix.basename(targetPath);
 
     return {

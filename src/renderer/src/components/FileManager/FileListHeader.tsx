@@ -9,6 +9,7 @@ import {
   type FileListColumnWidths,
 } from '../../lib/fileListColumns';
 import { classNames } from '../../lib/format';
+import type { PermissionsColumnMode } from '../../lib/formatPermissions';
 
 interface FileListHeaderProps {
   sortKey: SortKey;
@@ -20,6 +21,7 @@ interface FileListHeaderProps {
   columnWidths: FileListColumnWidths;
   onColumnWidthsChange: (next: FileListColumnWidths) => void;
   onColumnWidthsCommit: (next: FileListColumnWidths) => void;
+  permissionsColumnMode?: PermissionsColumnMode;
 }
 
 interface SortHeaderProps {
@@ -195,8 +197,11 @@ export const FileListHeader: React.FC<FileListHeaderProps> = ({
   columnWidths,
   onColumnWidthsChange,
   onColumnWidthsCommit,
+  permissionsColumnMode = 'unix',
 }) => {
   const headerRowRef = useRef<HTMLDivElement>(null);
+  const isWindowsLocal = permissionsColumnMode === 'windowsLocal';
+  const permsColName = isWindowsLocal ? 'Attributes' : 'Permissions';
 
   return (
     <div
@@ -242,7 +247,7 @@ export const FileListHeader: React.FC<FileListHeaderProps> = ({
       >
         <ColumnResizeHandle
           divider="size-perms"
-          label="Resize Size and Permissions columns"
+          label={`Resize Size and ${permsColName} columns`}
           valueNow={columnWidths.perms}
           valueMin={FILE_LIST_COLUMN_LIMITS.perms.min}
           valueMax={FILE_LIST_COLUMN_LIMITS.perms.max}
@@ -253,8 +258,8 @@ export const FileListHeader: React.FC<FileListHeaderProps> = ({
         />
       </SortHeader>
       <SortHeader
-        label="Perms"
-        title="Permissions"
+        label={isWindowsLocal ? 'Attributes' : 'Perms'}
+        title={isWindowsLocal ? undefined : 'Permissions'}
         sortKeyName="permissions"
         sortKey={sortKey}
         sortDir={sortDir}
@@ -262,7 +267,7 @@ export const FileListHeader: React.FC<FileListHeaderProps> = ({
       >
         <ColumnResizeHandle
           divider="perms-modified"
-          label="Resize Permissions and Modified columns"
+          label={`Resize ${permsColName} and Modified columns`}
           valueNow={columnWidths.modified}
           valueMin={FILE_LIST_COLUMN_LIMITS.modified.min}
           valueMax={FILE_LIST_COLUMN_LIMITS.modified.max}

@@ -2,6 +2,7 @@ import { toSftpConfig } from '@shared/toSftpConfig';
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { KeyRound } from 'lucide-react';
 import type { SSHConnectionConfig } from '@shared/types/ssh';
+import type { FilePermissionsFormat } from '@shared/types/settings';
 import type { S3Config, SFTPConfig } from '@shared/types/storage';
 import type { SavedPaneState } from '@shared/types/session';
 import type { K8sTerminalTarget, K8sStorageConfig } from '@shared/types/kubernetes';
@@ -59,6 +60,8 @@ interface DualPaneExplorerProps {
   /** Settings > Files & Storage > "Show hidden files and dotfiles". Off by default. */
   showHiddenFiles?: boolean;
   onToggleHiddenFiles?: () => void;
+  /** Settings > Files & Storage > "Permissions Display Format". Default 'symbolic'. */
+  filePermissionsFormat?: FilePermissionsFormat;
   /** Settings > Git & GitHub > "SFTP & File Manager Git Integration". On by default. */
   gitIntegrationEnabled?: boolean;
 }
@@ -77,6 +80,7 @@ export const DualPaneExplorer: React.FC<DualPaneExplorerProps> = ({
   initialSelectedPath,
   showHiddenFiles = false,
   onToggleHiddenFiles,
+  filePermissionsFormat = 'symbolic',
   gitIntegrationEnabled = true,
 }) => {
   const notice = useNotice();
@@ -694,6 +698,7 @@ export const DualPaneExplorer: React.FC<DualPaneExplorerProps> = ({
             shortcuts={shortcuts}
             showHiddenFiles={showHiddenFiles}
             onToggleHiddenFiles={onToggleHiddenFiles}
+            filePermissionsFormat={filePermissionsFormat}
             gitIntegrationEnabled={gitIntegrationEnabled}
           />
           </div>
@@ -721,6 +726,7 @@ export const DualPaneExplorer: React.FC<DualPaneExplorerProps> = ({
             shortcuts={shortcuts}
             showHiddenFiles={showHiddenFiles}
             onToggleHiddenFiles={onToggleHiddenFiles}
+            filePermissionsFormat={filePermissionsFormat}
             gitIntegrationEnabled={gitIntegrationEnabled}
           />
           </div>
