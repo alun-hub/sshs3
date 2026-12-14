@@ -19,6 +19,9 @@ import type {
 } from '../../shared/types/storage';
 import type { SshHostVerifier } from '../ssh/HostKeyVerifier';
 
+/** Symlink targets stat'ed at once while listing a folder (requests are pipelined over one SFTP channel). */
+const SYMLINK_STAT_CONCURRENCY = 8;
+
 /**
  * Parses permissions into an octal permission string (e.g. "755").
  */
@@ -341,6 +344,8 @@ export class SFTPStorageProvider extends BaseStorageProvider implements IStorage
         });
       }
 
+      await this.describeSymlinksByTarget(results);
+
       // Sort directories first, then alphabetical by name
       results.sort((a, b) => {
         if (a.isDirectory && !b.isDirectory) return -1;
@@ -350,6 +355,38 @@ export class SFTPStorageProvider extends BaseStorageProvider implements IStorage
 
       return results;
     });
+  }
+
+  /**
+   * SFTP readdir reports lstat attributes, so a symlink shows its own mode (always 777 on Linux), the length of
+   * its target string as size, and its own date. Like the local pane, describe it by what it points to instead:
+   * one extra stat per symlink only, a few in flight at once. A broken link keeps its own attributes.
+   * isSymlink stays set, so transfers, sync and recursive delete still treat it as a link.
+   */
+  private async describeSymlinksByTarget(entries: FileEntry[]): Promise<void> {
+    const links = entries.filter((entry) => entry.isSymlink);
+    let next = 0;
+    const worker = async (): Promise<void> => {
+      while (next < links.length) {
+        const entry = links[next++];
+        let target: any;
+        try {
+          target = await this.client.stat(entry.path);
+        } catch {
+          continue;
+        }
+        if (!target) continue;
+        const isDir = Boolean(target.isDirectory);
+        entry.isDirectory = isDir;
+        entry.isSpecial = target.isSpecial === true || undefined;
+        if (typeof target.size === 'number') entry.size = target.size;
+        entry.mtime = parseModifyTime(target) ?? entry.mtime;
+        entry.mtimeMs = parseModifyTimeMs(target) ?? entry.mtimeMs;
+        entry.mimeType = isDir ? undefined : getMimeType(entry.name);
+        entry.permissions = extractPermissions(target) ?? entry.permissions;
+      }
+    };
+    await Promise.all(Array.from({ length: Math.min(SYMLINK_STAT_CONCURRENCY, links.length) }, worker));
   }
 
   async stat(remotePath: string): Promise<FileEntry> {
@@ -405,6 +442,18 @@ export class SFTPStorageProvider extends BaseStorageProvider implements IStorage
 
     return this.executeWithReconnect(async () => {
       if (isDirectory) {
+        // A folder symlink is listed as a folder (by its target). Remove the link itself: a recursive rmdir
+        // would list through it and delete the target's contents.
+        let own: { isSymlink?: boolean } | null = null;
+        try {
+          own = await this.client.lstat(resolved);
+        } catch {
+          // Not describable: let rmdir report the real error.
+        }
+        if (own?.isSymlink) {
+          await this.client.delete(resolved);
+          return;
+        }
         await this.client.rmdir(resolved, true);
       } else {
         await this.client.delete(resolved);
