@@ -1268,5 +1268,86 @@ describe('FileList Component', () => {
       fireEvent.keyDown(list, { key: ' ' });
       expect(getSelectedPaths()).toEqual(['/documents', '/backup.tar.gz']);
     });
+
+    it('supports PageDown/PageUp (with Shift), Insert toggle-and-advance, Caps Lock Ctrl+A, and macOS Cmd+Down/Up/Backspace', () => {
+      const onOpen = vi.fn();
+      const onNavigateParent = vi.fn();
+      const onDeleteSelected = vi.fn();
+
+      const MacHarness = () => {
+        const [selected, setSelected] = useState<Set<string>>(new Set());
+        return (
+          <FileList
+            entries={mockEntries}
+            loading={false}
+            selectedPaths={selected}
+            onSelectionChange={setSelected}
+            onOpen={onOpen}
+            onNavigateParent={onNavigateParent}
+            onDeleteSelected={onDeleteSelected}
+            isMac={true}
+          />
+        );
+      };
+
+      const { container } = render(<MacHarness />);
+      const list = container.querySelector('[data-file-list="true"]') as HTMLElement;
+
+      // Insert toggles row 0 (/documents) and advances focus to row 1 (/backup.tar.gz)
+      fireEvent.keyDown(list, { key: 'Insert' });
+      expect(getSelectedPaths()).toEqual(['/documents']);
+      expect(container.querySelector('[data-focused="true"]')).toHaveAttribute('data-entry-path', '/backup.tar.gz');
+
+      // Shift+PageDown extends range from anchor (/documents)
+      fireEvent.keyDown(list, { key: 'PageDown', shiftKey: true });
+      expect(getSelectedPaths()).toEqual(['/documents', '/backup.tar.gz', '/config.json']);
+
+      // Cmd+Down opens focused entry (/config.json), Cmd+Up goes to parent, Cmd+Backspace deletes selection
+      fireEvent.keyDown(list, { key: 'ArrowDown', metaKey: true });
+      expect(onOpen).toHaveBeenCalledWith(expect.objectContaining({ path: '/config.json' }));
+
+      fireEvent.keyDown(list, { key: 'ArrowUp', metaKey: true });
+      expect(onNavigateParent).toHaveBeenCalledTimes(1);
+
+      fireEvent.keyDown(list, { key: 'Backspace', metaKey: true });
+      expect(onDeleteSelected).toHaveBeenCalledTimes(1);
+
+      // Caps Lock Cmd+A selects all
+      fireEvent.keyDown(list, { key: 'A', code: 'KeyA', metaKey: true });
+      expect(getSelectedPaths()).toHaveLength(4);
+    });
+
+    it('still triggers delete on Shift+Delete when entries are selected', () => {
+      const onDeleteSelected = vi.fn();
+      const { container } = render(
+        <FileList
+          entries={mockEntries}
+          loading={false}
+          selectedPaths={new Set(['/backup.tar.gz'])}
+          onSelectionChange={vi.fn()}
+          onOpen={vi.fn()}
+          onDeleteSelected={onDeleteSelected}
+          isMac={false}
+        />
+      );
+      const list = container.querySelector('[data-file-list="true"]') as HTMLElement;
+
+      fireEvent.keyDown(list, { key: 'Delete', shiftKey: true });
+      expect(onDeleteSelected).toHaveBeenCalledTimes(1);
+    });
+
+    it('starts Insert at row 0 rather than toggling the first selected row when no row has focus', () => {
+      const { container } = render(
+        <ControlledFileList initialSelected={['/backup.tar.gz', '/config.json']} />
+      );
+      const list = container.querySelector('[data-file-list="true"]') as HTMLElement;
+
+      expect(container.querySelector('[data-focused="true"]')).toBeNull();
+      fireEvent.keyDown(list, { key: 'Insert' });
+
+      // Row 0 (/documents) is toggled on; pre-selected /backup.tar.gz stays selected; focus moves to row 1
+      expect(getSelectedPaths()).toEqual(['/documents', '/backup.tar.gz', '/config.json']);
+      expect(container.querySelector('[data-focused="true"]')).toHaveAttribute('data-entry-path', '/backup.tar.gz');
+    });
   });
 });

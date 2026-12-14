@@ -14,24 +14,29 @@ Unlike tools relying on JavaScript SSH emulators, sshs3 executes your operating 
 
 The dual-pane explorer is engineered to be 100% operable without a mouse:
 
-| Key / Shortcut | Action | Description |
-| :--- | :--- | :--- |
-| <kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>Left</kbd> / <kbd>Right</kbd> | Switch Active Pane | Toggles keyboard focus between the left and right file panes. |
-| <kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>Up</kbd> | Escape to Tab Bar | Focuses the Tab Bar to switch active workspace tabs with <kbd>Left</kbd>/<kbd>Right</kbd>. |
-| <kbd>Shift</kbd>+<kbd>Up</kbd> / <kbd>Down</kbd> / <kbd>Home</kbd> / <kbd>End</kbd> | Extend / Shrink Selection | Selects a contiguous range from the anchor row to the focused row (clamps at list ends). |
-| <kbd>Ctrl</kbd>+<kbd>Up</kbd> / <kbd>Down</kbd> / <kbd>Home</kbd> / <kbd>End</kbd> | Move Focus Only *(Windows/Linux)* | Moves row focus without changing the current selection (on macOS, use <kbd>Cmd</kbd>+click as in Finder, since Mission Control reserves <kbd>Ctrl</kbd>+Arrow). |
-| <kbd>Space</kbd> | Toggle Row Selection | Adds or removes the focused row from the selection without affecting other selected rows (when type-to-jump is inactive). |
-| <kbd>Enter</kbd> | Open / Edit | Enters the highlighted directory, or opens file in built-in editor. |
-| <kbd>Backspace</kbd> / <kbd>Alt</kbd>+<kbd>Up</kbd> | Ascend Directory | Navigates one directory level up the folder hierarchy. |
-| <kbd>Alt</kbd>+<kbd>Left</kbd> / <kbd>Right</kbd> | History Back / Forward | Navigates backward and forward through visited directories. |
-| <kbd>Ctrl</kbd>+<kbd>L</kbd> / <kbd>Alt</kbd>+<kbd>D</kbd> | Edit Path | Edits the breadcrumb path directly as text; press <kbd>Enter</kbd> to jump. |
-| <kbd>Ctrl</kbd>+<kbd>C</kbd> / <kbd>X</kbd> / <kbd>V</kbd> | Copy / Cut / Paste | Clipboard file operations across folders, servers, and protocols. |
-| <kbd>Ctrl</kbd>+<kbd>F</kbd> | Filter Items | Real-time wildcard filter (e.g. `*.log`, `data-?-final.csv`). |
-| <kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>K</kbd> | Search in Files | Recursive text search (with regex support) across SFTP, S3, or local disk. |
-| <kbd>Ctrl</kbd>+<kbd>H</kbd> | Toggle Hidden Files | Shows or hides dotfiles and hidden directories. |
-| <kbd>F2</kbd> | Rename | Renames the selected file or folder in place. |
-| <kbd>F5</kbd> | Refresh | Re-reads directory listings from the underlying storage provider. |
-| <kbd>Delete</kbd> | Delete | Prompts for confirmation and deletes selected items. |
+| Key / Shortcut (Windows / Linux) | macOS | Action | Description |
+| :--- | :--- | :--- | :--- |
+| <kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>Left</kbd> / <kbd>Right</kbd> | <kbd>⇧</kbd><kbd>⌘</kbd><kbd>←</kbd> / <kbd>→</kbd> | Switch Active Pane | Toggles keyboard focus between the left and right file panes. |
+| <kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>Up</kbd> | <kbd>⇧</kbd><kbd>⌘</kbd><kbd>↑</kbd> | Escape to Tab Bar | Focuses the Tab Bar to switch active workspace tabs with <kbd>Left</kbd>/<kbd>Right</kbd>. |
+| <kbd>Shift</kbd>+<kbd>Up</kbd> / <kbd>Down</kbd> / <kbd>Home</kbd> / <kbd>End</kbd> | <kbd>⇧</kbd><kbd>↑</kbd> / <kbd>↓</kbd> / <kbd>Fn</kbd>+<kbd>⇧</kbd><kbd>←</kbd>/<kbd>→</kbd> | Extend / Shrink Selection | Selects a contiguous range from the anchor row to the focused row (clamps at list ends). |
+| <kbd>PageUp</kbd> / <kbd>PageDown</kbd> (+ <kbd>Shift</kbd> / <kbd>Ctrl</kbd>) | <kbd>Fn</kbd>+<kbd>↑</kbd> / <kbd>↓</kbd> (+ <kbd>⇧</kbd>) | Page Jump / Select | Jumps one viewport height (with <kbd>Shift</kbd> extends range; with <kbd>Ctrl</kbd> moves focus only on Windows/Linux). |
+| <kbd>Ctrl</kbd>+<kbd>Up</kbd> / <kbd>Down</kbd> / <kbd>Home</kbd> / <kbd>End</kbd> | *(<kbd>⌘</kbd>+click)* | Move Focus Only | Moves row focus without changing the current selection (Mission Control reserves <kbd>Ctrl</kbd>+Arrow on macOS). |
+| <kbd>Space</kbd> / <kbd>Insert</kbd> | <kbd>Space</kbd> | Toggle Row Selection | <kbd>Space</kbd> adds or removes the focused row; <kbd>Insert</kbd> toggles and steps down one row (when type-to-jump is inactive). |
+| <kbd>Enter</kbd> | <kbd>↩</kbd> / <kbd>⌘</kbd><kbd>↓</kbd> | Open / Edit | Enters the highlighted directory, or opens file in built-in editor. |
+| <kbd>F4</kbd> | <kbd>Fn</kbd>+<kbd>F4</kbd> | View / Edit File | Opens the single selected file in the built-in editor. |
+| <kbd>Backspace</kbd> / <kbd>Alt</kbd>+<kbd>Up</kbd> | <kbd>⌫</kbd> / <kbd>⌘</kbd><kbd>↑</kbd> | Ascend Directory | Navigates one directory level up the folder hierarchy. |
+| <kbd>Alt</kbd>+<kbd>Left</kbd> / <kbd>Right</kbd> | <kbd>⌥</kbd><kbd>←</kbd> / <kbd>→</kbd> | History Back / Forward | Navigates backward and forward through visited directories. |
+| <kbd>Alt</kbd>+<kbd>Home</kbd> | <kbd>⌥</kbd><kbd>Fn</kbd>+<kbd>←</kbd> | Home Folder | Navigates to the home directory (local disk and SFTP). |
+| <kbd>Ctrl</kbd>+<kbd>L</kbd> / <kbd>Alt</kbd>+<kbd>D</kbd> | <kbd>⌘</kbd><kbd>L</kbd> / <kbd>⌥</kbd><kbd>D</kbd> | Edit Path | Edits the breadcrumb path directly as text; press <kbd>Enter</kbd> to jump. |
+| <kbd>Ctrl</kbd>+<kbd>C</kbd> / <kbd>X</kbd> / <kbd>V</kbd> | <kbd>⌘</kbd><kbd>C</kbd> / <kbd>X</kbd> / <kbd>V</kbd> | Copy / Cut / Paste | Clipboard file operations across folders, servers, and protocols. |
+| <kbd>Ctrl</kbd>+<kbd>F</kbd> | <kbd>⌘</kbd><kbd>F</kbd> | Filter Items | Real-time wildcard filter (e.g. `*.log`, `data-?-final.csv`). |
+| <kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>K</kbd> | <kbd>⇧</kbd><kbd>⌘</kbd><kbd>K</kbd> | Search in Files | Recursive text search (with regex support) across SFTP, S3, or local disk. |
+| <kbd>Ctrl</kbd>+<kbd>H</kbd> | <kbd>⌃</kbd><kbd>H</kbd> / <kbd>⇧</kbd><kbd>⌘</kbd><kbd>.</kbd> | Toggle Hidden Files | Shows or hides dotfiles and hidden directories. |
+| <kbd>F7</kbd> / <kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>N</kbd> | <kbd>⇧</kbd><kbd>⌘</kbd><kbd>N</kbd> / <kbd>F7</kbd> | New Folder | Opens the New Folder dialog in the current directory. |
+| <kbd>Alt</kbd>+<kbd>Enter</kbd> | <kbd>⌘</kbd><kbd>I</kbd> | Properties | Shows properties, permissions/attributes, or S3 Content-Type for selected items. |
+| <kbd>F2</kbd> | <kbd>F2</kbd> | Rename | Renames the selected file or folder in place. |
+| <kbd>F5</kbd> / <kbd>Ctrl</kbd>+<kbd>R</kbd> | <kbd>⌘</kbd><kbd>R</kbd> | Refresh | Re-reads directory listings from the underlying storage provider. |
+| <kbd>Delete</kbd> | <kbd>⌘</kbd><kbd>⌫</kbd> / <kbd>⌦</kbd> | Delete | Prompts for confirmation and deletes selected items. |
 
 > [!TIP]
 > **Type to Jump & Resizable Columns:** Typing letters anywhere in the file list instantly jumps selection to the first file or folder matching those characters. Drag the dividers between column headers (or focus a divider and press <kbd>Left</kbd>/<kbd>Right</kbd>) to resize **Name**, **Size**, **Perms**, and **Modified**; double-click or press <kbd>Enter</kbd> on a divider to reset to defaults. Column widths are remembered per pane. For multi-selection, <kbd>Ctrl</kbd>+<kbd>Shift</kbd>+Arrow remains reserved for switching panes and escaping to the Tab Bar; use <kbd>Ctrl</kbd>+Arrow with <kbd>Space</kbd> (or <kbd>Ctrl</kbd>/<kbd>Cmd</kbd>+<kbd>Shift</kbd>+click) for non-contiguous selections.

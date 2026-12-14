@@ -592,4 +592,41 @@ describe('FilePane Ctrl+F filter shortcut and dialog guard', () => {
     fireEvent.keyDown(closeBtn, { key: 'F5' });
     expect(storageList).toHaveBeenCalledTimes(1);
   });
+
+  it('opens New Folder on F7 / Ctrl+Shift+N, Properties on Alt+Enter, editor on F4, and refreshes on Ctrl+R', async () => {
+    const { storageList } = setup();
+    (window as any).multissh.storageStat = vi.fn().mockResolvedValue(sampleEntries[0]);
+
+    await screen.findByText('notes.txt');
+    const list = screen.getByTestId('file-pane-left').querySelector('[data-file-list="true"]') as HTMLElement;
+
+    // Ctrl+R refreshes
+    fireEvent.keyDown(list, { key: 'r', code: 'KeyR', ctrlKey: true });
+    await waitFor(() => expect(storageList).toHaveBeenCalledTimes(2));
+
+    // F7 opens New Folder dialog
+    fireEvent.keyDown(list, { key: 'F7' });
+    expect(await screen.findByText('Create New Folder')).toBeInTheDocument();
+    fireEvent.keyDown(document.body, { key: 'Escape' });
+    await waitFor(() => expect(screen.queryByText('Create New Folder')).toBeNull());
+
+    // Ctrl+Shift+N also opens New Folder dialog
+    fireEvent.keyDown(list, { key: 'N', code: 'KeyN', ctrlKey: true, shiftKey: true });
+    expect(await screen.findByText('Create New Folder')).toBeInTheDocument();
+    fireEvent.keyDown(document.body, { key: 'Escape' });
+    await waitFor(() => expect(screen.queryByText('Create New Folder')).toBeNull());
+
+    // Select notes.txt -> Alt+Enter opens Properties (and does NOT open editor!)
+    const row = (await screen.findByText('notes.txt')).closest('[role="row"]') as HTMLElement;
+    fireEvent.click(row);
+    fireEvent.keyDown(list, { key: 'Enter', altKey: true });
+    expect(await screen.findByRole('dialog', { name: 'Properties' })).toBeInTheDocument();
+    expect(screen.queryByTestId('editor')).toBeNull();
+    fireEvent.keyDown(document.body, { key: 'Escape' });
+    await waitFor(() => expect(screen.queryByRole('dialog', { name: 'Properties' })).toBeNull());
+
+    // F4 opens FileEditorModal for single selected file
+    fireEvent.keyDown(list, { key: 'F4' });
+    expect(await screen.findByTestId('editor')).toBeInTheDocument();
+  });
 });

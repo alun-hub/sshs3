@@ -1,4 +1,4 @@
-export type FileListNavKey = 'ArrowDown' | 'ArrowUp' | 'Home' | 'End';
+export type FileListNavKey = 'ArrowDown' | 'ArrowUp' | 'Home' | 'End' | 'PageDown' | 'PageUp';
 
 export interface RowClickModifiers {
   shiftKey: boolean;
@@ -29,19 +29,28 @@ export interface SpaceToggleResult {
   anchorPath: string;
 }
 
+export interface InsertToggleResult {
+  selectedPaths: Set<string>;
+  focusedPath: string;
+  anchorPath: string;
+  targetIndex: number;
+}
+
 /**
  * Computes the next row index for keyboard list navigation.
  * Plain ArrowDown/ArrowUp wrap at the ends; pass `clamp: true` (for Shift/Ctrl navigation) to stop at boundaries.
+ * PageDown/PageUp always clamp and advance by `pageStep` (default 1).
  * Returns -1 for an empty list.
  */
 export function nextNavigationIndex(
   count: number,
   currentIndex: number,
   key: FileListNavKey,
-  options?: { clamp?: boolean }
+  options?: { clamp?: boolean; pageStep?: number }
 ): number {
   if (count <= 0) return -1;
   const clamp = options?.clamp ?? false;
+  const step = Math.max(1, options?.pageStep ?? 1);
   switch (key) {
     case 'ArrowDown':
       if (currentIndex === -1) return 0;
@@ -51,6 +60,12 @@ export function nextNavigationIndex(
       if (currentIndex === -1) return count - 1;
       if (clamp) return Math.max(0, currentIndex - 1);
       return currentIndex > 0 ? currentIndex - 1 : count - 1;
+    case 'PageDown':
+      if (currentIndex === -1) return 0;
+      return Math.min(count - 1, currentIndex + step);
+    case 'PageUp':
+      if (currentIndex === -1) return count - 1;
+      return Math.max(0, currentIndex - step);
     case 'Home':
       return 0;
     case 'End':
@@ -88,13 +103,14 @@ export function selectionAfterKeyNavigation(
   currentIndex: number,
   key: FileListNavKey,
   anchorPath: string | null,
-  modifiers: KeyNavModifiers
+  modifiers: KeyNavModifiers,
+  pageStep?: number
 ): KeyNavSelectionResult | null {
   if (paths.length === 0) return null;
   if (modifiers.ctrlKey && modifiers.shiftKey) return null;
 
   if (modifiers.ctrlKey) {
-    const targetIndex = nextNavigationIndex(paths.length, currentIndex, key, { clamp: true });
+    const targetIndex = nextNavigationIndex(paths.length, currentIndex, key, { clamp: true, pageStep });
     return {
       targetIndex,
       focusedPath: paths[targetIndex],
@@ -105,7 +121,7 @@ export function selectionAfterKeyNavigation(
 
   if (modifiers.shiftKey) {
     if (currentIndex === -1) {
-      const targetIndex = key === 'ArrowUp' || key === 'End' ? paths.length - 1 : 0;
+      const targetIndex = key === 'ArrowUp' || key === 'End' || key === 'PageUp' ? paths.length - 1 : 0;
       const targetPath = paths[targetIndex];
       return {
         targetIndex,
@@ -115,7 +131,7 @@ export function selectionAfterKeyNavigation(
       };
     }
 
-    const targetIndex = nextNavigationIndex(paths.length, currentIndex, key, { clamp: true });
+    const targetIndex = nextNavigationIndex(paths.length, currentIndex, key, { clamp: true, pageStep });
     const resolvedAnchorIndex = anchorPath !== null ? paths.indexOf(anchorPath) : -1;
     const anchorIndex = resolvedAnchorIndex !== -1 ? resolvedAnchorIndex : currentIndex;
     return {
@@ -126,7 +142,7 @@ export function selectionAfterKeyNavigation(
     };
   }
 
-  const targetIndex = nextNavigationIndex(paths.length, currentIndex, key, { clamp: false });
+  const targetIndex = nextNavigationIndex(paths.length, currentIndex, key, { clamp: false, pageStep });
   const targetPath = paths[targetIndex];
   return {
     targetIndex,
@@ -151,6 +167,30 @@ export function selectionAfterSpaceToggle(
   if (next.has(targetPath)) next.delete(targetPath);
   else next.add(targetPath);
   return { selectedPaths: next, anchorPath: targetPath };
+}
+
+/**
+ * Classic MC/Total Commander Insert behavior: toggles the active row (defaulting to row 0 if none focused)
+ * without clearing other selected rows, and advances focus one row down (clamped at the end).
+ */
+export function selectionAfterInsertToggle(
+  paths: readonly string[],
+  currentIndex: number,
+  selectedPaths: ReadonlySet<string>
+): InsertToggleResult | null {
+  if (paths.length === 0) return null;
+  const idx = currentIndex >= 0 && currentIndex < paths.length ? currentIndex : 0;
+  const targetPath = paths[idx];
+  const next = new Set(selectedPaths);
+  if (next.has(targetPath)) next.delete(targetPath);
+  else next.add(targetPath);
+  const nextFocusIndex = Math.min(paths.length - 1, idx + 1);
+  return {
+    selectedPaths: next,
+    focusedPath: paths[nextFocusIndex],
+    anchorPath: targetPath,
+    targetIndex: nextFocusIndex,
+  };
 }
 
 /**

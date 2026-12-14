@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { comboFromKeyboardEvent } from '../../src/renderer/src/lib/shortcuts';
+import { comboFromKeyboardEvent, matchesLetter } from '../../src/renderer/src/lib/shortcuts';
 import { SHORTCUT_DEFINITIONS } from '../../src/shared/types/settings';
 
 describe('default shortcuts', () => {
@@ -137,5 +137,27 @@ describe('comboFromKeyboardEvent', () => {
     expect(comboFromKeyboardEvent({ key: 'ArrowDown', code: 'ArrowDown', ctrlKey: true, metaKey: false, altKey: false, shiftKey: true })).toBe(
       'Ctrl+Shift+Down'
     );
+  });
+});
+
+describe('matchesLetter', () => {
+  it('matches lowercase and Caps Lock uppercase letters', () => {
+    expect(matchesLetter({ key: 'f', code: 'KeyF' }, 'f')).toBe(true);
+    expect(matchesLetter({ key: 'F', code: 'KeyF' }, 'f')).toBe(true);
+    expect(matchesLetter({ key: 'F' }, 'f')).toBe(true);
+  });
+
+  it('falls back to e.code for non-Latin layouts (e.g. Cyrillic) and Option-composed symbols', () => {
+    // Russian layout: physical KeyF produces 'а'
+    expect(matchesLetter({ key: 'а', code: 'KeyF' }, 'f')).toBe(true);
+    // macOS Option+D produces '∂'
+    expect(matchesLetter({ key: '∂', code: 'KeyD' }, 'd')).toBe(true);
+    expect(matchesLetter({ key: 'а', code: 'KeyA' }, 'f')).toBe(false);
+  });
+
+  it('respects Latin alternative layouts like AZERTY instead of overriding by physical code', () => {
+    // On AZERTY, physical KeyQ types 'a' and physical KeyA types 'q'
+    expect(matchesLetter({ key: 'a', code: 'KeyQ' }, 'a')).toBe(true);
+    expect(matchesLetter({ key: 'q', code: 'KeyA' }, 'a')).toBe(false);
   });
 });

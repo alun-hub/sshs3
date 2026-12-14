@@ -31,7 +31,7 @@ import {
 import type { FileEntry } from '@shared/types/storage';
 import type { GitRepoStatus } from '@shared/types/git';
 import { parentPath } from '../../lib/format';
-import { IS_WINDOWS } from '../../lib/platform';
+import { IS_MAC, IS_WINDOWS, MOD_KEY } from '../../lib/platform';
 import type { ContextMenuItem } from './ContextMenu';
 import type { SourceType } from './types';
 import { canCreateFileIn } from './filePaneHelpers';
@@ -189,28 +189,28 @@ export function buildContextMenuItems(input: FilePaneContextMenuInput): ContextM
             : []),
           {
             key: 'cut',
-            label: 'Cut (Ctrl+X)',
+            label: `Cut (${MOD_KEY}X)`,
             icon: Scissors,
             disabled: selectedEntries.length === 0,
             onSelect: handleCut,
           },
           {
             key: 'copy',
-            label: 'Copy (Ctrl+C)',
+            label: `Copy (${MOD_KEY}C)`,
             icon: Copy,
             disabled: selectedEntries.length === 0,
             onSelect: handleCopy,
           },
           {
             key: 'paste',
-            label: 'Paste (Ctrl+V)',
+            label: `Paste (${MOD_KEY}V)`,
             icon: Clipboard,
             disabled: !clipboard || clipboard.sourcePaths.length === 0,
             onSelect: handlePaste,
           },
           {
             key: 'rename',
-            label: 'Rename',
+            label: 'Rename (F2)',
             icon: Pencil,
             disabled: selectedEntries.length !== 1,
             onSelect: handleRenameStart,
@@ -376,14 +376,14 @@ export function buildContextMenuItems(input: FilePaneContextMenuInput): ContextM
             : []),
           {
             key: 'properties',
-            label: 'Properties',
+            label: IS_MAC ? 'Properties (⌘I)' : 'Properties (Alt+Enter)',
             icon: Info,
             separatorBefore: sourceType !== 's3',
             onSelect: () => setPropertiesOpen(true),
           },
           {
             key: 'delete',
-            label: 'Delete',
+            label: IS_MAC ? 'Delete (⌘⌫)' : 'Delete (Del)',
             icon: Trash2,
             danger: true,
             separatorBefore: true,
@@ -391,20 +391,20 @@ export function buildContextMenuItems(input: FilePaneContextMenuInput): ContextM
           },
         ]
       : [
-          { key: 'newfolder', label: 'New Folder', icon: FolderPlus, onSelect: () => void handleNewFolder() },
+          { key: 'newfolder', label: IS_MAC ? 'New Folder (⇧⌘N)' : 'New Folder (F7)', icon: FolderPlus, onSelect: () => void handleNewFolder() },
           ...(canCreateFileIn(sourceType, currentPath)
             ? [{ key: 'newfile', label: 'New File', icon: FilePlus, onSelect: () => void handleNewFile() }]
             : []),
           {
             key: 'paste',
-            label: 'Paste (Ctrl+V)',
+            label: `Paste (${MOD_KEY}V)`,
             icon: Clipboard,
             disabled: !clipboard || clipboard.sourcePaths.length === 0,
             onSelect: handlePaste,
           },
-          { key: 'select-pattern', label: 'Select by Pattern... (Ctrl+S)', icon: ListChecks, onSelect: () => setPatternOpen(true) },
-          { key: 'invert-selection', label: 'Invert Selection (Ctrl+Shift+A)', icon: ListChecks, onSelect: handleInvertSelection },
-          { key: 'refresh', label: 'Refresh', icon: RefreshCw, onSelect: () => void load(true) },
+          { key: 'select-pattern', label: `Select by Pattern... (${MOD_KEY}S)`, icon: ListChecks, onSelect: () => setPatternOpen(true) },
+          { key: 'invert-selection', label: IS_MAC ? 'Invert Selection (⇧⌘A)' : 'Invert Selection (Ctrl+Shift+A)', icon: ListChecks, onSelect: handleInvertSelection },
+          { key: 'refresh', label: IS_MAC ? 'Refresh (⌘R)' : 'Refresh (F5)', icon: RefreshCw, onSelect: () => void load(true) },
           {
             key: 'search-in-files',
             label: 'Search in Files...',

@@ -28,9 +28,9 @@ import { recursiveFilterFiles, RECURSIVE_MAX_RESULTS } from '../../lib/recursive
 import { buildDragPayload, type PaneSide, type PaneSource, type SourceType } from './types';
 import { offersAwsSsoSignIn } from '@shared/types/aws';
 import { isListingStale } from '../../lib/staleListing';
-import { comboFromKeyboardEvent } from '../../lib/shortcuts';
+import { matchFilePaneShortcut } from '../../lib/filePaneShortcuts';
 import { IS_MAC, IS_WINDOWS } from '../../lib/platform';
-import { DEFAULT_SHORTCUTS, type FilePermissionsFormat } from '@shared/types/settings';
+import type { FilePermissionsFormat } from '@shared/types/settings';
 import { createRendererLogger } from '../../lib/log';
 const log = createRendererLogger('FilePane');
 
@@ -778,109 +778,89 @@ export const FilePane: React.FC<FilePaneProps> = ({
 
   const handlePaneKeyDown = (e: React.KeyboardEvent<HTMLDivElement>) => {
     const target = e.target as HTMLElement | null;
-    // Modals (FileEditorModal, PropertiesModal, ChmodModal, ...) render inside this pane div,
-    // so their React keydown events bubble here and must not trigger pane-level shortcuts.
-    if (target?.closest('[role="dialog"]')) return;
-
-    const isInput =
+    const isInput = Boolean(
       target &&
-      (target.tagName === 'INPUT' ||
-        target.tagName === 'TEXTAREA' ||
-        target.tagName === 'SELECT' ||
-        target.isContentEditable);
+        (target.tagName === 'INPUT' ||
+          target.tagName === 'TEXTAREA' ||
+          target.tagName === 'SELECT' ||
+          target.isContentEditable)
+    );
+    const action = matchFilePaneShortcut(e, {
+      mac: IS_MAC,
+      inDialog: Boolean(target?.closest('[role="dialog"]')),
+      isInput,
+      supportsHome: source.sourceType !== 's3' && source.sourceType !== 'k8s',
+      selectedCount: selectedEntries.length,
+      canEditSingleFile: selectedEntries.length === 1 && !selectedEntries[0].isDirectory,
+      canToggleHidden: Boolean(onToggleHiddenFiles),
+      shortcuts,
+    });
+    if (!action) return;
 
-    const modFilter = IS_MAC ? e.metaKey && !e.ctrlKey : e.ctrlKey && !e.metaKey;
-    if (e.key.toLowerCase() === 'f' && modFilter && !e.shiftKey && !e.altKey) {
-      e.preventDefault();
-      setShowFilter(true);
-      const focusFilter = () => {
-        filterInputRef.current?.focus();
-        filterInputRef.current?.select();
-      };
-      if (filterInputRef.current) focusFilter();
-      else setTimeout(focusFilter, 0);
-      return;
-    }
-
-    if (e.key === 'F5') {
-      e.preventDefault();
-      void load(true);
-      return;
-    }
-
-    if (isInput) return;
-
-    if (e.key === 'ArrowUp' && e.altKey) {
-      e.preventDefault();
-      onPathChange(parentPath(currentPath));
-      return;
-    }
-
-    if (e.key === 'ArrowLeft' && e.altKey) {
-      e.preventDefault();
-      handleGoBack();
-      return;
-    }
-
-    if (e.key === 'ArrowRight' && e.altKey) {
-      e.preventDefault();
-      handleGoForward();
-      return;
-    }
-
-    // Browser-address-bar convention (§25): edit the path with the whole thing selected.
-    if ((e.key === 'l' && (e.ctrlKey || e.metaKey)) || (e.key === 'd' && e.altKey)) {
-      e.preventDefault();
-      breadcrumbsRef.current?.startEditing();
-      return;
-    }
-
-    if (e.key.toLowerCase() === 's' && (e.ctrlKey || e.metaKey) && !e.shiftKey && !e.altKey) {
-      e.preventDefault();
-      setPatternOpen(true);
-      return;
-    }
-
-    if (e.key.toLowerCase() === 'a' && (e.ctrlKey || e.metaKey) && e.shiftKey && !e.altKey) {
-      e.preventDefault();
-      handleInvertSelection();
-      return;
-    }
-
-    // On a Mac ⌘H is the menu's Hide sshs3, which only runs if the page leaves the key alone: there ⌃H and, as in
-    // Finder, ⌘⇧. do this instead.
-    const macHiddenFilesKey = IS_MAC && e.metaKey && e.shiftKey && !e.altKey && e.code === 'Period';
-    const hiddenFilesKey = e.key === 'h' && (e.ctrlKey || (e.metaKey && !IS_MAC)) && !e.shiftKey && !e.altKey;
-    if ((hiddenFilesKey || macHiddenFilesKey) && onToggleHiddenFiles) {
-      e.preventDefault();
-      onToggleHiddenFiles();
-      return;
-    }
-
-    if (e.key === 'c' && (e.ctrlKey || e.metaKey)) {
-      e.preventDefault();
-      handleCopy();
-      return;
-    }
-
-    if (e.key === 'x' && (e.ctrlKey || e.metaKey)) {
-      e.preventDefault();
-      handleCut();
-      return;
-    }
-
-    if (e.key === 'v' && (e.ctrlKey || e.metaKey)) {
-      e.preventDefault();
-      handlePaste();
-      return;
-    }
-
-    const combo = comboFromKeyboardEvent(e);
-    if (combo === null) return;
-    const binding = (shortcuts || DEFAULT_SHORTCUTS)['searchInFiles'];
-    if (binding && combo.toLowerCase() === binding.toLowerCase()) {
-      e.preventDefault();
-      setSearchOpen(true);
+    e.preventDefault();
+    switch (action) {
+      case 'filter': {
+        setShowFilter(true);
+        const focusFilter = () => {
+          filterInputRef.current?.focus();
+          filterInputRef.current?.select();
+        };
+        if (filterInputRef.current) focusFilter();
+        else setTimeout(focusFilter, 0);
+        break;
+      }
+      case 'refresh':
+        void load(true);
+        break;
+      case 'parent':
+        onPathChange(parentPath(currentPath));
+        break;
+      case 'back':
+        handleGoBack();
+        break;
+      case 'forward':
+        handleGoForward();
+        break;
+      case 'home':
+        void handleGoHome();
+        break;
+      case 'properties':
+        setPropertiesOpen(true);
+        break;
+      case 'newFolder':
+        handleNewFolder();
+        break;
+      case 'edit':
+        setEditorTailMode(false);
+        setEditorEntry(selectedEntries[0]);
+        break;
+      case 'delete':
+        void handleDelete();
+        break;
+      case 'editPath':
+        breadcrumbsRef.current?.startEditing();
+        break;
+      case 'selectPattern':
+        setPatternOpen(true);
+        break;
+      case 'invertSelection':
+        handleInvertSelection();
+        break;
+      case 'toggleHidden':
+        onToggleHiddenFiles?.();
+        break;
+      case 'copy':
+        handleCopy();
+        break;
+      case 'cut':
+        handleCut();
+        break;
+      case 'paste':
+        handlePaste();
+        break;
+      case 'searchInFiles':
+        setSearchOpen(true);
+        break;
     }
   };
 

@@ -3,11 +3,14 @@ import type { FileEntry } from '@shared/types/storage';
 import {
   findTypeaheadMatchIndex,
   nextTypeaheadBuffer,
+  selectionAfterInsertToggle,
   selectionAfterKeyNavigation,
   selectionAfterRowClick,
   selectionAfterSpaceToggle,
   type FileListNavKey,
 } from '../../lib/fileListSelection';
+import { matchesLetter } from '../../lib/shortcuts';
+import { IS_MAC } from '../../lib/platform';
 
 export interface UseFileListKeyboardOptions {
   sorted: FileEntry[];
@@ -19,6 +22,8 @@ export interface UseFileListKeyboardOptions {
   renamingPath?: string | null;
   containerRef: React.RefObject<HTMLDivElement | null>;
   scrollToIndex: (index: number) => void;
+  rowHeight?: number;
+  isMac?: boolean;
   onOpen: (entry: FileEntry) => void;
   onEntryContextMenu?: (entry: FileEntry, e: React.MouseEvent) => void;
   onPaneContextMenu?: (e: React.MouseEvent) => void;
@@ -55,6 +60,8 @@ export function useFileListKeyboard({
   renamingPath,
   containerRef,
   scrollToIndex,
+  rowHeight = 26,
+  isMac = IS_MAC,
   onOpen,
   onEntryContextMenu,
   onPaneContextMenu,
@@ -152,14 +159,20 @@ export function useFileListKeyboard({
         return;
       }
 
-      if (e.key === 'a' && (e.ctrlKey || e.metaKey)) {
+      const isPrimaryMod = isMac ? e.metaKey && !e.ctrlKey : e.ctrlKey && !e.metaKey;
+
+      if (matchesLetter(e, 'a') && isPrimaryMod && !e.shiftKey && !e.altKey) {
         e.preventDefault();
         e.stopPropagation();
         onSelectionChange(new Set(sorted.map((item) => item.path)));
         return;
       }
 
-      if (e.key === 'Delete' && selectedPaths.size > 0) {
+      if (
+        ((e.key === 'Delete' && !e.ctrlKey && !e.metaKey && !e.altKey) ||
+          (isMac && e.key === 'Backspace' && e.metaKey && !e.ctrlKey && !e.altKey && !e.shiftKey)) &&
+        selectedPaths.size > 0
+      ) {
         e.preventDefault();
         e.stopPropagation();
         onDeleteSelected?.();
@@ -168,9 +181,14 @@ export function useFileListKeyboard({
 
       // Up one level; checked before the empty-list return so an empty folder can still be left. While typeahead is
       // active Backspace edits the search text instead (handled below).
-      if (e.key === 'Backspace' && !typeaheadBufferRef.current && !e.ctrlKey && !e.metaKey && !e.altKey && !e.shiftKey) {
+      if (
+        (e.key === 'Backspace' && !typeaheadBufferRef.current && !e.ctrlKey && !e.metaKey && !e.altKey && !e.shiftKey) ||
+        (e.key === 'ArrowUp' && e.altKey && !e.ctrlKey && !e.metaKey && !e.shiftKey) ||
+        (isMac && e.key === 'ArrowUp' && e.metaKey && !e.ctrlKey && !e.altKey && !e.shiftKey)
+      ) {
         e.preventDefault();
         e.stopPropagation();
+        clearTypeahead();
         onNavigateParent?.();
         return;
       }
@@ -180,42 +198,42 @@ export function useFileListKeyboard({
       const activeIndex = activePath ? sorted.findIndex((item) => item.path === activePath) : -1;
       const firstSelectedIndex = sorted.findIndex((item) => selectedPaths.has(item.path));
       const currentIndex = activeIndex !== -1 ? activeIndex : firstSelectedIndex;
-      if (e.key === 'c' && (e.ctrlKey || e.metaKey)) {
+      if (matchesLetter(e, 'c') && isPrimaryMod && !e.shiftKey && !e.altKey) {
         e.preventDefault();
         e.stopPropagation();
         onCopySelected?.();
         return;
       }
 
-      if (e.key === 'x' && (e.ctrlKey || e.metaKey)) {
+      if (matchesLetter(e, 'x') && isPrimaryMod && !e.shiftKey && !e.altKey) {
         e.preventDefault();
         e.stopPropagation();
         onCutSelected?.();
         return;
       }
 
-      if (e.key === 'v' && (e.ctrlKey || e.metaKey)) {
+      if (matchesLetter(e, 'v') && isPrimaryMod && !e.shiftKey && !e.altKey) {
         e.preventDefault();
         e.stopPropagation();
         onPaste?.();
         return;
       }
 
-      if (e.key === 'ArrowLeft' && e.altKey) {
+      if (e.key === 'ArrowLeft' && e.altKey && !e.ctrlKey && !e.metaKey && !e.shiftKey) {
         e.preventDefault();
         e.stopPropagation();
         onNavigateBack?.();
         return;
       }
 
-      if (e.key === 'ArrowRight' && e.altKey) {
+      if (e.key === 'ArrowRight' && e.altKey && !e.ctrlKey && !e.metaKey && !e.shiftKey) {
         e.preventDefault();
         e.stopPropagation();
         onNavigateForward?.();
         return;
       }
 
-      if (e.key === 'F2') {
+      if (e.key === 'F2' && !e.ctrlKey && !e.metaKey && !e.altKey && !e.shiftKey) {
         e.preventDefault();
         clearTypeahead();
         if (selectedPaths.size === 1) {
@@ -224,8 +242,9 @@ export function useFileListKeyboard({
         return;
       }
 
-      if (e.key === 'F5') {
+      if (e.key === 'F5' && !e.ctrlKey && !e.metaKey && !e.altKey && !e.shiftKey) {
         e.preventDefault();
+        e.stopPropagation();
         clearTypeahead();
         onRefresh?.();
         return;
@@ -245,25 +264,55 @@ export function useFileListKeyboard({
         return;
       }
 
-      if (e.key === 'ArrowUp' && e.altKey) {
+      if (e.key === 'Insert' && !e.ctrlKey && !e.metaKey && !e.altKey && !e.shiftKey) {
         e.preventDefault();
         clearTypeahead();
-        onNavigateParent?.();
+        const res = selectionAfterInsertToggle(
+          sorted.map((item) => item.path),
+          activeIndex,
+          selectedPaths
+        );
+        if (res) {
+          setFocusedPath(res.focusedPath);
+          setAnchorPath(res.anchorPath);
+          onSelectionChange(res.selectedPaths);
+          scrollToIndex(res.targetIndex);
+        }
         return;
       }
 
-      if (e.key === 'ArrowDown' || e.key === 'ArrowUp' || e.key === 'Home' || e.key === 'End') {
-        if (e.altKey) return;
+      if (isMac && e.key === 'ArrowDown' && e.metaKey && !e.ctrlKey && !e.altKey && !e.shiftKey) {
+        e.preventDefault();
+        e.stopPropagation();
+        clearTypeahead();
+        const selected =
+          (activePath && sorted.find((it) => it.path === activePath)) ||
+          (selectedPaths.size === 1 ? sorted.find((it) => selectedPaths.has(it.path)) : undefined);
+        if (selected) onOpen(selected);
+        return;
+      }
+
+      if (
+        e.key === 'ArrowDown' ||
+        e.key === 'ArrowUp' ||
+        e.key === 'Home' ||
+        e.key === 'End' ||
+        e.key === 'PageDown' ||
+        e.key === 'PageUp'
+      ) {
+        if (e.altKey || e.metaKey) return;
         e.preventDefault();
         clearTypeahead();
         const navKey: FileListNavKey = e.key;
+        const pageStep = Math.max(1, Math.floor((containerRef.current?.clientHeight ?? 0) / rowHeight) - 1);
         // Ctrl+Arrow (focus-only) checks `e.ctrlKey` only — not `e.metaKey` — so macOS Cmd+Arrow stays free.
         const nav = selectionAfterKeyNavigation(
           sorted.map((item) => item.path),
           currentIndex,
           navKey,
           anchorPath,
-          { shiftKey: e.shiftKey, ctrlKey: e.ctrlKey && !e.metaKey }
+          { shiftKey: e.shiftKey, ctrlKey: e.ctrlKey && !e.metaKey },
+          pageStep
         );
         if (!nav) return;
         setFocusedPath(nav.focusedPath);
@@ -277,7 +326,7 @@ export function useFileListKeyboard({
         return;
       }
 
-      if (e.key === 'Enter') {
+      if (e.key === 'Enter' && !e.altKey && !e.ctrlKey && !e.metaKey && !e.shiftKey) {
         e.preventDefault();
         clearTypeahead();
         const selected =
@@ -403,6 +452,8 @@ export function useFileListKeyboard({
       focusedPath,
       setFocusedPath,
       containerRef,
+      rowHeight,
+      isMac,
       onEntryContextMenu,
       onPaneContextMenu,
     ]

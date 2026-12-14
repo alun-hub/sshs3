@@ -57,6 +57,8 @@ interface FileListProps {
   permissionsFormat?: FilePermissionsFormat;
   /** Column mode: 'unix' (Perms) or 'windowsLocal' (Attributes on local Windows panes). Default 'unix'. */
   permissionsColumnMode?: PermissionsColumnMode;
+  /** Override platform macOS detection (for OS-independent unit/UI tests). */
+  isMac?: boolean;
 }
 
 function iconForEntry(entry: FileEntry) {
@@ -107,6 +109,7 @@ export const FileList: React.FC<FileListProps> = ({
   columnStorageKey,
   permissionsFormat = 'symbolic',
   permissionsColumnMode = 'unix',
+  isMac,
 }) => {
   const [sortKey, setSortKey] = useState<SortKey>('name');
   const [sortDir, setSortDir] = useState<SortDir>('asc');
@@ -297,6 +300,8 @@ export const FileList: React.FC<FileListProps> = ({
     renamingPath,
     containerRef,
     scrollToIndex,
+    rowHeight: FILE_ROW_HEIGHT,
+    isMac,
     onOpen,
     onEntryContextMenu,
     onPaneContextMenu,
