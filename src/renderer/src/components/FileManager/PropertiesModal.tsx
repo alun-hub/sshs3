@@ -3,6 +3,7 @@ import { Info, Loader2, X } from 'lucide-react';
 import type { FileEntry } from '@shared/types/storage';
 import { formatBytes, describeIpcError } from '../../lib/format';
 import { formatPermissionsDetailed, type PermissionsColumnMode } from '../../lib/formatPermissions';
+import { formatFileEntryType } from '../../lib/fileEntryDisplay';
 import { useModalDismiss } from '../../lib/useModalDismiss';
 import { useDialogFocus } from '../../lib/useDialogFocus';
 import type { SourceType } from './types';
@@ -61,7 +62,17 @@ export const PropertiesModal: React.FC<PropertiesModalProps> = ({
 
   if (!open) return null;
 
-  const single = entries.length === 1 ? (detail ?? entries[0]) : null;
+  const listEntry = entries.length === 1 ? entries[0] : null;
+  // Preserve lstat-derived symlink/special flags from the listing when storageStat follows a symlink.
+  const single = listEntry
+    ? detail
+      ? {
+          ...detail,
+          isSymlink: detail.isSymlink || listEntry.isSymlink,
+          isSpecial: detail.isSpecial || listEntry.isSpecial,
+        }
+      : listEntry
+    : null;
   const totalSize = entries.reduce((sum, e) => sum + (e.isDirectory ? 0 : e.size), 0);
   const fileCount = entries.filter((e) => !e.isDirectory).length;
   const dirCount = entries.filter((e) => e.isDirectory).length;
@@ -71,7 +82,7 @@ export const PropertiesModal: React.FC<PropertiesModalProps> = ({
     ? [
         { label: 'Name', value: single.name },
         { label: 'Path', value: single.path },
-        { label: 'Type', value: single.isDirectory ? 'Folder' : 'File' },
+        { label: 'Type', value: formatFileEntryType(single) },
         { label: 'Size', value: single.isDirectory ? '-' : `${formatBytes(single.size)} (${single.size} bytes)` },
         {
           label: permissionsColumnMode === 'windowsLocal' ? 'Attributes' : 'Permissions',

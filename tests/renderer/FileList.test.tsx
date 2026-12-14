@@ -166,6 +166,46 @@ describe('FileList Component', () => {
     expect(onEntryDragLeave).toHaveBeenCalledTimes(1);
   });
 
+  it('distinguishes symlinks (file and folder) and special files with dedicated icons, styling, and tooltips', () => {
+    render(
+      <FileList
+        entries={[
+          { name: 'resolv.conf', path: '/etc/resolv.conf', size: 926, isDirectory: false, isSymlink: true, permissions: '644' },
+          { name: 'current', path: '/app/current', size: 0, isDirectory: true, isSymlink: true, permissions: '755' },
+          { name: 'docker.sock', path: '/var/run/docker.sock', size: 0, isDirectory: false, isSpecial: true, permissions: '660' },
+          { name: 'plain.txt', path: '/etc/plain.txt', size: 10, isDirectory: false, permissions: '644' },
+        ]}
+        loading={false}
+        selectedPaths={new Set()}
+        onSelectionChange={vi.fn()}
+        onOpen={vi.fn()}
+      />
+    );
+
+    const fileLinkRow = screen.getByText('resolv.conf').closest('[role="row"]') as HTMLElement;
+    expect(fileLinkRow).toHaveAttribute('data-entry-kind', 'file-symlink');
+    expect(within(fileLinkRow).getAllByRole('gridcell')[0]).toHaveAttribute('title', 'Symbolic link');
+    expect(screen.getByText('resolv.conf').className).toContain('italic');
+    expect(fileLinkRow.querySelector('svg')?.getAttribute('class')).toContain('lucide-file-symlink');
+
+    const dirLinkRow = screen.getByText('current').closest('[role="row"]') as HTMLElement;
+    expect(dirLinkRow).toHaveAttribute('data-entry-kind', 'dir-symlink');
+    expect(within(dirLinkRow).getAllByRole('gridcell')[0]).toHaveAttribute('title', 'Symbolic link (Folder)');
+    expect(dirLinkRow.querySelector('svg')?.getAttribute('class')).toContain('lucide-folder-symlink');
+
+    const specialRow = screen.getByText('docker.sock').closest('[role="row"]') as HTMLElement;
+    expect(specialRow).toHaveAttribute('data-entry-kind', 'special');
+    expect(within(specialRow).getAllByRole('gridcell')[0]).toHaveAttribute(
+      'title',
+      'Special file (socket, pipe, or device)'
+    );
+    expect(specialRow.querySelector('svg')?.getAttribute('class')).toContain('lucide-plug');
+
+    const plainRow = screen.getByText('plain.txt').closest('[role="row"]') as HTMLElement;
+    expect(plainRow).toHaveAttribute('data-entry-kind', 'file');
+    expect(within(plainRow).getAllByRole('gridcell')[0]).not.toHaveAttribute('title');
+  });
+
   it('is a grid: named, with column headers that expose the sort order, and rows of cells', () => {
     render(
       <FileList

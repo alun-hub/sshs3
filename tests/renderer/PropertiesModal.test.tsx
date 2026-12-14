@@ -88,4 +88,59 @@ describe('PropertiesModal permissions and attributes display', () => {
       expect(screen.getByText('Read-only')).toBeInTheDocument();
     });
   });
+
+  it('shows Symbolic link and Special file types even when storageStat follows a symlink', async () => {
+    const symlinkEntry: FileEntry = {
+      name: 'resolv.conf',
+      path: '/etc/resolv.conf',
+      size: 926,
+      isDirectory: false,
+      isSymlink: true,
+      permissions: '644',
+      mtime: '2026-12-14 12:42',
+    };
+    // Simulate LocalStorageProvider.stat() following the symlink (omitting isSymlink)
+    (window.multissh.storageStat as ReturnType<typeof vi.fn>).mockResolvedValueOnce({
+      ...symlinkEntry,
+      isSymlink: undefined,
+    });
+
+    const { rerender } = render(
+      <PropertiesModal
+        open={true}
+        providerId="local"
+        sourceType="local"
+        entries={[symlinkEntry]}
+        onClose={vi.fn()}
+      />
+    );
+
+    await waitFor(() => {
+      expect(screen.getByText('Symbolic link')).toBeInTheDocument();
+    });
+
+    const socketEntry: FileEntry = {
+      name: 'docker.sock',
+      path: '/var/run/docker.sock',
+      size: 0,
+      isDirectory: false,
+      isSpecial: true,
+      permissions: '660',
+    };
+    (window.multissh.storageStat as ReturnType<typeof vi.fn>).mockResolvedValueOnce(socketEntry);
+
+    rerender(
+      <PropertiesModal
+        open={true}
+        providerId="local"
+        sourceType="local"
+        entries={[socketEntry]}
+        onClose={vi.fn()}
+      />
+    );
+
+    await waitFor(() => {
+      expect(screen.getByText('Special file (socket, pipe, or device)')).toBeInTheDocument();
+    });
+  });
 });

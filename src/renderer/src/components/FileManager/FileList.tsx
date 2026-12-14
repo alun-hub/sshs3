@@ -10,11 +10,25 @@ import {
 import { FileListHeader } from './FileListHeader';
 import { useFileListKeyboard } from './useFileListKeyboard';
 import { useVirtualizer } from '@tanstack/react-virtual';
-import { File, FileArchive, FileCode, FileImage, FileText, Folder, GitBranch, Loader2, Search } from 'lucide-react';
+import {
+  File,
+  FileArchive,
+  FileCode,
+  FileImage,
+  FileSymlink,
+  FileText,
+  Folder,
+  FolderSymlink,
+  GitBranch,
+  Loader2,
+  Plug,
+  Search,
+} from 'lucide-react';
 import type { FileEntry } from '@shared/types/storage';
 import type { FilePermissionsFormat } from '@shared/types/settings';
 import { classNames, formatBytes } from '../../lib/format';
 import { formatPermissionsCell, type PermissionsColumnMode } from '../../lib/formatPermissions';
+import { fileEntryKind, fileEntryTooltip } from '../../lib/fileEntryDisplay';
 
 
 interface FileListProps {
@@ -63,6 +77,8 @@ interface FileListProps {
 
 function iconForEntry(entry: FileEntry) {
   if (entry.name === '.git') return GitBranch;
+  if (entry.isSymlink) return entry.isDirectory ? FolderSymlink : FileSymlink;
+  if (entry.isSpecial) return Plug;
   if (entry.isDirectory) return Folder;
   const ext = entry.name.split('.').pop()?.toLowerCase() ?? '';
   if (['png', 'jpg', 'jpeg', 'gif', 'svg', 'webp', 'bmp'].includes(ext)) return FileImage;
@@ -428,6 +444,8 @@ export const FileList: React.FC<FileListProps> = ({
               const entry = sorted[virtualRow.index];
               const index = virtualRow.index;
               const Icon = iconForEntry(entry);
+              const entryKind = fileEntryKind(entry);
+              const entryTooltip = fileEntryTooltip(entry);
               const selected = selectedPaths.has(entry.path);
               const isFocused = activePath === entry.path;
               const isDropHover = dragOverPath === entry.path;
@@ -440,6 +458,7 @@ export const FileList: React.FC<FileListProps> = ({
                   aria-rowindex={index + 2}
                   tabIndex={-1}
                   data-entry-path={entry.path}
+                  data-entry-kind={entryKind}
                   aria-selected={selected}
                   data-focused={isFocused ? 'true' : undefined}
                   draggable
@@ -537,11 +556,24 @@ export const FileList: React.FC<FileListProps> = ({
                     cutPaths?.has(entry.path) && 'opacity-40'
                   )}
                 >
-                  <div role="gridcell" className="pointer-events-none flex min-w-0 items-center gap-2">
+                  <div
+                    role="gridcell"
+                    title={entryTooltip}
+                    className={classNames(
+                      'self-stretch flex min-w-0 items-center gap-2',
+                      !entryTooltip && 'pointer-events-none'
+                    )}
+                  >
                     <Icon
                       className={classNames(
                         'h-4 w-4 shrink-0',
-                        entry.isDirectory ? 'text-amber-400' : 'text-txt-muted'
+                        entry.isSymlink
+                          ? 'text-sky-400'
+                          : entry.isSpecial
+                            ? 'text-purple-400'
+                            : entry.isDirectory
+                              ? 'text-amber-400'
+                              : 'text-txt-muted'
                       )}
                     />
                     {renaming ? (
@@ -557,7 +589,15 @@ export const FileList: React.FC<FileListProps> = ({
                         className="pointer-events-auto w-full rounded-md border border-sky-500 bg-app-input px-1.5 py-0.5 text-sm text-txt-primary outline-none"
                       />
                     ) : (
-                      <span className="truncate">{entry.name}</span>
+                      <span
+                        className={classNames(
+                          'truncate',
+                          entry.isSymlink && 'italic pr-0.5',
+                          !entry.isSymlink && entry.isSpecial && 'text-txt-secondary'
+                        )}
+                      >
+                        {entry.name}
+                      </span>
                     )}
                   </div>
                   <span role="gridcell" className="pointer-events-none truncate text-right text-xs tabular-nums text-txt-muted">{entry.isDirectory ? '' : formatBytes(entry.size)}</span>
