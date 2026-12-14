@@ -9,6 +9,8 @@ export const FilesSettingsSection: React.FC<{ form: SettingsForm }> = ({ form })
     setDefaultConflictPolicy,
     showHiddenFiles,
     setShowHiddenFiles,
+    filePermissionsFormat,
+    setFilePermissionsFormat,
     verifyTransferIntegrity,
     setVerifyTransferIntegrity,
     shareFoldersAcrossTypes,
@@ -57,6 +59,43 @@ export const FilesSettingsSection: React.FC<{ form: SettingsForm }> = ({ form })
             </label>
           ))}
         </div>
+      </div>
+
+      {/* Permissions Display Format */}
+      <div className="space-y-2 pt-2 border-t border-divider">
+        <span id="permissions-format-label" className="text-xs font-medium text-txt-primary">
+          Permissions Display Format
+        </span>
+        <div role="radiogroup" aria-labelledby="permissions-format-label" className="grid grid-cols-2 gap-2">
+          {[
+            { id: 'symbolic' as const, label: 'Symbolic (rwxr-xr-x)', desc: 'Readable letters for Read, Write, Execute' },
+            { id: 'octal' as const, label: 'Octal (755)', desc: 'Compact numeric Unix mode' },
+          ].map((opt) => (
+            <label
+              key={opt.id}
+              className={`flex flex-col gap-0.5 rounded-lg border p-3 cursor-pointer transition-colors has-[:focus-visible]:ring-2 has-[:focus-visible]:ring-sky-500 has-[:focus-visible]:ring-offset-1 has-[:focus-visible]:ring-offset-app-surface ${
+                filePermissionsFormat === opt.id
+                  ? 'border-sky-500 bg-sky-500/15 text-sky-200'
+                  : 'border-border-subtle bg-app-surface hover:bg-app-surface-hover text-txt-secondary'
+              }`}
+            >
+              <div className="flex items-center gap-2">
+                <input
+                  type="radio"
+                  name="filePermissionsFormat"
+                  checked={filePermissionsFormat === opt.id}
+                  onChange={() => setFilePermissionsFormat(opt.id)}
+                  className="sr-only"
+                />
+                <span className="font-semibold text-xs text-txt-primary">{opt.label}</span>
+              </div>
+              <span className="text-xs text-txt-muted">{opt.desc}</span>
+            </label>
+          ))}
+        </div>
+        <p className="text-xs text-txt-muted leading-relaxed">
+          Applies to SFTP, Kubernetes and local files on Linux and macOS.
+        </p>
       </div>
 
       <div className="space-y-2 pt-2 border-t border-divider">

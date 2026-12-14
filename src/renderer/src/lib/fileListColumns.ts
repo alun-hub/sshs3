@@ -14,9 +14,12 @@ export type FileListColumnDivider = 'name-size' | 'size-perms' | 'perms-modified
 
 export const DEFAULT_FILE_LIST_COLUMNS: Readonly<FileListColumnWidths> = {
   size: 72,
-  perms: 52,
+  perms: 78,
   modified: 128,
 };
+
+/** Schema version stored alongside saved widths; bumped when defaults widen (v2 widens Perms for symbolic rwxr-xr-x). */
+export const COLUMN_WIDTHS_VERSION = 2;
 
 export const FILE_LIST_COLUMN_LIMITS = {
   minName: 120,
@@ -133,11 +136,36 @@ export function columnWidthsStorageKey(scope?: string): string {
   return scope ? `fileList.columnWidths.${scope}` : 'fileList.columnWidths';
 }
 
+/**
+ * Migrates a parsed `localStorage` column-width payload to the current schema version.
+ * Unversioned payloads (v1) get their `perms` column widened once to fit symbolic `rwxr-xr-x`;
+ * versioned payloads are respected verbatim so users can still narrow the column afterwards.
+ */
+export function migrateStoredColumnWidths(parsed: unknown): { widths: FileListColumnWidths; migrated: boolean } {
+  const obj = parsed && typeof parsed === 'object' ? (parsed as Partial<FileListColumnWidths> & { v?: unknown }) : null;
+  const clamped = clampColumnWidths(obj);
+  const version = typeof obj?.v === 'number' && Number.isFinite(obj.v) ? obj.v : 1;
+  if (version >= COLUMN_WIDTHS_VERSION) {
+    return { widths: clamped, migrated: false };
+  }
+  return {
+    widths: {
+      ...clamped,
+      perms: Math.max(clamped.perms, DEFAULT_FILE_LIST_COLUMNS.perms),
+    },
+    migrated: true,
+  };
+}
+
 export function loadFileListColumnWidths(scope?: string): FileListColumnWidths {
   try {
     const raw = window.localStorage.getItem(columnWidthsStorageKey(scope));
     if (!raw) return { ...DEFAULT_FILE_LIST_COLUMNS };
-    return clampColumnWidths(JSON.parse(raw));
+    const { widths, migrated } = migrateStoredColumnWidths(JSON.parse(raw));
+    if (migrated) {
+      saveFileListColumnWidths(widths, scope);
+    }
+    return widths;
   } catch {
     return { ...DEFAULT_FILE_LIST_COLUMNS };
   }
@@ -145,7 +173,10 @@ export function loadFileListColumnWidths(scope?: string): FileListColumnWidths {
 
 export function saveFileListColumnWidths(widths: FileListColumnWidths, scope?: string): void {
   try {
-    window.localStorage.setItem(columnWidthsStorageKey(scope), JSON.stringify(widths));
+    window.localStorage.setItem(
+      columnWidthsStorageKey(scope),
+      JSON.stringify({ ...widths, v: COLUMN_WIDTHS_VERSION })
+    );
   } catch {
     // Ignore storage quota or disabled-storage errors.
   }

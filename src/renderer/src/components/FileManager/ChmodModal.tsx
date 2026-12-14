@@ -4,6 +4,7 @@ import type { FileEntry } from '@shared/types/storage';
 import { useModalDismiss } from '../../lib/useModalDismiss';
 import { useDialogFocus } from '../../lib/useDialogFocus';
 import { describeIpcError } from '../../lib/format';
+import { octalToSymbolic } from '../../lib/formatPermissions';
 import { Button } from '../ui/Button';
 
 interface ChmodModalProps {
@@ -275,7 +276,7 @@ export const ChmodModal: React.FC<ChmodModalProps> = ({
             </table>
           </div>
 
-          {/* Numeric octal representation */}
+          {/* Numeric octal representation + live symbolic preview */}
           <div className="flex items-center gap-3">
             <label htmlFor="chmod-octal" className="text-xs text-txt-secondary font-medium">Octal notation:</label>
             <input
@@ -285,6 +286,12 @@ export const ChmodModal: React.FC<ChmodModalProps> = ({
               onChange={(e) => handleOctalChange(e.target.value)}
               className="w-24 rounded-lg border border-border-subtle bg-app-input px-2 py-1 font-mono text-sm text-center text-sky-400 focus:border-sky-500 focus:outline-none"
             />
+            <span
+              data-testid="chmod-symbolic"
+              className="rounded-md border border-border-subtle bg-app-surface px-2 py-1 font-mono text-xs text-txt-primary"
+            >
+              {octalToSymbolic(octal) ?? octalToSymbolic(stateToOctal(perms))}
+            </span>
           </div>
 
           {/* Recursive checkbox for directories */}

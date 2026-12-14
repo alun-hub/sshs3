@@ -2,6 +2,7 @@ import React, { useEffect, useState, useRef } from 'react';
 import { Info, Loader2, X } from 'lucide-react';
 import type { FileEntry } from '@shared/types/storage';
 import { formatBytes, describeIpcError } from '../../lib/format';
+import { formatPermissionsDetailed, type PermissionsColumnMode } from '../../lib/formatPermissions';
 import { useModalDismiss } from '../../lib/useModalDismiss';
 import { useDialogFocus } from '../../lib/useDialogFocus';
 import type { SourceType } from './types';
@@ -11,6 +12,7 @@ interface PropertiesModalProps {
   open: boolean;
   providerId: string;
   sourceType: SourceType;
+  permissionsColumnMode?: PermissionsColumnMode;
   entries: FileEntry[];
   onClose: () => void;
   onSaved?: () => void;
@@ -25,6 +27,7 @@ export const PropertiesModal: React.FC<PropertiesModalProps> = ({
   open,
   providerId,
   sourceType,
+  permissionsColumnMode = 'unix',
   entries,
   onClose,
   onSaved,
@@ -70,7 +73,10 @@ export const PropertiesModal: React.FC<PropertiesModalProps> = ({
         { label: 'Path', value: single.path },
         { label: 'Type', value: single.isDirectory ? 'Folder' : 'File' },
         { label: 'Size', value: single.isDirectory ? '-' : `${formatBytes(single.size)} (${single.size} bytes)` },
-        { label: 'Permissions', value: single.permissions ?? '-' },
+        {
+          label: permissionsColumnMode === 'windowsLocal' ? 'Attributes' : 'Permissions',
+          value: formatPermissionsDetailed(single.permissions, permissionsColumnMode),
+        },
         { label: 'Last Modified', value: single.mtime ?? '-' },
       ]
     : [

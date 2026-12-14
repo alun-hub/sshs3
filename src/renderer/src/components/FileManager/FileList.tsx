@@ -12,7 +12,9 @@ import { useFileListKeyboard } from './useFileListKeyboard';
 import { useVirtualizer } from '@tanstack/react-virtual';
 import { File, FileArchive, FileCode, FileImage, FileText, Folder, GitBranch, Loader2, Search } from 'lucide-react';
 import type { FileEntry } from '@shared/types/storage';
+import type { FilePermissionsFormat } from '@shared/types/settings';
 import { classNames, formatBytes } from '../../lib/format';
+import { formatPermissionsCell, type PermissionsColumnMode } from '../../lib/formatPermissions';
 
 
 interface FileListProps {
@@ -51,6 +53,10 @@ interface FileListProps {
   onDeleteSelected?: () => void;
   /** Optional persistence scope for column widths (e.g. 'left' / 'right'). */
   columnStorageKey?: string;
+  /** How POSIX permissions are displayed in the Perms column ('symbolic' or 'octal'). Default 'symbolic'. */
+  permissionsFormat?: FilePermissionsFormat;
+  /** Column mode: 'unix' (Perms) or 'windowsLocal' (Attributes on local Windows panes). Default 'unix'. */
+  permissionsColumnMode?: PermissionsColumnMode;
 }
 
 function iconForEntry(entry: FileEntry) {
@@ -99,6 +105,8 @@ export const FileList: React.FC<FileListProps> = ({
   cutPaths,
   onDeleteSelected,
   columnStorageKey,
+  permissionsFormat = 'symbolic',
+  permissionsColumnMode = 'unix',
 }) => {
   const [sortKey, setSortKey] = useState<SortKey>('name');
   const [sortDir, setSortDir] = useState<SortDir>('asc');
@@ -329,6 +337,7 @@ export const FileList: React.FC<FileListProps> = ({
         columnWidths={columnWidths}
         onColumnWidthsChange={setColumnWidths}
         onColumnWidthsCommit={handleColumnWidthsCommit}
+        permissionsColumnMode={permissionsColumnMode}
       />
       <div
         ref={containerRef}
@@ -406,6 +415,7 @@ export const FileList: React.FC<FileListProps> = ({
               const isFocused = activePath === entry.path;
               const isDropHover = dragOverPath === entry.path;
               const renaming = renamingPath === entry.path;
+              const permCell = formatPermissionsCell(entry.permissions, permissionsFormat, permissionsColumnMode);
               return (
                 <div
                   key={entry.path}
@@ -459,7 +469,8 @@ export const FileList: React.FC<FileListProps> = ({
                       onEntryDragOver?.(entry, e);
                     }
                   }}
-                  onDragLeave={() => {
+                  onDragLeave={(e) => {
+                    if (e.currentTarget.contains(e.relatedTarget as Node)) return;
                     clearSpringLoadedTimer();
                     onEntryDragLeave?.(entry);
                   }}
@@ -533,7 +544,13 @@ export const FileList: React.FC<FileListProps> = ({
                     )}
                   </div>
                   <span role="gridcell" className="pointer-events-none truncate text-right text-xs tabular-nums text-txt-muted">{entry.isDirectory ? '' : formatBytes(entry.size)}</span>
-                  <span role="gridcell" className="pointer-events-none truncate font-mono text-xs text-txt-muted">{entry.permissions ?? '-'}</span>
+                  <span
+                    role="gridcell"
+                    title={permCell.title}
+                    className="self-stretch flex min-w-0 items-center font-mono text-xs text-txt-muted"
+                  >
+                    <span className="truncate">{permCell.text}</span>
+                  </span>
                   <span role="gridcell" className="pointer-events-none truncate text-xs tabular-nums text-txt-muted">{entry.mtime ?? ''}</span>
                 </div>
               );

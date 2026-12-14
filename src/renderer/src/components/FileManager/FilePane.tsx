@@ -29,8 +29,8 @@ import { buildDragPayload, type PaneSide, type PaneSource, type SourceType } fro
 import { offersAwsSsoSignIn } from '@shared/types/aws';
 import { isListingStale } from '../../lib/staleListing';
 import { comboFromKeyboardEvent } from '../../lib/shortcuts';
-import { IS_MAC } from '../../lib/platform';
-import { DEFAULT_SHORTCUTS } from '@shared/types/settings';
+import { IS_MAC, IS_WINDOWS } from '../../lib/platform';
+import { DEFAULT_SHORTCUTS, type FilePermissionsFormat } from '@shared/types/settings';
 import { createRendererLogger } from '../../lib/log';
 const log = createRendererLogger('FilePane');
 
@@ -53,6 +53,8 @@ interface FilePaneProps {
   showHiddenFiles?: boolean;
   /** Toolbar toggle for the setting above. */
   onToggleHiddenFiles?: () => void;
+  /** Settings > Files & Storage > "Permissions Display Format". Default 'symbolic'. */
+  filePermissionsFormat?: FilePermissionsFormat;
   /** Settings > Git & GitHub > "SFTP & File Manager Git Integration". On by default. */
   gitIntegrationEnabled?: boolean;
   /** Optional file or folder path to highlight upon loading. */
@@ -74,6 +76,7 @@ export const FilePane: React.FC<FilePaneProps> = ({
   shortcuts,
   showHiddenFiles = false,
   onToggleHiddenFiles,
+  filePermissionsFormat = 'symbolic',
   gitIntegrationEnabled = true,
   initialSelectedPath,
 }) => {
@@ -1056,6 +1059,8 @@ export const FilePane: React.FC<FilePaneProps> = ({
       >
         <FileList
           columnStorageKey={side}
+          permissionsFormat={filePermissionsFormat}
+          permissionsColumnMode={IS_WINDOWS && source.sourceType === 'local' ? 'windowsLocal' : 'unix'}
           entries={visibleEntries}
           loading={loading}
           selectedPaths={selectedPaths}

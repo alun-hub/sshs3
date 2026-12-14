@@ -167,6 +167,53 @@ describe('K8sPodStorageProvider', () => {
     expect(entry.permissions).toBe('600');
   });
 
+  it('leaves permissions undefined when stat omits the mode instead of fabricating 755/644', async () => {
+    execMock.mockImplementation(
+      async (
+        _ns: string,
+        _pod: string,
+        _container: string,
+        _cmd: string[],
+        stdout: PassThrough,
+        _stderr: PassThrough,
+        _stdin: any,
+        _tty: boolean,
+        statusCb: any
+      ) => {
+        stdout.write('minimal.txt\t0\t12 1727200000\nempty-dir\t1\t0 1727200000\n');
+        stdout.end();
+        statusCb({ status: 'Success' });
+        return new FakeConnection();
+      }
+    );
+
+    const listed = await provider.list('/tmp');
+    expect(listed.find((e) => e.name === 'minimal.txt')?.permissions).toBeUndefined();
+    expect(listed.find((e) => e.name === 'empty-dir')?.permissions).toBeUndefined();
+
+    execMock.mockImplementation(
+      async (
+        _ns: string,
+        _pod: string,
+        _container: string,
+        _cmd: string[],
+        stdout: PassThrough,
+        _stderr: PassThrough,
+        _stdin: any,
+        _tty: boolean,
+        statusCb: any
+      ) => {
+        stdout.write('0\t12 1727200000\n');
+        stdout.end();
+        statusCb({ status: 'Success' });
+        return new FakeConnection();
+      }
+    );
+
+    const statted = await provider.stat('/tmp/minimal.txt');
+    expect(statted.permissions).toBeUndefined();
+  });
+
   it('creates folder', async () => {
     execMock.mockImplementation(
       async (
