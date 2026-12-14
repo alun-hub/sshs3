@@ -26,7 +26,6 @@ const LARGE_FILE_CEILINGS = {
   'src/renderer/src/components/ConnectionModal/K8sConnectionTree.tsx': 925,
   'src/main/storage/S3StorageProvider.ts': 875,
   'src/shared/types/ipc.ts': 875,
-  'src/renderer/src/components/FileManager/FileList.tsx': 850,
   'src/renderer/src/components/SettingsModal/SyncSettingsPanel.tsx': 850,
   'src/renderer/src/components/SettingsModal/SyncTargetForm.tsx': 825,
 };

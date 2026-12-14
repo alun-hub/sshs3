@@ -8,6 +8,7 @@ import {
   type FileListColumnWidths,
 } from '../../lib/fileListColumns';
 import { FileListHeader } from './FileListHeader';
+import { useFileListKeyboard } from './useFileListKeyboard';
 import { useVirtualizer } from '@tanstack/react-virtual';
 import { File, FileArchive, FileCode, FileImage, FileText, Folder, GitBranch, Loader2, Search } from 'lucide-react';
 import type { FileEntry } from '@shared/types/storage';
@@ -106,36 +107,13 @@ export const FileList: React.FC<FileListProps> = ({
     (next: FileListColumnWidths) => saveFileListColumnWidths(next, columnStorageKey),
     [columnStorageKey]
   );
-  const [lastClickedIndex, setLastClickedIndex] = useState<number | null>(null);
   const [focusedPath, setFocusedPath] = useState<string | null>(null);
-  const [typeaheadText, setTypeaheadText] = useState('');
-  const [typeaheadMatch, setTypeaheadMatch] = useState(true);
-  const typeaheadBufferRef = useRef('');
-  const typeaheadTimeoutRef = useRef<NodeJS.Timeout | null>(null);
 
   const activePath = focusedPath ?? (selectedPaths.size === 1 ? Array.from(selectedPaths)[0] : null);
 
   useEffect(() => {
     if (focusRequest) setFocusedPath(focusRequest.path);
   }, [focusRequest]);
-
-  useEffect(() => {
-    return () => {
-      if (typeaheadTimeoutRef.current) {
-        clearTimeout(typeaheadTimeoutRef.current);
-      }
-    };
-  }, []);
-
-  const clearTypeahead = useCallback(() => {
-    if (typeaheadTimeoutRef.current) {
-      clearTimeout(typeaheadTimeoutRef.current);
-      typeaheadTimeoutRef.current = null;
-    }
-    typeaheadBufferRef.current = '';
-    setTypeaheadText('');
-    setTypeaheadMatch(true);
-  }, []);
 
   const filtered = useMemo(() => {
     if (!(filterText ?? '').trim()) return entries;
@@ -156,40 +134,6 @@ export const FileList: React.FC<FileListProps> = ({
       }
     },
     [sortKey]
-  );
-
-  const suppressNextClickRef = useRef(false);
-
-  const handleRowClick = useCallback(
-    (entry: FileEntry, index: number, e: React.MouseEvent) => {
-      if (suppressNextClickRef.current) {
-        suppressNextClickRef.current = false;
-        return;
-      }
-      clearTypeahead();
-      setFocusedPath(entry.path);
-      if (e.shiftKey && lastClickedIndex !== null) {
-        const start = Math.min(lastClickedIndex, index);
-        const end = Math.max(lastClickedIndex, index);
-        const range = new Set(selectedPaths);
-        for (let i = start; i <= end; i++) {
-          range.add(sorted[i].path);
-        }
-        onSelectionChange(range);
-        return;
-      }
-      if (e.ctrlKey || e.metaKey) {
-        const next = new Set(selectedPaths);
-        if (next.has(entry.path)) next.delete(entry.path);
-        else next.add(entry.path);
-        setLastClickedIndex(index);
-        onSelectionChange(next);
-        return;
-      }
-      setLastClickedIndex(index);
-      onSelectionChange(new Set([entry.path]));
-    },
-    [lastClickedIndex, selectedPaths, sorted, onSelectionChange, clearTypeahead]
   );
 
   const containerRef = useRef<HTMLDivElement>(null);
@@ -327,296 +271,41 @@ export const FileList: React.FC<FileListProps> = ({
     return () => clearTimeout(timer);
   }, [activePath, focusElement, sorted, rowVirtualizer]);
 
-  const searchAndSelect = useCallback(
-    (query: string, currentIndex: number) => {
-      if (!query || sorted.length === 0) return;
-      const q = query.toLowerCase();
-
-      let targetIndex = -1;
-
-      if (q.length === 1) {
-        // Cycling: check starting from currentIndex + 1, wrapping around to currentIndex
-        for (let i = 1; i <= sorted.length; i++) {
-          const idx = (currentIndex + i) % sorted.length;
-          if (sorted[idx].name.toLowerCase().startsWith(q)) {
-            targetIndex = idx;
-            break;
-          }
-        }
-      } else {
-        // Multi-character search
-        // 1. Try prefix match (startsWith)
-        targetIndex = sorted.findIndex((item) => item.name.toLowerCase().startsWith(q));
-
-        // 2. Fallback to substring match (includes)
-        if (targetIndex === -1) {
-          targetIndex = sorted.findIndex((item) => item.name.toLowerCase().includes(q));
-        }
-      }
-
-      if (targetIndex !== -1) {
-        setTypeaheadMatch(true);
-        const match = sorted[targetIndex];
-        setFocusedPath(match.path);
-        setLastClickedIndex(targetIndex);
-        onSelectionChange(new Set([match.path]));
-        rowVirtualizer.scrollToIndex(targetIndex, { align: 'auto' });
-      } else {
-        setTypeaheadMatch(false);
-      }
-    },
-    [sorted, onSelectionChange, rowVirtualizer]
+  const scrollToIndex = useCallback(
+    (index: number) => rowVirtualizer.scrollToIndex(index, { align: 'auto' }),
+    [rowVirtualizer]
   );
 
-  const handleContainerKeyDown = useCallback(
-    (e: React.KeyboardEvent) => {
-      if (renamingPath) return;
-      if (e.key === 'a' && (e.ctrlKey || e.metaKey)) {
-        e.preventDefault();
-        e.stopPropagation();
-        onSelectionChange(new Set(sorted.map((item) => item.path)));
-        return;
-      }
-
-      if (e.key === 'Delete' && selectedPaths.size > 0) {
-        e.preventDefault();
-        e.stopPropagation();
-        onDeleteSelected?.();
-        return;
-      }
-
-      // Up one level; checked before the empty-list return so an empty folder can still be left. While typeahead is
-      // active Backspace edits the search text instead (handled below).
-      if (e.key === 'Backspace' && !typeaheadBufferRef.current && !e.ctrlKey && !e.metaKey && !e.altKey && !e.shiftKey) {
-        e.preventDefault();
-        e.stopPropagation();
-        onNavigateParent?.();
-        return;
-      }
-
-      if (sorted.length === 0) return;
-
-      const activeIndex = activePath ? sorted.findIndex((item) => item.path === activePath) : -1;
-      const firstSelectedIndex = sorted.findIndex((item) => selectedPaths.has(item.path));
-      const currentIndex = activeIndex !== -1 ? activeIndex : firstSelectedIndex;
-      if (e.key === 'c' && (e.ctrlKey || e.metaKey)) {
-        e.preventDefault();
-        e.stopPropagation();
-        onCopySelected?.();
-        return;
-      }
-
-      if (e.key === 'x' && (e.ctrlKey || e.metaKey)) {
-        e.preventDefault();
-        e.stopPropagation();
-        onCutSelected?.();
-        return;
-      }
-
-      if (e.key === 'v' && (e.ctrlKey || e.metaKey)) {
-        e.preventDefault();
-        e.stopPropagation();
-        onPaste?.();
-        return;
-      }
-
-      if (e.key === 'ArrowLeft' && e.altKey) {
-        e.preventDefault();
-        e.stopPropagation();
-        onNavigateBack?.();
-        return;
-      }
-
-      if (e.key === 'ArrowRight' && e.altKey) {
-        e.preventDefault();
-        e.stopPropagation();
-        onNavigateForward?.();
-        return;
-      }
-
-      if (e.key === 'F2') {
-        e.preventDefault();
-        clearTypeahead();
-        if (selectedPaths.size === 1) {
-          onRenameStart?.();
-        }
-        return;
-      }
-
-      if (e.key === 'F5') {
-        e.preventDefault();
-        clearTypeahead();
-        onRefresh?.();
-        return;
-      }
-
-      let matchIndex = -1;
-
-      if (e.key === 'ArrowDown') {
-        e.preventDefault();
-        clearTypeahead();
-        if (currentIndex === -1) {
-          matchIndex = 0;
-        } else {
-          matchIndex = currentIndex < sorted.length - 1 ? currentIndex + 1 : 0;
-        }
-      } else if (e.key === 'ArrowUp') {
-        e.preventDefault();
-        clearTypeahead();
-        if (e.altKey) {
-          onNavigateParent?.();
-          return;
-        }
-        if (currentIndex === -1) {
-          matchIndex = sorted.length - 1;
-        } else {
-          matchIndex = currentIndex > 0 ? currentIndex - 1 : sorted.length - 1;
-        }
-      } else if (e.key === 'Home') {
-        e.preventDefault();
-        clearTypeahead();
-        matchIndex = 0;
-      } else if (e.key === 'End') {
-        e.preventDefault();
-        clearTypeahead();
-        matchIndex = sorted.length - 1;
-      } else if (e.key === 'Enter') {
-        e.preventDefault();
-        clearTypeahead();
-        const selected = (activePath && sorted.find((it) => it.path === activePath)) || (selectedPaths.size === 1 ? sorted.find((it) => selectedPaths.has(it.path)) : undefined);
-        if (selected) onOpen(selected);
-        return;
-      } else if (e.key === 'ContextMenu' || (e.shiftKey && e.key === 'F10')) {
-        e.preventDefault();
-        e.stopPropagation();
-        clearTypeahead();
-        const selected = (activePath && sorted.find((it) => it.path === activePath)) || (selectedPaths.size === 1 ? sorted.find((it) => selectedPaths.has(it.path)) : undefined);
-        if (selected && onEntryContextMenu) {
-          const escaped = typeof CSS !== 'undefined' && CSS.escape ? CSS.escape(selected.path) : selected.path.replace(/\\/g, '\\\\').replace(/"/g, '\\"');
-          const el = containerRef.current?.querySelector<HTMLElement>(`[data-entry-path="${escaped}"]`);
-          const rect = el?.getBoundingClientRect();
-          const fakeEvent = {
-            preventDefault: () => {},
-            stopPropagation: () => {},
-            clientX: rect ? rect.left + 50 : 200,
-            clientY: rect ? rect.top + rect.height / 2 : 200,
-          } as unknown as React.MouseEvent;
-          onEntryContextMenu(selected, fakeEvent);
-        } else if (onPaneContextMenu) {
-          const rect = containerRef.current?.getBoundingClientRect();
-          const fakeEvent = {
-            preventDefault: () => {},
-            stopPropagation: () => {},
-            clientX: rect ? rect.left + 50 : 200,
-            clientY: rect ? rect.top + 50 : 200,
-          } as unknown as React.MouseEvent;
-          onPaneContextMenu(fakeEvent);
-        }
-        return;
-      } else if (e.key === 'Escape') {
-        if (typeaheadBufferRef.current) {
-          e.preventDefault();
-          clearTypeahead();
-          return;
-        }
-        if (selectedPaths.size > 0 || focusedPath) {
-          e.preventDefault();
-          setFocusedPath(null);
-          onSelectionChange(new Set());
-          return;
-        }
-      } else if (e.key === 'Backspace') {
-        if (typeaheadBufferRef.current) {
-          e.preventDefault();
-          const next = typeaheadBufferRef.current.slice(0, -1);
-          typeaheadBufferRef.current = next;
-          setTypeaheadText(next);
-          if (typeaheadTimeoutRef.current) {
-            clearTimeout(typeaheadTimeoutRef.current);
-          }
-          if (next) {
-            typeaheadTimeoutRef.current = setTimeout(() => {
-              clearTypeahead();
-            }, 1000);
-            searchAndSelect(next, currentIndex);
-          } else {
-            clearTypeahead();
-          }
-          return;
-        }
-      } else if (e.key.length === 1 && !e.ctrlKey && !e.metaKey && !e.altKey) {
-        if (e.key === ' ' && !typeaheadBufferRef.current) {
-          return;
-        }
-        e.preventDefault();
-
-        const prev = typeaheadBufferRef.current;
-        const char = e.key;
-        let next: string;
-
-        if (prev.length === 1 && prev.toLowerCase() === char.toLowerCase()) {
-          const doubled = prev + char;
-          const hasDouble = sorted.some((item) => item.name.toLowerCase().startsWith(doubled.toLowerCase()));
-          const hasSingle = sorted.some((item) => item.name.toLowerCase().startsWith(char.toLowerCase()));
-          if (hasDouble) {
-            next = doubled;
-          } else if (hasSingle) {
-            next = prev;
-          } else {
-            next = doubled;
-          }
-        } else {
-          next = prev + char;
-        }
-
-        typeaheadBufferRef.current = next;
-        setTypeaheadText(next);
-
-        if (typeaheadTimeoutRef.current) {
-          clearTimeout(typeaheadTimeoutRef.current);
-        }
-        typeaheadTimeoutRef.current = setTimeout(() => {
-          clearTypeahead();
-        }, 1000);
-
-        searchAndSelect(next, currentIndex);
-        return;
-      }
-
-      if (matchIndex === -1) return;
-
-      const match = sorted[matchIndex];
-      setFocusedPath(match.path);
-      setLastClickedIndex(matchIndex);
-      const next = new Set<string>();
-      next.add(match.path);
-      onSelectionChange(next);
-      rowVirtualizer.scrollToIndex(matchIndex, { align: 'auto' });
-    },
-    [
-      sorted,
-      onSelectionChange,
-      renamingPath,
-      selectedPaths,
-      onOpen,
-      rowVirtualizer,
-      clearTypeahead,
-      searchAndSelect,
-      activePath,
-      onDeleteSelected,
-      onRenameStart,
-      onRefresh,
-      onNavigateParent,
-      onNavigateBack,
-      onNavigateForward,
-      onCopySelected,
-      onCutSelected,
-      onPaste,
-      focusedPath,
-      onEntryContextMenu,
-      onPaneContextMenu,
-    ]
-  );
+  const {
+    typeaheadText,
+    typeaheadMatch,
+    suppressNextClickRef,
+    setLastClickedIndex,
+    handleRowClick,
+    handleContainerKeyDown,
+  } = useFileListKeyboard({
+    sorted,
+    selectedPaths,
+    onSelectionChange,
+    activePath,
+    focusedPath,
+    setFocusedPath,
+    renamingPath,
+    containerRef,
+    scrollToIndex,
+    onOpen,
+    onEntryContextMenu,
+    onPaneContextMenu,
+    onRenameStart,
+    onRefresh,
+    onNavigateParent,
+    onNavigateBack,
+    onNavigateForward,
+    onCopySelected,
+    onCutSelected,
+    onPaste,
+    onDeleteSelected,
+  });
 
   return (
     <div
