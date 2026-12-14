@@ -42,9 +42,10 @@ The Settings modal features a real-time search filter at the top of the sidebar.
 - **Show Performance Bar Above Terminals:** Toggles real-time host telemetry. Select layout (**Compact Text**, **Bars**, **Sparklines**), update interval (2s, 5s, 10s, 30s), and custom metrics.
 
 ### 1.4 Files & Storage
+- **Default Conflict Resolution for File Transfers:** Automatic policy for filename collisions: **Ask each time (Dialog)** (default), **Overwrite**, **Rename automatically**, or **Skip existing files**.
+- **Permissions Display Format:** **Symbolic (`rwxr-xr-x`)** (default) or **Octal (`755`)** for SFTP, Kubernetes, and local files on Linux and macOS. On local Windows panes, the column shows **Attributes** (`Read-only`) instead.
 - **Show Hidden Files and Dotfiles:** Toggles visibility of hidden files (`.git`, `.env`).
 - **Confirm Before Deleting Files and Folders** and **Verify File Integrity and Size After Transfer:** Both on by default.
-- **Default Conflict Resolution:** Automatic policy for filename collisions: **Ask** (default), **Overwrite**, **Skip**, or **Rename**.
 - **Share folders between SSH/SFTP and S3 in Connection Manager:** Off by default, so each tab shows only the folders that contain a profile of its own type. Turn it on to use one shared folder tree for both connection types.
 - Transfers run up to 3 files in parallel (this is not configurable).
 - **Dotfiles Pool Sync:** Opt-in session staging for personal shell configuration files.
@@ -101,7 +102,7 @@ The application is engineered to be fully operable **without a mouse**:
 > If your desktop environment (e.g. GNOME or Windows) binds a combination globally, rebind the action under *Settings → Keyboard Shortcuts*.
 
 > [!NOTE]
-> **On macOS** every <kbd>Ctrl</kbd> in the table can also be pressed as <kbd>⌘</kbd>, and the app shows its shortcuts that way (⇧⌘T). <kbd>Ctrl</kbd> itself stays with the terminal. On top of that, an action that still has its default binding also answers to the keys a Mac user knows from Terminal.app, iTerm2 and Safari: <kbd>⌘T</kbd> New Terminal, <kbd>⌘W</kbd> Close Tab, <kbd>⌘N</kbd> New Window, <kbd>⌥⌘→</kbd>/<kbd>⌥⌘←</kbd> (or <kbd>⇧⌘]</kbd>/<kbd>⇧⌘[</kbd>) next and previous tab, <kbd>⌘D</kbd> split vertically, <kbd>⇧⌘↩</kbd> zoom split pane (as in iTerm2), <kbd>⌘F</kbd> search in the terminal, and <kbd>⌃⌘F</kbd> full screen. In the file manager <kbd>⇧⌘.</kbd> shows hidden files, as in Finder, since <kbd>⌘H</kbd> hides the app; <kbd>⌃H</kbd> works as well.
+> **On macOS** every <kbd>Ctrl</kbd> in the table can also be pressed as <kbd>⌘</kbd>, and the app shows its shortcuts that way (⇧⌘T). <kbd>Ctrl</kbd> itself stays with the terminal. On top of that, an action that still has its default binding also answers to the keys a Mac user knows from Terminal.app, iTerm2 and Safari: <kbd>⌘T</kbd> New Terminal, <kbd>⌘W</kbd> Close Tab, <kbd>⌘N</kbd> New Window, <kbd>⌥⌘→</kbd>/<kbd>⌥⌘←</kbd> (or <kbd>⇧⌘]</kbd>/<kbd>⇧⌘[</kbd>) next and previous tab, <kbd>⌘D</kbd> split vertically, <kbd>⇧⌘↩</kbd> zoom split pane (as in iTerm2), <kbd>⌘F</kbd> search in the terminal, and <kbd>⌃⌘F</kbd> full screen. In the file manager, Finder conventions apply: <kbd>⇧⌘.</kbd> toggles hidden files (since <kbd>⌘H</kbd> hides the app; <kbd>⌃H</kbd> works as well), <kbd>⌘I</kbd> opens Properties, <kbd>⌘↓</kbd> opens, <kbd>⌘↑</kbd> goes up a folder, <kbd>⌘⌫</kbd> deletes, <kbd>⇧⌘N</kbd> creates a new folder, <kbd>⌘F</kbd> filters, and <kbd>⌘R</kbd> refreshes — see [Dual-Pane File Manager](/docs/workspace/file-manager/).
 
 > [!NOTE]
 > The window cannot be made smaller than 1024 × 600 pixels; at the minimum width the file manager toolbar wraps onto a second row.

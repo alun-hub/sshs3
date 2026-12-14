@@ -17,6 +17,7 @@
 | **`libykcs11` via Agent** | Works out of the box | System `PATH` required | Service searches machine `PATH` for companion DLLs (`libcrypto-3-x64.dll`). |
 | **`p11-kit` Support** | Supported (recommended) | Not available | Linux-specific PKCS#11 distribution mechanism; use OpenSC on Windows. |
 | **X11 GUI Forwarding** | Native X11 / Wayland | **Bundled VcXsrv** | Rootless portable X11 server bundled and auto-started on port `:0`. |
+| **Local File Permissions** | POSIX mode (`rwxr-xr-x` / `755`) | **`Attributes` (`Read-only`)** | Windows uses NTFS ACLs rather than POSIX bits; right-click **Show in Explorer → Properties → Security** for full ACLs. |
 | **Telemetry ControlMaster** | Multiplexed (2s interval) | Sequential (10s interval) | Win32-OpenSSH lacks `ControlMaster` socket multiplexing. |
 
 ---
@@ -109,8 +110,7 @@ Because Win32-OpenSSH does not implement the `ControlMaster` socket multiplexing
 - Only supported for passwordless keys, saved credentials, or smartcards already cached in the running agent service.
 
 ### Good to Know & Limitations: Windows Platform Specifics
-- **Unsigned Binaries & SmartScreen:** Windows builds are not yet code-signed with an EV certificate; Windows Defender SmartScreen may display an *"Unknown Publisher"* warning on first launch. Click *More info → Run anyway*.
-- **Manual Updates:** Auto-updates are currently disabled on Windows; update manually by downloading the latest release installer or portable archive from GitHub Releases.
+- **Microsoft Store vs. GitHub Releases:** The [Microsoft Store](https://apps.microsoft.com/detail/9N3Q4TLFSVWK) build is signed and updated automatically through the Store. GitHub Releases downloads (`.exe`, `.msi`, `.zip`) are not yet code-signed, so Windows Defender SmartScreen may show an *"Unknown Publisher"* warning on first launch (*More info → Run anyway*), and those builds are updated manually from GitHub Releases.
 - **ControlMaster Absence:** Win32-OpenSSH lacks Unix domain socket multiplexing (`ControlMaster`), requiring independent non-interactive connections for background telemetry polling.
 
 ---
