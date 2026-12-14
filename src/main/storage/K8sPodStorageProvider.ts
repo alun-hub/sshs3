@@ -160,7 +160,8 @@ for f in .* *; do
   if [ -d "$f" ]; then isDir="1"; else isDir="0"; fi
   if [ -L "$f" ]; then isLink="1"; else isLink="0"; fi
   if [ -f "$f" ] || [ ! -e "$f" ]; then isReg="1"; else isReg="0"; fi
-  out=$(stat -c "%s %Y %a" "$f" 2>/dev/null || stat -f "%z %m %p" "$f" 2>/dev/null)
+  # -L: describe a symlink by its target (its own mode is always 777); a broken link falls back to its own.
+  out=$(stat -L -c "%s %Y %a" "$f" 2>/dev/null || stat -c "%s %Y %a" "$f" 2>/dev/null || stat -L -f "%z %m %p" "$f" 2>/dev/null || stat -f "%z %m %p" "$f" 2>/dev/null)
   [ -n "$out" ] || out="0 0"
   printf "%s\t%s\t%s\t%s\t%s\n" "$f" "$isDir" "$out" "$isLink" "$isReg"
 done
@@ -242,7 +243,8 @@ fi
 if [ -d "$f" ]; then isDir="1"; else isDir="0"; fi
 if [ -L "$f" ]; then isLink="1"; else isLink="0"; fi
 if [ -f "$f" ] || [ ! -e "$f" ]; then isReg="1"; else isReg="0"; fi
-out=$(stat -c "%s %Y %a" "$f" 2>/dev/null || stat -f "%z %m %p" "$f" 2>/dev/null)
+# -L: describe a symlink by its target (its own mode is always 777); a broken link falls back to its own.
+out=$(stat -L -c "%s %Y %a" "$f" 2>/dev/null || stat -c "%s %Y %a" "$f" 2>/dev/null || stat -L -f "%z %m %p" "$f" 2>/dev/null || stat -f "%z %m %p" "$f" 2>/dev/null)
 [ -n "$out" ] || out="0 0"
 printf "%s\t%s\t%s\t%s\n" "$isDir" "$out" "$isLink" "$isReg"
 `;
