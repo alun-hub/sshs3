@@ -342,14 +342,21 @@ export const FileList: React.FC<FileListProps> = ({
     onDeleteSelected,
   });
 
+  const sortedRef = useRef(sorted);
+  sortedRef.current = sorted;
+
   useEffect(() => {
     if (!focusRequest) return;
     setFocusedPath(focusRequest.path);
     setAnchorPath(focusRequest.path);
+    const idx = sortedRef.current.findIndex((e) => e.path === focusRequest.path);
+    if (idx >= 0) {
+      scrollToIndex(idx);
+    }
     focusElement(focusRequest.path, true);
     const timer = setTimeout(() => focusElement(focusRequest.path, true), 40);
     return () => clearTimeout(timer);
-  }, [focusRequest, setAnchorPath, focusElement]);
+  }, [focusRequest, setAnchorPath, focusElement, scrollToIndex]);
 
   return (
     <div
@@ -589,15 +596,18 @@ export const FileList: React.FC<FileListProps> = ({
                         className="pointer-events-auto w-full rounded-md border border-sky-500 bg-app-input px-1.5 py-0.5 text-sm text-txt-primary outline-none"
                       />
                     ) : (
-                      <span
-                        className={classNames(
-                          'truncate',
-                          entry.isSymlink && 'italic pr-0.5',
-                          !entry.isSymlink && entry.isSpecial && 'text-txt-secondary'
-                        )}
-                      >
-                        {entry.name}
-                      </span>
+                      <>
+                        <span
+                          className={classNames(
+                            'truncate',
+                            entry.isSymlink && 'italic pr-0.5',
+                            !entry.isSymlink && entry.isSpecial && 'text-txt-secondary'
+                          )}
+                        >
+                          {entry.name}
+                        </span>
+                        {entryTooltip && <span className="sr-only">, {entryTooltip}</span>}
+                      </>
                     )}
                   </div>
                   <span role="gridcell" className="pointer-events-none truncate text-right text-xs tabular-nums text-txt-muted">{entry.isDirectory ? '' : formatBytes(entry.size)}</span>
