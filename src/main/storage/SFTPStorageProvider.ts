@@ -443,16 +443,15 @@ export class SFTPStorageProvider extends BaseStorageProvider implements IStorage
     return this.executeWithReconnect(async () => {
       if (isDirectory) {
         // A folder symlink is listed as a folder (by its target). Remove the link itself: a recursive rmdir
-        // would list through it and delete the target's contents.
-        let own: { isSymlink?: boolean } | null = null;
-        try {
-          own = await this.client.lstat(resolved);
-        } catch {
-          // Not describable: let rmdir report the real error.
-        }
+        // would list through it and delete the target's contents. Fail closed: recurse only into a path that
+        // lstat itself reports as a real folder; an lstat error is thrown, not guessed past.
+        const own = await this.client.lstat(resolved);
         if (own?.isSymlink) {
           await this.client.delete(resolved);
           return;
+        }
+        if (!own?.isDirectory) {
+          throw new Error(`Expected directory but found file: ${remotePath}`);
         }
         await this.client.rmdir(resolved, true);
       } else {

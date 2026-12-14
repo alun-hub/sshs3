@@ -563,6 +563,7 @@ describe('SFTPStorageProvider', () => {
 
   describe('delete(remotePath, isDirectory)', () => {
     it('should call rmdir(remotePath, true) when isDirectory is true', async () => {
+      mockLstat.mockResolvedValueOnce({ size: 4096, isDirectory: true, isSymlink: false });
       mockRmdir.mockResolvedValue('Successfully removed directory');
       const provider = new SFTPStorageProvider(baseConfig);
 
@@ -583,6 +584,20 @@ describe('SFTPStorageProvider', () => {
       expect(mockLstat).toHaveBeenCalledWith('/remote/lib');
       expect(mockDelete).toHaveBeenCalledWith('/remote/lib');
       expect(mockRmdir).not.toHaveBeenCalled();
+    });
+
+    // Fail closed: never recurse when the path cannot be confirmed as a real folder.
+    it('does not recurse when lstat fails or the path is not a real folder', async () => {
+      const provider = new SFTPStorageProvider(baseConfig);
+
+      mockLstat.mockRejectedValueOnce(new Error('Failure'));
+      await expect(provider.delete('/remote/lib', true)).rejects.toThrow('Failure');
+
+      mockLstat.mockResolvedValueOnce({ size: 12, isDirectory: false, isSymlink: false });
+      await expect(provider.delete('/remote/notes.txt', true)).rejects.toThrow('Expected directory');
+
+      expect(mockRmdir).not.toHaveBeenCalled();
+      expect(mockDelete).not.toHaveBeenCalled();
     });
 
     it('should call delete(remotePath) when isDirectory is false', async () => {
