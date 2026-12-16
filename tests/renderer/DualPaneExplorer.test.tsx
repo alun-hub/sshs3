@@ -332,9 +332,9 @@ describe('DualPaneExplorer SFTP default start path', () => {
     });
   });
 
-  it('focuses the right pane file list when opened with initialS3Config, and does not steal focus when hidden or prompting', async () => {
+  it('focuses the right pane file list when opened with initialS3Config', async () => {
     const s3 = { id: 'bucket-focus-1', name: 'Archive', region: 'eu-north-1', initialPath: '/logs' } as any;
-    const { unmount } = render(
+    render(
       <ConfirmProvider>
         <DualPaneExplorer initialS3Config={s3} />
       </ConfirmProvider>
@@ -344,27 +344,38 @@ describe('DualPaneExplorer SFTP default start path', () => {
     await waitFor(() => {
       expect(rightPane.contains(document.activeElement)).toBe(true);
     });
-    unmount();
+  });
 
-    // Hidden (inactive) explorer must not steal focus from another element.
+  it('does not steal focus when mounted inside a hidden (inactive) tab', async () => {
+    const s3 = { id: 'bucket-hidden-1', name: 'Background', region: 'eu-north-1', initialPath: '/logs' } as any;
     const externalBtn = document.createElement('button');
     externalBtn.textContent = 'External';
     document.body.appendChild(externalBtn);
     externalBtn.focus();
-    const { unmount: unmountHidden } = render(
-      <div style={{ display: 'none' }}>
-        <ConfirmProvider>
-          <DualPaneExplorer initialS3Config={s3} />
-        </ConfirmProvider>
-      </div>
-    );
-    await waitFor(() => {
-      expect((window as any).multissh.connectStorage).toHaveBeenCalledWith(
-        expect.objectContaining({ type: 's3', id: 's3-bucket-focus-1' })
+    const focusSpy = vi.spyOn(HTMLElement.prototype, 'focus');
+    try {
+      const { unmount } = render(
+        <div style={{ display: 'none' }}>
+          <ConfirmProvider>
+            <DualPaneExplorer initialS3Config={s3} />
+          </ConfirmProvider>
+        </div>
       );
-    });
-    expect(document.activeElement).toBe(externalBtn);
-    unmountHidden();
-    externalBtn.remove();
+
+      // Wait until the hidden explorer has finished initializing, connecting S3, and listing its pane.
+      await waitFor(() => {
+        expect((window as any).multissh.storageList).toHaveBeenCalledWith('s3-bucket-hidden-1', '/logs', true);
+      });
+      // Let post-connect requestAnimationFrame callbacks run before asserting focus was never requested.
+      await act(async () => {
+        await new Promise<void>((resolve) => requestAnimationFrame(() => resolve()));
+      });
+      expect(focusSpy).not.toHaveBeenCalled();
+      expect(document.activeElement).toBe(externalBtn);
+      unmount();
+    } finally {
+      focusSpy.mockRestore();
+      externalBtn.remove();
+    }
   });
 });

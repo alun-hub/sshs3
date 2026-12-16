@@ -126,6 +126,19 @@ export const DualPaneExplorer: React.FC<DualPaneExplorerProps> = ({
     (pane?.querySelector<HTMLElement>('[data-file-list="true"]') ?? pane)?.focus();
   }, []);
 
+  // Avoid yanking focus away if the user started typing elsewhere while a slow connection ran.
+  const focusPaneListIfFree = useCallback(
+    (side: PaneSide) => {
+      if (document.querySelector('[role="dialog"]')) return;
+      const active = document.activeElement;
+      const pane = rootRef.current?.querySelector<HTMLElement>(`[data-testid="file-pane-${side}"]`);
+      if (!active || active === document.body || pane?.contains(active)) {
+        focusPaneList(side);
+      }
+    },
+    [focusPaneList]
+  );
+
   useEffect(() => {
     const handleFocusSide = (e: Event) => {
       const side = (e as CustomEvent<PaneSide>).detail;
@@ -437,9 +450,7 @@ export const DualPaneExplorer: React.FC<DualPaneExplorerProps> = ({
         });
         setConnectionRequest(null);
         setPasswordPrompt(null);
-        requestAnimationFrame(() => {
-          if (!document.querySelector('[role="dialog"]')) focusPaneList(side);
-        });
+        requestAnimationFrame(() => focusPaneListIfFree(side));
       } catch (err) {
         const msg = describeIpcError(err, 'Could not connect to the SFTP server');
         notice(msg);
@@ -447,7 +458,7 @@ export const DualPaneExplorer: React.FC<DualPaneExplorerProps> = ({
         setConnecting(false);
       }
     },
-    [connectionRequest, passwordPrompt, notice, homeDir, focusPaneList]
+    [connectionRequest, passwordPrompt, notice, homeDir, focusPaneListIfFree]
   );
 
   const handlePasswordPromptSubmit = async (e: React.FormEvent) => {
@@ -484,16 +495,14 @@ export const DualPaneExplorer: React.FC<DualPaneExplorerProps> = ({
           return next;
         });
         setConnectionRequest(null);
-        requestAnimationFrame(() => {
-          if (!document.querySelector('[role="dialog"]')) focusPaneList(side);
-        });
+        requestAnimationFrame(() => focusPaneListIfFree(side));
       } catch (err) {
         notice(describeIpcError(err, 'Could not connect to S3'));
       } finally {
         setConnecting(false);
       }
     },
-    [connectionRequest, notice, focusPaneList]
+    [connectionRequest, notice, focusPaneListIfFree]
   );
 
   const connectPaneToK8s = useCallback(
@@ -535,16 +544,14 @@ export const DualPaneExplorer: React.FC<DualPaneExplorerProps> = ({
           return next;
         });
         setConnectionRequest(null);
-        requestAnimationFrame(() => {
-          if (!document.querySelector('[role="dialog"]')) focusPaneList(side);
-        });
+        requestAnimationFrame(() => focusPaneListIfFree(side));
       } catch (err) {
         notice(describeIpcError(err, 'Could not connect to Kubernetes pod'));
       } finally {
         setConnecting(false);
       }
     },
-    [connectionRequest, notice, focusPaneList]
+    [connectionRequest, notice, focusPaneListIfFree]
   );
 
   useEffect(() => {
