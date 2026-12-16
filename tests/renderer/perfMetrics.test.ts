@@ -125,6 +125,16 @@ describe('formatBytes1', () => {
     expect(formatBytes1(1536)).toBe('1.5 KB');
     expect(formatBytes1(0)).toBe('0 B');
   });
+
+  it('clamps exponent to bytes for fractional values between 0 and 1', async () => {
+    const { formatBytes1, formatChartValue } = await import('../../src/renderer/src/lib/perfMetrics');
+    const { formatBytes, formatSpeed } = await import('../../src/renderer/src/lib/format');
+    expect(formatBytes1(0.5)).toBe('1 B');
+    expect(formatBytes1(0.4)).toBe('0 B');
+    expect(formatChartValue('bytesPerSec', 0.5)).toBe('1 B/s');
+    expect(formatBytes(0.5)).toBe('0.5 B');
+    expect(formatSpeed(0.5)).toBe('0.5 B/s');
+  });
 });
 
 describe('extended metrics', () => {
