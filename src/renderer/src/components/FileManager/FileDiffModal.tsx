@@ -12,6 +12,8 @@ interface FileDiffModalProps {
   sourcePath: string;
   targetProviderId: string;
   targetPath: string;
+  sourceLabel?: string;
+  targetLabel?: string;
 }
 
 type DiffOp = { type: 'same' | 'add' | 'del'; text: string };
@@ -61,6 +63,8 @@ export const FileDiffModal: React.FC<FileDiffModalProps> = ({
   sourcePath,
   targetProviderId,
   targetPath,
+  sourceLabel,
+  targetLabel,
 }) => {
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -94,7 +98,7 @@ export const FileDiffModal: React.FC<FileDiffModalProps> = ({
         if (src.truncated || tgt.truncated) {
           setNotice('One or both files were truncated before diffing (very large file) — the diff below may be incomplete.');
         }
-        setOps(diffLines(srcLines, tgtLines));
+        setOps(diffLines(tgtLines, srcLines));
       })
       .catch((err) => {
         if (!cancelled) setError(describeIpcError(err, String(err)));
@@ -118,12 +122,23 @@ export const FileDiffModal: React.FC<FileDiffModalProps> = ({
   return (
     <div className="fixed inset-0 z-[60] flex items-center justify-center bg-black/65 p-4" onClick={handleBackdropClick}>
       <div ref={dialogRef} role="dialog" aria-modal="true" aria-label="File diff" className="w-[92vw] max-w-[1600px] h-[88vh] flex flex-col rounded-xl border border-border-subtle bg-app-card shadow-2xl overflow-hidden">
-        <div className="flex items-center justify-between border-b border-divider bg-app-surface px-4 py-3">
-          <div className="flex min-w-0 items-center gap-2">
-            <FileDiff className="h-4 w-4 shrink-0 text-sky-400" />
-            <h2 className="truncate text-sm font-semibold text-txt-primary" title={relativePath}>
-              {relativePath}
-            </h2>
+        <div className="flex items-center justify-between gap-3 border-b border-divider bg-app-surface px-4 py-3">
+          <div className="flex min-w-0 flex-wrap items-center gap-x-3 gap-y-1">
+            <div className="flex min-w-0 items-center gap-2">
+              <FileDiff className="h-4 w-4 shrink-0 text-sky-400" />
+              <h2 className="truncate text-sm font-semibold text-txt-primary" title={relativePath}>
+                {relativePath}
+              </h2>
+            </div>
+            <div className="flex items-center gap-2 text-xs font-mono">
+              <span className="rounded bg-red-500/10 px-1.5 py-0.5 text-red-300">
+                - Target{targetLabel ? ` (${targetLabel})` : ''}
+              </span>
+              <span className="text-txt-muted" aria-hidden="true">→</span>
+              <span className="rounded bg-emerald-500/10 px-1.5 py-0.5 text-emerald-300">
+                + Source{sourceLabel ? ` (${sourceLabel})` : ''}
+              </span>
+            </div>
           </div>
           <button
             aria-label="Close"

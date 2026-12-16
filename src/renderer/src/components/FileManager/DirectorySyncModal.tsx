@@ -1184,8 +1184,10 @@ export const DirectorySyncModal: React.FC<DirectorySyncModalProps> = ({
           relativePath={compareEntry.relativePath}
           sourceProviderId={source.providerId}
           sourcePath={compareEntry.sourceEntry.path}
+          sourceLabel={source.label}
           targetProviderId={target.providerId}
           targetPath={compareEntry.targetEntry.path}
+          targetLabel={target.label}
         />
       )}
 
