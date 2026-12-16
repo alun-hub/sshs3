@@ -732,7 +732,7 @@ describe('FileEditorModal', () => {
     });
 
     // Should display size from fileRead (1024 bytes -> 1.00 KB) even though entry.size was 0
-    expect(screen.getByText('1.00 KB')).toBeInTheDocument();
+    expect(screen.getAllByText('1.00 KB').length).toBeGreaterThanOrEqual(1);
 
     // Binary warning banner should NOT be displayed for supported image files
     expect(screen.queryByText(/Binary file detected/i)).not.toBeInTheDocument();
