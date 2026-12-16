@@ -995,7 +995,9 @@ export interface MultiSSHApi extends AwsScanElectronApi {
   perfK8sSample(target: PerfK8sTarget): Promise<PerfK8sResult>;
   perfLocalSample(): Promise<PerfSshResult>;
   onK8sTerminalData(callback: (sessionId: string, data: string) => void): () => void;
-  onK8sTerminalExit(callback: (sessionId: string, event: { status: string }) => void): () => void;
+  onK8sTerminalExit(
+    callback: (sessionId: string, event: { status: string; reason?: string; message?: string }) => void
+  ): () => void;
   k8sLogStart(
     target: K8sTerminalTarget,
     options?: { tailLines?: number; timestamps?: boolean; previous?: boolean }

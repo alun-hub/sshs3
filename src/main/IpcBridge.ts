@@ -1604,9 +1604,9 @@ export class IpcBridge {
     };
     this.listeners.on(this.k8sTerminalManager, 'data', onK8sTerminalData);
 
-    const onK8sTerminalExit: K8sTerminalManagerEvents['exit'] = ({ sessionId, status }) => {
+    const onK8sTerminalExit: K8sTerminalManagerEvents['exit'] = ({ sessionId, status, reason, message }) => {
       this.scrollback.delete(sessionId);
-      this.sendToSession(sessionId, IPC_CHANNELS.K8S_TERMINAL_EXIT, sessionId, { status });
+      this.sendToSession(sessionId, IPC_CHANNELS.K8S_TERMINAL_EXIT, sessionId, { status, reason, message });
     };
     this.listeners.on(this.k8sTerminalManager, 'exit', onK8sTerminalExit);
 

@@ -36,6 +36,7 @@ import { OPEN_CLIPBOARD_HISTORY_EVENT } from '../lib/clipboardHistoryEvents';
 import { usePerfSamples } from '../lib/usePerfSamples';
 import type { PerfLayout, PerfMetricId } from '@shared/types/perf';
 import { extractHostnameFromCommand, scanOutputForHost } from '../lib/terminalTitle';
+import { formatK8sExecExitMessage } from '../lib/k8sErrors';
 import { cdCommand } from '../lib/cdCommand';
 import { usePortDetection } from '../lib/usePortDetection';
 import { TerminalPortPill } from './TerminalPortPill';
@@ -867,12 +868,18 @@ export const TerminalView: React.FC<TerminalViewProps> = ({
 
           // 3. User input to PTY
           let inputLineBuffer = '';
+          let k8sReceivedOutput = false;
+          let k8sReceivedUserInput = false;
+          let k8sInitialOutput = '';
           term.onData((data) => {
             const write = k8sTarget ? window.multissh?.k8sTerminalWrite : window.multissh?.terminalWrite;
             if (sessionIdRef.current && write) {
               write(sessionIdRef.current, data);
             }
-            if (!isTerminalReply(data)) outputTracker.noteInput();
+            if (!isTerminalReply(data)) {
+              k8sReceivedUserInput = true;
+              outputTracker.noteInput();
+            }
             if (isTerminalReply(data)) {
               // The terminal answering a query from the program (fish asks before every prompt), not typing.
             } else if (data.includes('\r') || data.includes('\n')) {
@@ -908,6 +915,10 @@ export const TerminalView: React.FC<TerminalViewProps> = ({
             unsubData = onData((sessId, data) => {
               if (sessId === sessionIdRef.current) {
                 term.write(data);
+                k8sReceivedOutput = true;
+                if (k8sTarget && !k8sReceivedUserInput && k8sInitialOutput.length < 1024) {
+                  k8sInitialOutput += data.slice(0, 1024 - k8sInitialOutput.length);
+                }
                 outputTracker.noteOutput();
                 sudoRetryRef.current.notifyOutput();
                 sendInitialCwd();
@@ -928,7 +939,13 @@ export const TerminalView: React.FC<TerminalViewProps> = ({
             if (window.multissh?.onK8sTerminalExit) {
               unsubExit = window.multissh.onK8sTerminalExit((sessId, event) => {
                 if (sessId === sessionIdRef.current) {
-                  term.write(`\r\n\x1b[33m[Session terminated: ${event.status}]\x1b[0m\r\n`);
+                  term.write(
+                    formatK8sExecExitMessage(event, {
+                      receivedOutput: k8sReceivedOutput,
+                      receivedUserInput: k8sReceivedUserInput,
+                      initialOutput: k8sInitialOutput,
+                    })
+                  );
                   const mapped: SSHPtyExitEvent = { exitCode: event.status === 'Success' ? 0 : 1 };
                   onExitRef.current?.(mapped);
 

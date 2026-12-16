@@ -14,7 +14,7 @@ interface CapturedExecCall {
   stderr: PassThrough;
   stdin: PassThrough;
   tty: boolean;
-  statusCallback: (status: { status: string }) => void;
+  statusCallback: (status: { status: string; reason?: string; message?: string }) => void;
 }
 
 class FakeConnection extends EventEmitter {
@@ -159,6 +159,26 @@ describe('K8sTerminalManager', () => {
     expect(onExit).toHaveBeenCalledWith({ sessionId, status: 'Failure' });
     // A write after exit should be a no-op, not throw.
     expect(() => manager.write(sessionId, 'x')).not.toThrow();
+  });
+
+  it('forwards status reason and message from the Kubernetes exec status callback', async () => {
+    const manager = new K8sTerminalManager();
+    const sessionId = await manager.createSession(TARGET);
+    const onExit = vi.fn();
+    manager.on('exit', onExit);
+
+    calls[0].statusCallback({
+      status: 'Failure',
+      reason: 'InternalError',
+      message: 'OCI runtime exec failed: exec: "/bin/sh": stat /bin/sh: no such file or directory',
+    });
+
+    expect(onExit).toHaveBeenCalledWith({
+      sessionId,
+      status: 'Failure',
+      reason: 'InternalError',
+      message: 'OCI runtime exec failed: exec: "/bin/sh": stat /bin/sh: no such file or directory',
+    });
   });
 
   it('kill() closes the connection and emits a Cancelled exit exactly once', async () => {
