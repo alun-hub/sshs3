@@ -42,7 +42,7 @@ describe('registerProfileHandlers — live storage provider preservation (#239)'
     name: 'Demo Bucket',
     region: 'eu-north-1',
     accessKeyId: 'AKIAEXAMPLE',
-    secretAccessKey: 'secret-value',
+    secretAccessKey: 'test-placeholder', // pragma: allowlist secret
   };
 
   beforeEach(() => {
