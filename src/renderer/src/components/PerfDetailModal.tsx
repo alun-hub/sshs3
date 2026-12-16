@@ -27,7 +27,7 @@ const PAD_B = 14;
 const Chart: React.FC<{ def: PerfChartDef; history: PerfSample[]; now: number }> = ({ def, history, now }) => {
   const all = def.series.flatMap((s) => history.map(s.get)).filter((v): v is number => v !== null);
   if (all.length === 0) return null;
-  const max = def.unit === 'pct' ? 100 : Math.max(...all, def.unit === 'load' ? 1 : 1) * 1.1;
+  const max = def.unit === 'pct' ? 100 : Math.max(Math.max(...all) * 1.1, def.unit === 'load' ? 1 : 2);
   const x = (t: number): number => PAD_L + ((t - (now - PERF_HISTORY_MS)) / PERF_HISTORY_MS) * (W - PAD_L - 4);
   const y = (v: number): number => 4 + (1 - v / max) * (H - PAD_B - 8);
   const latest = history[history.length - 1];

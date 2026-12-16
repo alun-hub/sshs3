@@ -195,7 +195,7 @@ export const PERF_METRIC_LABELS: Record<PerfMetricId, string> = {
 export function formatBytes1(bytes: number): string {
   if (!Number.isFinite(bytes) || bytes < 0) return '–';
   const units = ['B', 'KB', 'MB', 'GB', 'TB', 'PB'];
-  const exp = bytes > 0 ? Math.min(Math.floor(Math.log(bytes) / Math.log(1024)), units.length - 1) : 0;
+  const exp = bytes >= 1 ? Math.min(Math.floor(Math.log(bytes) / Math.log(1024)), units.length - 1) : 0;
   const v = bytes / 1024 ** exp;
   return `${exp === 0 ? Math.round(v) : v.toFixed(1)} ${units[exp]}`;
 }

@@ -231,6 +231,25 @@ describe('PerfDetailModal graphics', () => {
     expect(screen.getByTestId('perf-card-ram')).toBeInTheDocument();
   });
 
+  it('renders clean byte-rate axis labels when network and disk I/O are idle', () => {
+    const idle = {
+      ...history[0],
+      rxBps: 0,
+      txBps: 0,
+      diskReadBps: 0,
+      diskWriteBps: 0,
+    };
+    render(<PerfBar kind="ssh" state={{ history: [idle], status: 'ok' }} layout="text" items={['net']} />);
+    fireEvent.click(screen.getByTestId('perf-bar'));
+    const netChart = screen.getByTestId('perf-chart-net');
+    const diskChart = screen.getByTestId('perf-chart-diskio');
+    expect(netChart.textContent).not.toContain('undefined');
+    expect(diskChart.textContent).not.toContain('undefined');
+    expect(netChart).toHaveTextContent('0 B/s');
+    expect(netChart).toHaveTextContent('1 B/s');
+    expect(netChart).toHaveTextContent('2 B/s');
+  });
+
   it('shows request / limit bars and pod tiles for Kubernetes', () => {
     const pod = computeK8sSample({
       t: 100_000,
