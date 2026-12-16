@@ -286,4 +286,85 @@ describe('DualPaneExplorer SFTP default start path', () => {
     });
     expect((window as any).multissh.storageList).not.toHaveBeenCalledWith('local', '\\\\evil\\share', expect.anything());
   });
+
+  it('focuses the right pane file list when opened with initialSSHConfig so ArrowDown and Enter work immediately', async () => {
+    const config: SSHConnectionConfig = {
+      id: 'sftp-focus-1',
+      name: 'App Server',
+      host: 'app.example.com',
+      port: 22,
+      username: 'deploy',
+      authType: 'agent',
+      initialPath: '/srv',
+    };
+    (window as any).multissh.storageList = vi.fn().mockImplementation((providerId: string, dirPath: string) => {
+      if (providerId === 'sftp-sftp-focus-1' && dirPath === '/srv') {
+        return Promise.resolve([
+          { name: 'releases', path: '/srv/releases', isDirectory: true, size: 0 },
+        ]);
+      }
+      return Promise.resolve([]);
+    });
+
+    render(
+      <ConfirmProvider>
+        <DualPaneExplorer initialSSHConfig={config} />
+      </ConfirmProvider>
+    );
+
+    const rightPane = await screen.findByTestId('file-pane-right');
+    await waitFor(() => {
+      expect((window as any).multissh.storageList).toHaveBeenCalledWith('sftp-sftp-focus-1', '/srv', true);
+    });
+
+    const rightList = rightPane.querySelector<HTMLElement>('[data-file-list="true"]');
+    expect(rightList).not.toBeNull();
+    await waitFor(() => {
+      expect(rightPane.contains(document.activeElement)).toBe(true);
+    });
+
+    // Keyboard-first flow: ArrowDown selects the first folder and Enter opens it without needing Ctrl+Shift+Down.
+    fireEvent.keyDown(document.activeElement!, { key: 'ArrowDown' });
+    fireEvent.keyDown(document.activeElement!, { key: 'Enter' });
+
+    await waitFor(() => {
+      expect((window as any).multissh.storageList).toHaveBeenCalledWith('sftp-sftp-focus-1', '/srv/releases', true);
+    });
+  });
+
+  it('focuses the right pane file list when opened with initialS3Config, and does not steal focus when hidden or prompting', async () => {
+    const s3 = { id: 'bucket-focus-1', name: 'Archive', region: 'eu-north-1', initialPath: '/logs' } as any;
+    const { unmount } = render(
+      <ConfirmProvider>
+        <DualPaneExplorer initialS3Config={s3} />
+      </ConfirmProvider>
+    );
+
+    const rightPane = await screen.findByTestId('file-pane-right');
+    await waitFor(() => {
+      expect(rightPane.contains(document.activeElement)).toBe(true);
+    });
+    unmount();
+
+    // Hidden (inactive) explorer must not steal focus from another element.
+    const externalBtn = document.createElement('button');
+    externalBtn.textContent = 'External';
+    document.body.appendChild(externalBtn);
+    externalBtn.focus();
+    const { unmount: unmountHidden } = render(
+      <div style={{ display: 'none' }}>
+        <ConfirmProvider>
+          <DualPaneExplorer initialS3Config={s3} />
+        </ConfirmProvider>
+      </div>
+    );
+    await waitFor(() => {
+      expect((window as any).multissh.connectStorage).toHaveBeenCalledWith(
+        expect.objectContaining({ type: 's3', id: 's3-bucket-focus-1' })
+      );
+    });
+    expect(document.activeElement).toBe(externalBtn);
+    unmountHidden();
+    externalBtn.remove();
+  });
 });
