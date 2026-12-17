@@ -115,22 +115,47 @@ export const DualPaneExplorer: React.FC<DualPaneExplorerProps> = ({
   const autoConnectedS3Ref = useRef(false);
   const autoConnectedLocalRef = useRef(false);
 
+  const initialFocusDoneRef = useRef(false);
+  const focusPaneList = useCallback((side: PaneSide) => {
+    const root = rootRef.current;
+    // Inactive file-manager tabs stay mounted (display:none); only the visible one may react.
+    if (!root || !isElementVisible(root)) return;
+    setActiveSide(side);
+    // The pane wrapper isn't focusable; the list inside it owns the arrow-key handling.
+    const pane = root.querySelector<HTMLElement>(`[data-testid="file-pane-${side}"]`);
+    (pane?.querySelector<HTMLElement>('[data-file-list="true"]') ?? pane)?.focus();
+  }, []);
+
+  // Avoid yanking focus away if the user started typing elsewhere while a slow connection ran.
+  const focusPaneListIfFree = useCallback(
+    (side: PaneSide) => {
+      if (document.querySelector('[role="dialog"]')) return;
+      const active = document.activeElement;
+      const pane = rootRef.current?.querySelector<HTMLElement>(`[data-testid="file-pane-${side}"]`);
+      if (!active || active === document.body || pane?.contains(active)) {
+        focusPaneList(side);
+      }
+    },
+    [focusPaneList]
+  );
+
   useEffect(() => {
     const handleFocusSide = (e: Event) => {
       const side = (e as CustomEvent<PaneSide>).detail;
-      const root = rootRef.current;
-      // Inactive file-manager tabs stay mounted (display:none); only the visible one may react.
-      if (!root || !isElementVisible(root)) return;
       if (side === 'left' || side === 'right') {
-        setActiveSide(side);
-        // The pane wrapper isn't focusable; the list inside it owns the arrow-key handling.
-        const pane = root.querySelector<HTMLElement>(`[data-testid="file-pane-${side}"]`);
-        (pane?.querySelector<HTMLElement>('[data-file-list="true"]') ?? pane)?.focus();
+        focusPaneList(side);
       }
     };
     window.addEventListener(FILEMANAGER_FOCUS_SIDE_EVENT, handleFocusSide);
     return () => window.removeEventListener(FILEMANAGER_FOCUS_SIDE_EVENT, handleFocusSide);
-  }, []);
+  }, [focusPaneList]);
+
+  useEffect(() => {
+    if (!ready || initialFocusDoneRef.current) return;
+    initialFocusDoneRef.current = true;
+    if (connectionRequest || passwordPrompt || document.querySelector('[role="dialog"]')) return;
+    focusPaneList(activeSide);
+  }, [ready, activeSide, connectionRequest, passwordPrompt, focusPaneList]);
 
   useEffect(() => {
     let mounted = true;
@@ -425,6 +450,7 @@ export const DualPaneExplorer: React.FC<DualPaneExplorerProps> = ({
         });
         setConnectionRequest(null);
         setPasswordPrompt(null);
+        requestAnimationFrame(() => focusPaneListIfFree(side));
       } catch (err) {
         const msg = describeIpcError(err, 'Could not connect to the SFTP server');
         notice(msg);
@@ -432,7 +458,7 @@ export const DualPaneExplorer: React.FC<DualPaneExplorerProps> = ({
         setConnecting(false);
       }
     },
-    [connectionRequest, passwordPrompt, notice, homeDir]
+    [connectionRequest, passwordPrompt, notice, homeDir, focusPaneListIfFree]
   );
 
   const handlePasswordPromptSubmit = async (e: React.FormEvent) => {
@@ -469,13 +495,14 @@ export const DualPaneExplorer: React.FC<DualPaneExplorerProps> = ({
           return next;
         });
         setConnectionRequest(null);
+        requestAnimationFrame(() => focusPaneListIfFree(side));
       } catch (err) {
         notice(describeIpcError(err, 'Could not connect to S3'));
       } finally {
         setConnecting(false);
       }
     },
-    [connectionRequest, notice]
+    [connectionRequest, notice, focusPaneListIfFree]
   );
 
   const connectPaneToK8s = useCallback(
@@ -517,13 +544,14 @@ export const DualPaneExplorer: React.FC<DualPaneExplorerProps> = ({
           return next;
         });
         setConnectionRequest(null);
+        requestAnimationFrame(() => focusPaneListIfFree(side));
       } catch (err) {
         notice(describeIpcError(err, 'Could not connect to Kubernetes pod'));
       } finally {
         setConnecting(false);
       }
     },
-    [connectionRequest, notice]
+    [connectionRequest, notice, focusPaneListIfFree]
   );
 
   useEffect(() => {
