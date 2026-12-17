@@ -165,6 +165,14 @@ describe('PerfBar interactions', () => {
     expect(screen.getByTestId('perf-bar')).not.toHaveTextContent('Swap');
   });
 
+  it('draws its keyboard focus ring inside the bar, where the tight header row cannot clip it', () => {
+    for (const embedded of [true, false]) {
+      render(<PerfBar kind="ssh" state={{ history, status: 'ok' }} layout="text" items={['cpu']} embedded={embedded} />);
+      expect(screen.getByTestId('perf-bar')).toHaveClass('focus-ring-inset');
+      cleanup();
+    }
+  });
+
   it('opens the history view on click and closes it with Escape', () => {
     render(<PerfBar kind="ssh" state={{ history, status: 'ok' }} layout="text" items={['cpu']} />);
     expect(screen.queryByTestId('perf-detail')).toBeNull();
