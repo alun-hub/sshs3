@@ -165,6 +165,14 @@ describe('PerfBar interactions', () => {
     expect(screen.getByTestId('perf-bar')).not.toHaveTextContent('Swap');
   });
 
+  it('draws its keyboard focus ring inside the bar, where the tight header row cannot clip it', () => {
+    for (const embedded of [true, false]) {
+      render(<PerfBar kind="ssh" state={{ history, status: 'ok' }} layout="text" items={['cpu']} embedded={embedded} />);
+      expect(screen.getByTestId('perf-bar')).toHaveClass('focus-ring-inset');
+      cleanup();
+    }
+  });
+
   it('opens the history view on click and closes it with Escape', () => {
     render(<PerfBar kind="ssh" state={{ history, status: 'ok' }} layout="text" items={['cpu']} />);
     expect(screen.queryByTestId('perf-detail')).toBeNull();
@@ -274,5 +282,109 @@ describe('PerfDetailModal graphics', () => {
     expect(screen.getByTestId('perf-tile-ready')).toHaveTextContent('yes');
     expect(screen.getByTestId('perf-tile-age')).toHaveTextContent('2h 0m');
     expect(screen.queryByTestId('perf-card-load')).toBeNull();
+  });
+});
+
+describe('PerfDetailModal full screen, large chart and cursor', () => {
+  afterEach(() => {
+    cleanup();
+    window.localStorage.clear();
+  });
+
+  // Four samples, two minutes apart, with CPU 10/20/30/40%.
+  const series = [0, 1, 2, 3].map((i) => ({ ...history[0], t: 1000 + i * 120_000, cpuPct: 10 * (i + 1), iowaitPct: 0, stealPct: 0 }));
+  const openDetail = (): void => {
+    render(<PerfBar kind="ssh" state={{ history: series, status: 'ok' }} layout="text" items={['cpu']} />);
+    fireEvent.click(screen.getByTestId('perf-bar'));
+  };
+  const dialog = (): HTMLElement => screen.getByRole('dialog');
+
+  it('toggles full screen with the button and the F key, and remembers the choice', () => {
+    openDetail();
+    expect(dialog()).not.toHaveAttribute('data-fullscreen');
+    fireEvent.click(screen.getByTestId('perf-fullscreen'));
+    expect(dialog()).toHaveAttribute('data-fullscreen', 'true');
+    fireEvent.keyDown(window, { key: 'Escape' });
+    cleanup();
+
+    openDetail();
+    expect(dialog()).toHaveAttribute('data-fullscreen', 'true');
+    fireEvent.keyDown(dialog(), { key: 'f' });
+    expect(dialog()).not.toHaveAttribute('data-fullscreen');
+  });
+
+  it('opens a chart large on click, shows the others as thumbnails, and Escape steps back before closing', async () => {
+    openDetail();
+    fireEvent.click(screen.getByTestId('perf-chart-cpu'));
+    expect(screen.getByTestId('perf-focus-view')).toBeInTheDocument();
+    expect(screen.getByTestId('perf-thumb-cpu')).toHaveAttribute('aria-current', 'true');
+    expect(screen.getByTestId('perf-thumb-mem')).toBeInTheDocument();
+    expect(screen.queryByTestId('perf-card-ram')).toBeNull();
+    await waitFor(() => expect(screen.getByTestId('perf-chart-cpu')).toHaveFocus());
+
+    fireEvent.click(screen.getByTestId('perf-thumb-mem'));
+    expect(screen.getByTestId('perf-thumb-mem')).toHaveAttribute('aria-current', 'true');
+
+    fireEvent.keyDown(window, { key: 'Escape' });
+    expect(screen.queryByTestId('perf-focus-view')).toBeNull();
+    expect(screen.getByTestId('perf-detail')).toBeInTheDocument();
+    await waitFor(() => expect(screen.getByTestId('perf-chart-mem')).toHaveFocus());
+
+    fireEvent.keyDown(window, { key: 'Escape' });
+    expect(screen.queryByTestId('perf-detail')).toBeNull();
+  });
+
+  it('steps a cursor through the samples with the arrow keys and marks it in every chart', () => {
+    openDetail();
+    fireEvent.click(screen.getByTestId('perf-chart-cpu'));
+    const chart = screen.getByTestId('perf-chart-cpu');
+    expect(chart).toHaveTextContent('busy 40%');
+    fireEvent.keyDown(chart, { key: 'ArrowLeft' }); // starts at the newest sample
+    fireEvent.keyDown(chart, { key: 'ArrowLeft' });
+    expect(chart).toHaveTextContent('busy 30%');
+    expect(screen.getByTestId('perf-cursor-time-cpu')).toHaveTextContent('(−2 min)');
+    expect(screen.getByTestId('perf-cursor-mem')).toBeInTheDocument(); // thumbnail marks the same time
+    fireEvent.keyDown(chart, { key: 'Home' });
+    expect(chart).toHaveTextContent('busy 10%');
+    fireEvent.blur(chart);
+    expect(screen.queryByTestId('perf-cursor-cpu')).toBeNull();
+  });
+
+  it('follows the mouse to the nearest sample in the grid', () => {
+    openDetail();
+    const chart = screen.getByTestId('perf-chart-cpu');
+    const svg = chart.querySelector('svg')!;
+    svg.getBoundingClientRect = () => ({ left: 0, top: 0, width: 560, height: 110, right: 560, bottom: 110, x: 0, y: 0, toJSON: () => ({}) });
+    // The viewBox is 560 wide with 52 px left and 4 px right padding: x=52 is the window start (15 min ago).
+    // The 30% sample is 2 min old, so it sits 13 of the 15 minutes into the window.
+    const x = 52 + ((15 - 2 + 0.1) / 15) * (560 - 56);
+    fireEvent.mouseMove(svg, { clientX: x });
+    expect(chart).toHaveTextContent('busy 30%');
+    fireEvent.mouseLeave(svg);
+    expect(chart).toHaveTextContent('busy 40%');
+  });
+
+  it('hovering a grid chart leaves its caption on one line so the window does not jump', () => {
+    openDetail();
+    const chart = screen.getByTestId('perf-chart-cpu');
+    const caption = chart.querySelector('[data-perf-caption]') as HTMLElement;
+    expect(caption.className).toContain('whitespace-nowrap');
+    const before = caption.childElementCount;
+    const svg = chart.querySelector('svg')!;
+    svg.getBoundingClientRect = () => ({ left: 0, top: 0, width: 560, height: 110, right: 560, bottom: 110, x: 0, y: 0, toJSON: () => ({}) });
+    fireEvent.mouseMove(svg, { clientX: 300 });
+    expect(caption.childElementCount).toBe(before);
+    // The time is drawn inside the chart instead.
+    expect(svg.querySelector('[data-testid="perf-cursor-time-cpu"]')).not.toBeNull();
+  });
+
+  it('limits the charts to the chosen time range', () => {
+    openDetail();
+    expect(screen.getByTestId('perf-chart-cpu')).toHaveTextContent('−10 min');
+    fireEvent.click(screen.getByTestId('perf-range-1m'));
+    expect(screen.getByTestId('perf-range-1m')).toHaveAttribute('aria-pressed', 'true');
+    const chart = screen.getByTestId('perf-chart-cpu');
+    expect(chart).toHaveTextContent('−30 s');
+    expect(chart.querySelectorAll('polyline')[0].getAttribute('points')!.split(' ')).toHaveLength(1);
   });
 });

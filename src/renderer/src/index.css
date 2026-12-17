@@ -344,6 +344,13 @@ body,
     border-radius: 0.375rem;
   }
 
+  /* For a control that fills a row exactly as tall as itself (the perf bar in a pane or tab header): the ring
+     above is drawn 4px outside and the row clips it to stray fragments, so draw it inside instead. The extra
+     class outranks `button:focus-visible`. */
+  .focus-ring-inset:focus-visible {
+    box-shadow: inset 0 0 0 2px var(--accent-primary) !important;
+  }
+
   /* Text fields already switch to an accent border on focus, so they only get a slim 2px halo:
      the full 4px ring above overlapped the label sitting 4px above most inputs. */
   input:focus-visible,

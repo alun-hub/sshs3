@@ -1,86 +1,24 @@
 import React, { useRef } from 'react';
 import { createPortal } from 'react-dom';
-import { X } from 'lucide-react';
-import { PERF_HISTORY_MS, type PerfSample } from '@shared/types/perf';
-import { useModalDismiss } from '../lib/useModalDismiss';
+import { ArrowLeft, Maximize2, Minimize2, X } from 'lucide-react';
+import type { PerfSample } from '@shared/types/perf';
+import { useEscapeToClose } from '../lib/useModalDismiss';
 import { useDialogFocus } from '../lib/useDialogFocus';
+import { usePerfDetailView } from '../lib/usePerfDetailView';
+import { PERF_RANGES, chartMax, samplesInRange } from '../lib/perfChartMath';
 import {
   chartDefs,
   cpuSplit,
   formatBytes1,
-  formatChartValue,
   formatPct,
   formatUptime,
   levelColor,
   ramSplit,
   seriesPeak,
   tooltipText,
-  type PerfChartDef,
 } from '../lib/perfMetrics';
 import { CoreChart, Donut, DualBars, HBars, PerfCard, StatTile, type HBarRow } from './PerfGraphics';
-
-const W = 560;
-const H = 110;
-const PAD_L = 52;
-const PAD_B = 14;
-
-const Chart: React.FC<{ def: PerfChartDef; history: PerfSample[]; now: number }> = ({ def, history, now }) => {
-  const all = def.series.flatMap((s) => history.map(s.get)).filter((v): v is number => v !== null);
-  if (all.length === 0) return null;
-  const max = def.unit === 'pct' ? 100 : Math.max(Math.max(...all) * 1.1, def.unit === 'load' ? 1 : 2);
-  const x = (t: number): number => PAD_L + ((t - (now - PERF_HISTORY_MS)) / PERF_HISTORY_MS) * (W - PAD_L - 4);
-  const y = (v: number): number => 4 + (1 - v / max) * (H - PAD_B - 8);
-  const latest = history[history.length - 1];
-  return (
-    <figure className="space-y-1" data-testid={`perf-chart-${def.id}`}>
-      <figcaption className="flex flex-wrap items-baseline gap-x-3 text-xs text-txt-primary">
-        <span className="font-medium">{def.title}</span>
-        {def.series.map((s) => {
-          const v = s.get(latest);
-          return (
-            <span key={s.name} className="text-txt-muted">
-              <span style={{ color: s.color }}>●</span> {s.name} {v === null ? '–' : formatChartValue(def.unit, v)}
-            </span>
-          );
-        })}
-      </figcaption>
-      <svg viewBox={`0 0 ${W} ${H}`} className="w-full rounded-md bg-app-input" role="img" aria-label={`${def.title} history`}>
-        {[0, 0.5, 1].map((f) => (
-          <g key={f}>
-            <line x1={PAD_L} x2={W - 4} y1={y(max * f)} y2={y(max * f)} stroke="currentColor" opacity={0.12} />
-            <text x={PAD_L - 4} y={y(max * f) + 3} textAnchor="end" fontSize={9} fill="currentColor" opacity={0.6}>
-              {formatChartValue(def.unit, def.unit === 'pct' ? 100 * f : max * f)}
-            </text>
-          </g>
-        ))}
-        <text x={PAD_L} y={H - 2} fontSize={9} fill="currentColor" opacity={0.6}>
-          −15 min
-        </text>
-        <text x={W - 4} y={H - 2} textAnchor="end" fontSize={9} fill="currentColor" opacity={0.6}>
-          now
-        </text>
-        {def.series.map((s) => {
-          // Break the line at gaps (null samples) instead of bridging them.
-          const segments: string[][] = [[]];
-          for (const p of history) {
-            const v = s.get(p);
-            if (v === null) {
-              if (segments[segments.length - 1].length) segments.push([]);
-            } else {
-              segments[segments.length - 1].push(`${x(p.t).toFixed(1)},${y(v).toFixed(1)}`);
-            }
-          }
-          return segments
-            .filter((seg) => seg.length > 0)
-            .map((seg, i) => (
-              <polyline key={`${s.name}-${i}`} points={seg.join(' ')} fill="none" stroke={s.color} strokeWidth={1.5} strokeLinejoin="round" />
-            ));
-        })}
-      </svg>
-    </figure>
-  );
-};
-
+import { PerfChart } from './PerfChart';
 
 /** The "right now" section: donuts, bars and tiles instead of a wall of text. */
 const NowCards: React.FC<{ kind: 'ssh' | 'k8s'; history: PerfSample[]; latest: PerfSample }> = ({
@@ -241,18 +179,37 @@ export interface PerfDetailModalProps {
   onClose: () => void;
 }
 
-/** Larger view of the performance history (up to the last 15 minutes) plus every current value. */
+/**
+ * Larger view of the performance history (up to the last 15 minutes) plus every current value.
+ * Optionally full screen; a chart opens large on click or Enter, with the others as thumbnails beside it.
+ */
 export const PerfDetailModal: React.FC<PerfDetailModalProps> = ({ kind, history, title, onClose }) => {
-  const onBackdrop = useModalDismiss(onClose, true);
   const dialogRef = useRef<HTMLDivElement>(null);
   useDialogFocus(dialogRef, true);
+  const view = usePerfDetailView(dialogRef);
+  // Escape first leaves the large chart, then closes.
+  useEscapeToClose(view.focusedId ? view.back : onClose, true);
   const latest = history[history.length - 1];
   const now = latest?.t ?? 0;
   const spanMin = history.length > 1 ? Math.round((now - history[0].t) / 60000) : 0;
+  const samples = samplesInRange(history, now, view.rangeMs);
+  const defs = chartDefs(kind).filter((d) => chartMax(d, samples) !== null);
+  const focused = defs.find((d) => d.id === view.focusedId) ?? null;
+  const chartProps = { samples, now, rangeMs: view.rangeMs, cursorT: view.cursorT, onCursor: view.setCursorT };
+
+  const onKeyDown = (e: React.KeyboardEvent<HTMLDivElement>): void => {
+    if (e.key.toLowerCase() === 'f' && !e.ctrlKey && !e.altKey && !e.metaKey) {
+      e.preventDefault();
+      view.toggleFullscreen();
+    }
+  };
+
   return createPortal(
     <div
-      className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-4"
-      onClick={onBackdrop}
+      className={`fixed inset-0 z-50 flex items-center justify-center bg-black/60 ${view.fullscreen ? '' : 'p-4'}`}
+      onClick={(e) => {
+        if (e.target === e.currentTarget) onClose();
+      }}
       data-testid="perf-detail"
     >
       <div
@@ -260,43 +217,95 @@ export const PerfDetailModal: React.FC<PerfDetailModalProps> = ({ kind, history,
         role="dialog"
         aria-modal="true"
         aria-label="Performance history"
-        className="flex max-h-[90vh] w-full max-w-3xl flex-col rounded-xl border border-border-subtle bg-app-surface shadow-2xl"
+        onKeyDown={onKeyDown}
+        data-fullscreen={view.fullscreen ? 'true' : undefined}
+        className={`flex w-full flex-col border border-border-subtle bg-app-surface shadow-2xl ${
+          view.fullscreen ? 'h-full' : 'max-h-[90vh] max-w-3xl rounded-xl'
+        }`}
       >
-        <div className="flex items-center justify-between border-b border-divider px-4 py-3">
+        <div className="flex items-center justify-between gap-3 border-b border-divider px-4 py-3">
           <div>
             <h2 className="text-sm font-semibold text-txt-primary">Performance{title ? ` · ${title}` : ''}</h2>
             <p className="text-xs text-txt-muted">
               {history.length} samples{spanMin > 0 ? ` over the last ${spanMin} min` : ''} (kept up to 15 min while this tab is active)
             </p>
           </div>
-          <button
-            type="button"
-            onClick={onClose}
-            aria-label="Close"
-            className="rounded-md p-1 text-txt-muted hover:bg-app-surface-hover hover:text-txt-primary"
-          >
-            <X className="h-4 w-4" />
-          </button>
+          <div className="flex items-center gap-2">
+            <div role="group" aria-label="Time range" className="flex rounded-md border border-border-subtle text-xs">
+              {PERF_RANGES.map((r) => (
+                <button
+                  key={r.id}
+                  type="button"
+                  aria-pressed={view.rangeMs === r.ms}
+                  onClick={() => view.setRangeMs(r.ms)}
+                  data-testid={`perf-range-${r.id}`}
+                  className={`px-2 py-1 first:rounded-l-md last:rounded-r-md ${
+                    view.rangeMs === r.ms ? 'bg-accent text-white' : 'text-txt-muted hover:bg-app-surface-hover hover:text-txt-primary'
+                  }`}
+                >
+                  {r.label}
+                </button>
+              ))}
+            </div>
+            <button
+              type="button"
+              onClick={view.toggleFullscreen}
+              aria-label={view.fullscreen ? 'Exit full screen (F)' : 'Full screen (F)'}
+              title={view.fullscreen ? 'Exit full screen (F)' : 'Full screen (F)'}
+              aria-pressed={view.fullscreen}
+              data-testid="perf-fullscreen"
+              className="rounded-md p-1 text-txt-muted hover:bg-app-surface-hover hover:text-txt-primary"
+            >
+              {view.fullscreen ? <Minimize2 className="h-4 w-4" /> : <Maximize2 className="h-4 w-4" />}
+            </button>
+            <button
+              type="button"
+              onClick={onClose}
+              aria-label="Close"
+              data-autofocus
+              className="rounded-md p-1 text-txt-muted hover:bg-app-surface-hover hover:text-txt-primary"
+            >
+              <X className="h-4 w-4" />
+            </button>
+          </div>
         </div>
-        <div className="grid flex-1 grid-cols-1 gap-4 overflow-y-auto p-4 md:grid-cols-2">
-          {latest ? (
-            chartDefs(kind).map((def) => <Chart key={def.id} def={def} history={history} now={now} />)
-          ) : (
-            <p className="text-xs text-txt-muted">No samples yet.</p>
-          )}
-          {latest && <NowCards kind={kind} history={history} latest={latest} />}
-          {latest && (
-            <details className="md:col-span-2 text-xs text-txt-secondary">
-              <summary className="cursor-pointer select-none">All values as text</summary>
-              <pre
-                className="mt-2 whitespace-pre-wrap rounded-md bg-app-input p-3 text-2xs leading-5"
-                data-testid="perf-detail-values"
-              >
-                {tooltipText(kind, latest).replace(/\nClick for history$/, '')}
-              </pre>
-            </details>
-          )}
-        </div>
+        {focused ? (
+          <div className="flex flex-1 flex-col gap-3 overflow-y-auto p-4" data-testid="perf-focus-view">
+            <button
+              type="button"
+              onClick={view.back}
+              className="flex items-center gap-1 self-start rounded-md px-2 py-1 text-xs text-txt-muted hover:bg-app-surface-hover hover:text-txt-primary"
+            >
+              <ArrowLeft className="h-3.5 w-3.5" /> All charts (Esc)
+            </button>
+            <PerfChart def={focused} size="focus" {...chartProps} />
+            <div className="grid grid-cols-2 gap-2 sm:grid-cols-4 lg:grid-cols-7" data-testid="perf-thumbs">
+              {defs.map((d) => (
+                <PerfChart key={d.id} def={d} size="thumb" current={d.id === focused.id} onOpen={() => view.open(d.id)} {...chartProps} />
+              ))}
+            </div>
+          </div>
+        ) : (
+          <div className="grid flex-1 grid-cols-1 gap-4 overflow-y-auto p-4 md:grid-cols-2">
+            {latest ? (
+              defs.map((d) => <PerfChart key={d.id} def={d} size="grid" onOpen={() => view.open(d.id)} {...chartProps} />)
+            ) : (
+              <p className="text-xs text-txt-muted">No samples yet.</p>
+            )}
+            {latest && <NowCards kind={kind} history={history} latest={latest} />}
+            {latest && (
+              <details className="md:col-span-2 text-xs text-txt-secondary">
+                <summary className="cursor-pointer select-none">All values as text</summary>
+                <pre
+                  className="mt-2 whitespace-pre-wrap rounded-md bg-app-input p-3 text-2xs leading-5"
+                  data-testid="perf-detail-values"
+                >
+                  {tooltipText(kind, latest).replace(/\nClick for history$/, '')}
+                </pre>
+              </details>
+            )}
+          </div>
+        )}
       </div>
     </div>,
     document.body
