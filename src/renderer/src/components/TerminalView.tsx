@@ -877,7 +877,7 @@ export const TerminalView: React.FC<TerminalViewProps> = ({
               write(sessionIdRef.current, data);
             }
             if (!isTerminalReply(data)) {
-              k8sReceivedUserInput = true;
+              if (k8sTarget) k8sReceivedUserInput = true;
               outputTracker.noteInput();
             }
             if (isTerminalReply(data)) {

@@ -80,6 +80,15 @@ describe('formatK8sExecExitMessage', () => {
     expect(out).not.toContain(K8S_NO_SHELL_DEBUG_HINT);
   });
 
+  it('does not show the distroless hint when an interactive shell exits with code 127', () => {
+    const out = formatK8sExecExitMessage(
+      { status: 'Failure', reason: 'NonZeroExitCode', message: 'command terminated with exit code 127' },
+      { receivedOutput: true, receivedUserInput: true }
+    );
+    expect(out).toContain('command terminated with exit code 127');
+    expect(out).not.toContain(K8S_NO_SHELL_DEBUG_HINT);
+  });
+
   it('does not show the distroless hint for RBAC or container-not-found failures', () => {
     const out = formatK8sExecExitMessage(
       { status: 'Failure', reason: 'Forbidden', message: 'pods "web" is forbidden' },

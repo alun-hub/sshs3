@@ -117,7 +117,7 @@ export function formatK8sExecExitMessage(
 
   const statusText = `${event.reason ?? ''} ${event.message ?? ''}`;
   const isUnrelatedFailure = NON_SHELL_FAILURE_PATTERNS.some((p) => p.test(statusText));
-  const matchesMissingShellStatus = MISSING_SHELL_PATTERNS.some((p) => p.test(statusText));
+  const matchesMissingShellStatus = !ctx.receivedUserInput && MISSING_SHELL_PATTERNS.some((p) => p.test(statusText));
   const matchesInitialOutputShellError =
     !ctx.receivedUserInput &&
     Boolean(ctx.initialOutput) &&
