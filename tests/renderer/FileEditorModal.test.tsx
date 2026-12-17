@@ -291,6 +291,37 @@ describe('FileEditorModal', () => {
     });
   });
 
+  it('updates the header file size as Tail -f chunks stream in (#240)', async () => {
+    let tailDataCb: ((event: { tailId: string; chunk: string }) => void) | null = null;
+    mockOnFileTailData.mockImplementation((cb: (event: { tailId: string; chunk: string }) => void) => {
+      tailDataCb = cb;
+      return () => {};
+    });
+
+    render(
+      <FileEditorModal
+        open={true}
+        providerId="sftp-1"
+        sourceType="sftp"
+        entry={sampleEntry}
+        isTailMode={true}
+        onClose={vi.fn()}
+      />
+    );
+
+    await waitFor(() => {
+      expect(screen.getByText('1.00 KB')).toBeInTheDocument();
+    });
+
+    act(() => {
+      tailDataCb?.({ tailId: 'tail-123', chunk: 'a'.repeat(512) });
+    });
+
+    await waitFor(() => {
+      expect(screen.getByText('1.50 KB')).toBeInTheDocument();
+    });
+  });
+
   // M10: fileTailStart resolved after the editor had been closed, and nobody was left to stop the tail.
   it('stops a tail that finished starting after the editor was closed', async () => {
     let finishTail!: (value: { tailId: string; initialContent: string; size: number }) => void;
@@ -701,7 +732,7 @@ describe('FileEditorModal', () => {
     });
 
     // Should display size from fileRead (1024 bytes -> 1.00 KB) even though entry.size was 0
-    expect(screen.getByText('1.00 KB')).toBeInTheDocument();
+    expect(screen.getAllByText('1.00 KB').length).toBeGreaterThanOrEqual(1);
 
     // Binary warning banner should NOT be displayed for supported image files
     expect(screen.queryByText(/Binary file detected/i)).not.toBeInTheDocument();

@@ -69,6 +69,8 @@ interface FileEditorModalProps {
   onDirtyChange?: (isDirty: boolean) => void;
 }
 
+const utf8Encoder = new TextEncoder();
+
 export const FileEditorModal: React.FC<FileEditorModalProps> = ({
   open,
   providerId,
@@ -263,6 +265,7 @@ export const FileEditorModal: React.FC<FileEditorModalProps> = ({
       setTailId(res.tailId);
       setContent(res.initialContent);
       setOriginalContent(res.initialContent);
+      setLoadedSize(res.size);
       setIsBinary(false);
       setTruncated(false);
 
@@ -335,12 +338,15 @@ export const FileEditorModal: React.FC<FileEditorModalProps> = ({
   }, [open, loading, viewMode, isDirectPreview, isBinary]);
 
   // Tail data stream listener
+  const entrySizeRef = useRef(entry?.size ?? 0);
+  entrySizeRef.current = entry?.size ?? 0;
   useEffect(() => {
     if (!open || !tailModeActive || !tailId || !window.multissh?.onFileTailData) return;
 
     const dataCleanup = window.multissh.onFileTailData((event) => {
       if (event.tailId === tailId) {
         setContent((prev) => appendCapped(prev, event.chunk));
+        setLoadedSize((prev) => (prev ?? entrySizeRef.current) + utf8Encoder.encode(event.chunk).byteLength);
         if (autoScroll) {
           setTimeout(() => {
             editorRef.current?.scrollToBottom();
@@ -413,6 +419,7 @@ export const FileEditorModal: React.FC<FileEditorModalProps> = ({
         : content;
       await window.multissh.fileSave(providerId, entry.path, contentToSave);
       setOriginalContent(content);
+      setLoadedSize(utf8Encoder.encode(contentToSave).byteLength);
       const timestamp = formatDateTime(new Date());
       setSaveStatus(`Saved at ${timestamp}`);
       onSaved?.();
@@ -832,7 +839,7 @@ export const FileEditorModal: React.FC<FileEditorModalProps> = ({
         {/* Path Subheader */}
         <div className="flex items-center justify-between border-b border-divider bg-app-surface/60 px-4 py-1 text-xs text-txt-muted">
           <span className="font-mono truncate">{entry.path}</span>
-          <span className="shrink-0">{formatBytes(entry.size)}</span>
+          <span className="shrink-0">{formatBytes(loadedSize ?? entry.size)}</span>
         </div>
 
         {/* Tail Mode Banner */}
