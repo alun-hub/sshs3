@@ -48,7 +48,11 @@ export interface K8sTerminalTarget {
 export interface K8sTerminalExitEvent {
   sessionId: string;
   status: string; // 'Success' | 'Failure' | reason string from the exec status channel
+  reason?: string;
+  message?: string;
 }
+
+export type K8sTerminalExitPayload = Omit<K8sTerminalExitEvent, 'sessionId'>;
 
 export interface K8sStorageConfig {
   id: string;

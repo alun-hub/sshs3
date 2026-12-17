@@ -990,9 +990,14 @@ export const api: MultiSSHApi = {
     };
   },
 
-  onK8sTerminalExit: (callback: (sessionId: string, event: { status: string }) => void): (() => void) => {
-    const listener = (_event: Electron.IpcRendererEvent, sessionId: string, event: { status: string }) =>
-      callback(sessionId, event);
+  onK8sTerminalExit: (
+    callback: (sessionId: string, event: { status: string; reason?: string; message?: string }) => void
+  ): (() => void) => {
+    const listener = (
+      _event: Electron.IpcRendererEvent,
+      sessionId: string,
+      event: { status: string; reason?: string; message?: string }
+    ) => callback(sessionId, event);
     ipcRenderer.on(IPC_CHANNELS.K8S_TERMINAL_EXIT, listener);
     return () => {
       ipcRenderer.removeListener(IPC_CHANNELS.K8S_TERMINAL_EXIT, listener);

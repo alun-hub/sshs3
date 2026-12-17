@@ -105,7 +105,7 @@ export class K8sTerminalManager extends EventEmitter {
         stdin,
         true,
         (status) => {
-          void this.finish(sessionId, status.status || 'Unknown');
+          void this.finish(sessionId, status.status || 'Unknown', status.reason, status.message);
         }
       );
     } catch (err) {
@@ -150,12 +150,15 @@ export class K8sTerminalManager extends EventEmitter {
   }
 
   /** Tears a session down exactly once and emits the `exit` event for it. */
-  private async finish(sessionId: string, status: string): Promise<void> {
+  private async finish(sessionId: string, status: string, reason?: string, message?: string): Promise<void> {
     const session = this.sessions.get(sessionId);
     if (!session || session.disposed) return;
     session.disposed = true;
 
-    this.emit('exit', { sessionId, status });
+    const event: K8sTerminalExitEvent = { sessionId, status };
+    if (reason) event.reason = reason;
+    if (message) event.message = message;
+    this.emit('exit', event);
 
     try {
       session.conn?.close();

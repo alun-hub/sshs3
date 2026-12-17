@@ -1184,6 +1184,52 @@ describe('TerminalView Component', () => {
       targetPath: '/var/www/site/bundle.js',
     });
   });
+
+  it('explains shell-less container exec failures in Kubernetes terminals and points to Debug', async () => {
+    const { Terminal } = await import('@xterm/xterm');
+    const writeSpy = vi.spyOn(Terminal.prototype, 'write');
+    let k8sExitCb:
+      | ((sessionId: string, event: { status: string; reason?: string; message?: string }) => void)
+      | null = null;
+    (window.multissh as any).k8sTerminalCreate = vi.fn().mockResolvedValue({ sessionId: 'k8s-sess-1' });
+    (window.multissh as any).k8sTerminalWrite = vi.fn().mockResolvedValue(undefined);
+    (window.multissh as any).k8sTerminalResize = vi.fn().mockResolvedValue(undefined);
+    (window.multissh as any).k8sTerminalKill = vi.fn().mockResolvedValue(undefined);
+    (window.multissh as any).onK8sTerminalData = vi.fn(() => vi.fn());
+    (window.multissh as any).onK8sTerminalExit = vi.fn((cb) => {
+      k8sExitCb = cb;
+      return vi.fn();
+    });
+
+    render(
+      <TerminalView
+        k8sTarget={{
+          contextName: 'local',
+          namespace: 'default',
+          podName: 'distroless-app',
+          containerName: 'app',
+        }}
+      />
+    );
+
+    await act(async () => {
+      await Promise.resolve();
+    });
+
+    act(() => {
+      k8sExitCb?.('k8s-sess-1', {
+        status: 'Failure',
+        reason: 'InternalError',
+        message: 'OCI runtime exec failed: stat /bin/sh: no such file or directory',
+      });
+    });
+
+    const written = writeSpy.mock.calls.map((c) => String(c[0])).join('');
+    expect(written).toContain('[Session terminated: Failure]');
+    expect(written).toContain('stat /bin/sh: no such file or directory');
+    expect(written).toContain('Use Debug to attach a debug container with a shell.');
+    writeSpy.mockRestore();
+  });
 });
 
 
