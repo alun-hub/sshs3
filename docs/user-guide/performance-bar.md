@@ -23,6 +23,10 @@ Unlike traditional monitoring agents (Datadog, Prometheus node_exporter, Zabbix)
    - **Sparklines:** Real-time mini line charts graphing recent 60-second trends.
 3. **Hover Tooltip:** Hovering over the telemetry bar opens a comprehensive HUD listing *all* available metrics, including secondary metrics omitted from the compact bar.
 4. **Historical Modal:** Clicking the bar opens the 15-minute diagnostic view with interactive time-series graphs and breakdown donuts for CPU states (user, system, iowait, steal) and memory buffers.
+   - **Full screen:** The expand button in the header (or **F**) fills the window; the choice is remembered.
+   - **Time range:** **1 min**, **5 min** or **15 min** narrows every chart to that window.
+   - **Large chart:** Click a chart (or focus it and press **Enter**) to open it large, with the other charts as thumbnails below. **Esc** returns to the overview.
+   - **Read exact values:** Hover over a chart to mark a sample in every chart at once, with its time and values in the caption. In the large chart, **←/→** step one sample, **Page Up/Page Down** ten, **Home/End** jump to the oldest/newest.
 
 ![Performance Settings](/img/docs/settings-performance.png)
 
