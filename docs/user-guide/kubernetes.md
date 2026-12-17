@@ -23,7 +23,7 @@ sshs3 provides immediate, zero-configuration access to all configured clusters, 
 ### Container Terminal (Exec)
 - Select any container and click **Exec** (or double-click) to spawn an interactive shell (`/bin/sh`, `/bin/bash`, or custom).
 - The exec session opens in a native terminal tab supporting recursive splits (<kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>D</kbd> / <kbd>E</kbd>), search, and font scaling.
-- *Distroless Containers:* For stripped images without a shell binary, attach an **Ephemeral Debug Container** (see Section 5 below).
+- *Distroless & Shell-less Containers:* If **Exec** fails immediately because the image has no shell (for example a distroless image), the terminal prints the Kubernetes API error message (when provided) together with a hint to use **Debug** to attach an **Ephemeral Debug Container** (see Section 5 below).
 
 ### Resilient Log Streaming
 Click **Logs** on any container to open the live streaming viewer:
@@ -35,7 +35,7 @@ Click **Logs** on any container to open the live streaming viewer:
 
 ### Technical Internals: WebSocket Exec & Pod Replacement Tracking
 
-`K8sTerminalManager` establishes a multiplexed SPDY/WebSocket connection to the Kubernetes API server `/exec` endpoint. `K8sLogManager` streams chunked HTTP logs directly into xterm.js. When pod connections disconnect with HTTP 404 during rollouts, `findReplacementPod()` watches controller labels and smoothly re-targets the log viewer to the newly scheduled pod.
+`K8sTerminalManager` establishes a multiplexed SPDY/WebSocket connection to the Kubernetes API server `/exec` endpoint and forwards the API exit status and message to the terminal (stripping control characters before display and appending the **Debug** hint when a shell cannot start). `K8sLogManager` streams chunked HTTP logs directly into xterm.js. When pod connections disconnect with HTTP 404 during rollouts, `findReplacementPod()` watches controller labels and smoothly re-targets the log viewer to the newly scheduled pod.
 
 ---
 
@@ -159,7 +159,7 @@ When you enter the API server URL, sshs3 checks whether the cluster has OpenShif
 
 | Symptom / Error | Probable Root Cause | Corrective Action |
 | :--- | :--- | :--- |
-| `executable file not found in $PATH` | Container lacks `/bin/sh` (distroless) | Click **Debug** and attach a Netshoot or BusyBox ephemeral container. |
+| `[Session terminated: Failure]` / `Could not start a shell in this container` (`executable file not found in $PATH`) | Container image lacks `/bin/sh` (e.g. distroless or scratch) | Click **Debug** on the pod and attach a Netshoot, RHEL Support Tools, or BusyBox ephemeral container. |
 | `pods/ephemeralcontainers is forbidden` | User role lacks RBAC patch permissions | Request `patch` rights on `pods/ephemeralcontainers` from cluster admin. |
 | Cluster missing from tree view | Context absent in `~/.kube/config` | Run `kubectl config get-contexts` or re-authenticate via OpenShift login. |
 | Port forward drops on idle | Corporate firewall or API server idle timeout | Forwarder reconnects automatically; verify network keep-alives. |
