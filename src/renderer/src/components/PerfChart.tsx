@@ -117,6 +117,21 @@ export const PerfChart: React.FC<PerfChartProps> = ({ def, samples, now, rangeMs
             const v = s.get(cursor);
             return v === null ? null : <circle key={s.name} cx={x(cursor.t)} cy={y(v)} r={size === 'thumb' ? 2 : 3} fill={s.color} />;
           })}
+          {size === 'grid' && (
+            // In the grid the time goes inside the chart: added to the caption it would wrap the
+            // narrow caption onto a second line and make the whole dialog jump while hovering.
+            <text
+              data-testid={`perf-cursor-time-${def.id}`}
+              x={x(cursor.t) + (x(cursor.t) > g.w / 2 ? -4 : 4)}
+              y={12}
+              textAnchor={x(cursor.t) > g.w / 2 ? 'end' : 'start'}
+              fontSize={g.font}
+              fill="currentColor"
+              opacity={0.8}
+            >
+              {formatDateTime(cursor.t)} ({formatOffset(cursor.t - now)})
+            </text>
+          )}
         </g>
       )}
     </svg>
@@ -138,7 +153,11 @@ export const PerfChart: React.FC<PerfChartProps> = ({ def, samples, now, rangeMs
   }
 
   const caption = (
-    <span className="flex flex-wrap items-baseline gap-x-3 text-xs text-txt-primary" aria-live={size === 'focus' ? 'polite' : undefined}>
+    <span
+      data-perf-caption
+      className="flex items-baseline gap-x-3 overflow-hidden whitespace-nowrap text-xs tabular-nums text-txt-primary"
+      aria-live={size === 'focus' ? 'polite' : undefined}
+    >
       <span className="font-medium">{def.title}</span>
       {def.series.map((s) => {
         const v = s.get(shown);
@@ -148,7 +167,7 @@ export const PerfChart: React.FC<PerfChartProps> = ({ def, samples, now, rangeMs
           </span>
         );
       })}
-      {cursor && (
+      {cursor && size === 'focus' && (
         <span className="text-txt-muted" data-testid={`perf-cursor-time-${def.id}`}>
           at {formatDateTime(cursor.t)} ({formatOffset(cursor.t - now)})
         </span>
