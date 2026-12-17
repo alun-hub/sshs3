@@ -5,6 +5,20 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.98.17] - 2026-12-17
+
+### Added
+- **Interactive Performance detail view:** full screen (button or `F`, remembered), **1 / 5 / 15 min** time range with intermediate ticks, large single-chart view with thumbnails (`Esc` returns with focus restored), and a synced hover/keyboard cursor (`←/→`, `PgUp/PgDn`, `Home/End`) across all charts.
+- **Kubernetes Exec guidance for shell-less containers:** when **Exec** fails immediately on a shell-less image (e.g. distroless), the terminal shows the sanitized Kubernetes error and points to **Debug** to attach an ephemeral debug container.
+
+### Fixed
+- **Performance bar focus & hover stability:** draws the focus ring inside the bar so tight headers do not clip it, and renders the grid hover timestamp inside the chart so captions stay on one line.
+- **SFTP/S3 panes staying connected:** opening a terminal for the same profile (`lastUsedAt`) or editing name/folder/tags no longer disconnects live SFTP/S3 providers with `"Storage provider not found"`.
+- **Keyboard focus on new File Manager tabs:** opening SFTP from a terminal (`Ctrl+Alt+Shift+S`) or opening SFTP/S3/Kubernetes panes from Connection Manager focuses the active file list immediately.
+- **Directory Sync Compare direction:** shows target lines as `-` and incoming source lines as `+`, with `- Target → + Source` header labels.
+- **Tail -f header file size:** updates live as new log chunks arrive and after saving edited files.
+- **Idle performance chart labels:** fixed `undefined/s` on idle Network/Disk charts and switched idle byte-rate axes to whole-byte ticks (`0 B/s`, `1 B/s`, `2 B/s`).
+
 ## [0.98.16] - 2026-12-14
 
 ### Added
