@@ -356,6 +356,20 @@ describe('PerfDetailModal full screen, large chart and cursor', () => {
     expect(chart).toHaveTextContent('busy 40%');
   });
 
+  it('hovering a grid chart leaves its caption on one line so the window does not jump', () => {
+    openDetail();
+    const chart = screen.getByTestId('perf-chart-cpu');
+    const caption = chart.querySelector('[data-perf-caption]') as HTMLElement;
+    expect(caption.className).toContain('whitespace-nowrap');
+    const before = caption.childElementCount;
+    const svg = chart.querySelector('svg')!;
+    svg.getBoundingClientRect = () => ({ left: 0, top: 0, width: 560, height: 110, right: 560, bottom: 110, x: 0, y: 0, toJSON: () => ({}) });
+    fireEvent.mouseMove(svg, { clientX: 300 });
+    expect(caption.childElementCount).toBe(before);
+    // The time is drawn inside the chart instead.
+    expect(svg.querySelector('[data-testid="perf-cursor-time-cpu"]')).not.toBeNull();
+  });
+
   it('limits the charts to the chosen time range', () => {
     openDetail();
     expect(screen.getByTestId('perf-chart-cpu')).toHaveTextContent('−10 min');
