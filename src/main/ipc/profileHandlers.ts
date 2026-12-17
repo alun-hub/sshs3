@@ -6,6 +6,7 @@ import { IPC_CHANNELS } from '../../shared/types/ipc';
 import type { SSHConnectionConfig } from '../../shared/types/ssh';
 import type { S3Config } from '../../shared/types/storage';
 import type { IpcBridge } from '../IpcBridge';
+import { s3ConnectionSettingsChanged, sshConnectionSettingsChanged } from './profileConnectionDiff';
 
 /** The part of IpcBridge this handler group may use. */
 export type ProfileHost = Pick<
@@ -21,9 +22,13 @@ export function registerProfileHandlers(bridge: ProfileHost): void {
   bridge.registerHandler(
     IPC_CHANNELS.PROFILES_SAVE_SSH,
     async (_event, config: SSHConnectionConfig) => {
+      const prev = (await bridge.profileStore.getProfiles?.())?.ssh?.find((p) => p.id === config.id);
       await bridge.profileStore.saveSSH(config);
-      // The file manager caches one live provider per profile id; drop it so the next connect uses the edited settings.
-      await bridge.storageRegistry.disconnect?.(`sftp-${config.id}`);
+      // The file manager caches one live provider per profile id; only drop it when connection-affecting
+      // settings changed (not on metadata-only saves like lastUsedAt when opening a terminal, or folder/tag edits).
+      if (sshConnectionSettingsChanged(prev, config)) {
+        await bridge.storageRegistry.disconnect?.(`sftp-${config.id}`);
+      }
       bridge.scheduleAutoSync();
       void bridge.profileSyncService.autoSyncLocalSshConfig();
     }
@@ -42,9 +47,13 @@ export function registerProfileHandlers(bridge: ProfileHost): void {
   bridge.registerHandler(
     IPC_CHANNELS.PROFILES_SAVE_S3,
     async (_event, config: S3Config) => {
+      const prev = (await bridge.profileStore.getProfiles?.())?.s3?.find((p) => p.id === config.id);
       await bridge.profileStore.saveS3(config);
-      // The file manager caches one live provider per profile id; drop it so the next connect uses the edited settings.
-      await bridge.storageRegistry.disconnect?.(`s3-${config.id}`);
+      // The file manager caches one live provider per profile id; only drop it when connection-affecting
+      // settings changed (not on metadata-only saves like lastUsedAt, folder, or tag edits).
+      if (s3ConnectionSettingsChanged(prev, config)) {
+        await bridge.storageRegistry.disconnect?.(`s3-${config.id}`);
+      }
       bridge.scheduleAutoSync();
     }
   );
