@@ -36,7 +36,7 @@ Fixes #(issue)
 ## Verification Checklist
 
 - [ ] My code follows the project's coding standards.
-- [ ] I have executed `npm run verify` (typecheck, lint, tests with coverage, and build) and verified 0 errors and 0 warnings.
+- [ ] I have run `npm run verify`, or at least the affected tests, `npm run build` and `npm run lint`, with 0 errors and 0 warnings (CI runs the full suite).
 - [ ] I have added appropriate automated tests for any new behavior or bug fixes.
 - [ ] User documentation in `docs/user-guide/` has been updated (if user-facing change).
 - [ ] Any public documentation or architectural changes have been updated.
