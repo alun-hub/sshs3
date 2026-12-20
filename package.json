@@ -120,6 +120,9 @@
   "overrides": {
     "@tailwindcss/typography": {
       "postcss-selector-parser": "^6.1.5"
+    },
+    "electron-updater": {
+      "semver": "^7.8.6"
     }
   },
   "allowScripts": {
