@@ -5,6 +5,14 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.98.18] - 2026-12-21
+
+### Changed
+- Electron 45.8.2 (Chromium 156.0.8078.159, Node.js 24.24.0) with upstream security fixes, and updated libraries (AWS SDK, Kubernetes client, CodeMirror and more).
+
+### Security
+- The update check uses a `semver` version without the known ReDoS issue in version range parsing.
+
 ## [0.98.17] - 2026-12-17
 
 ### Added
