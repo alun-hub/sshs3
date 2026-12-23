@@ -8,8 +8,8 @@ const REPO_ROOT = path.resolve(import.meta.dirname, '../../..');
 const electronBinary: string = createRequire(import.meta.url)('electron');
 export const E2E_WINDOW_SIZE = { width: 1200, height: 800 };
 
-/** Env vars stripped so host agents, cloud credentials and cluster configs never leak into tests. */
-const STRIPPED_ENV_KEYS = new Set(['SSH_AUTH_SOCK', 'SSH_AGENT_PID', 'KUBECONFIG']);
+/** Env vars stripped so host agents, askpass prompts, cloud credentials and cluster configs never leak into tests. */
+const STRIPPED_ENV_KEYS = new Set(['SSH_AUTH_SOCK', 'SSH_AGENT_PID', 'SSH_ASKPASS', 'SSH_ASKPASS_REQUIRE', 'KUBECONFIG']);
 const STRIPPED_ENV_PREFIXES = ['AWS_'];
 
 /** Throw-away folders for one test: the app's userData, XDG dirs, and a HOME the local file panes start in. */
@@ -109,18 +109,30 @@ export async function launchApp(sandbox: Sandbox): Promise<RunningApp> {
     };
   });
   const page = await app.firstWindow();
-  const capturedErrors: string[] = [];
-  page.on('pageerror', (err) => {
-    capturedErrors.push(`pageerror: ${err.stack ?? err.message}`);
-  });
-  page.on('console', (msg) => {
-    if (msg.type() === 'error') {
-      const text = msg.text();
-      if (!isIgnorableNoise(text)) {
-        capturedErrors.push(`console.error: ${text}`);
-      }
+  const capturedErrors = new Set<string>();
+  const recordPageError = (err: Error): void => {
+    capturedErrors.add(`pageerror: ${err.stack ?? err.message}`);
+  };
+  const recordConsoleError = (type: string, text: string): void => {
+    if (type === 'error' && !isIgnorableNoise(text)) {
+      capturedErrors.add(`console.error: ${text}`);
     }
+  };
+  page.on('pageerror', recordPageError);
+  page.on('console', (msg) => {
+    recordConsoleError(msg.type(), msg.text());
   });
+  // Read errors emitted before the listeners were attached (e.g. during initial HTML/script load).
+  const [bufferedPageErrors, bufferedConsoleMessages] = await Promise.all([
+    page.pageErrors({ filter: 'all' }),
+    page.consoleMessages({ filter: 'all' }),
+  ]);
+  for (const err of bufferedPageErrors) {
+    recordPageError(err);
+  }
+  for (const msg of bufferedConsoleMessages) {
+    recordConsoleError(msg.type(), msg.text());
+  }
   await page.addInitScript(() => {
     const violations: string[] = [];
     (window as unknown as { __e2eCspViolations?: string[] }).__e2eCspViolations = violations;
