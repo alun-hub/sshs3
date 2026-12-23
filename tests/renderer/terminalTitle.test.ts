@@ -154,6 +154,18 @@ describe('terminalTitle', () => {
       expect(scanOutputForHost(output)?.toLowerCase()).toBe('gnarg');
     });
 
+    it('handles a very long line of dashes without stalling', () => {
+      const start = performance.now();
+      expect(scanOutputForHost('-'.repeat(50_000))).toBeNull();
+      expect(scanOutputForHost(`${'-'.repeat(50_000)}@`)).toBeNull();
+      // Takes seconds when the time grows with the square of the length, about a millisecond otherwise.
+      expect(performance.now() - start).toBeLessThan(500);
+    });
+
+    it('detects the host after ASCII decoration', () => {
+      expect(scanOutputForHost('--[alun@gnarg]--[~]$ ')).toBe('gnarg');
+    });
+
     it('returns null for non-prompt output', () => {
       expect(scanOutputForHost('')).toBeNull();
       expect(scanOutputForHost('total 123\n-rw-r--r-- 1 alun alun 456 Sep 20 18:00 file.txt')).toBeNull();
