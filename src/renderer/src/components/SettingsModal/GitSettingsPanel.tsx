@@ -351,7 +351,7 @@ export const GitSettingsPanel: React.FC<GitSettingsPanelProps> = ({
         ) : keys.length === 0 ? (
           <div className="p-4 text-txt-muted bg-app-surface rounded-xl border border-border-subtle text-center space-y-1">
             <p>No public SSH keys found in <code>~/.ssh</code>, active agent, or global smartcard cache.</p>
-            <p className="text-2xs text-txt-muted/80">
+            <p className="text-2xs text-txt-muted">
               If you use a smartcard, YubiKey, or FIDO2 key, unlock it into the global cache using the card icon in the top bar or under <strong>Settings &gt; Security &amp; Smartcard</strong>.
             </p>
           </div>

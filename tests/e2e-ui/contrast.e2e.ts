@@ -17,14 +17,19 @@ for (const theme of THEMES) {
     expect(landing.failing, formatContrastFailures(`${theme} landing`, landing)).toEqual([]);
 
     // Audit inside open dialogs so the dimmed page behind the scrim is not flagged as a false positive.
-    // Open Settings via its button because Ctrl+, is ignored when the landing input grabs focus.
-    // Covers the General tab only (other tabs are tracked separately).
+    // Covers General and Git & GitHub tabs (other tabs are tracked separately).
     await page.locator('button[title^="Settings"]').click();
     const settingsDialog = page.getByRole('dialog', { name: 'Settings' });
     await expect(settingsDialog).toBeVisible();
     const settings = await runContrastAudit(page, { scopeSelector: '[role="dialog"]' });
     expect(settings.checked).toBeGreaterThan(0);
     expect(settings.failing, formatContrastFailures(`${theme} settings (General)`, settings)).toEqual([]);
+
+    await settingsDialog.getByRole('tab', { name: 'Git & GitHub' }).click();
+    await expect(settingsDialog.getByText(/No public SSH keys found/)).toBeVisible();
+    const gitSettings = await runContrastAudit(page, { scopeSelector: '[role="dialog"]' });
+    expect(gitSettings.checked).toBeGreaterThan(0);
+    expect(gitSettings.failing, formatContrastFailures(`${theme} settings (Git & GitHub)`, gitSettings)).toEqual([]);
     await page.keyboard.press('Escape');
     await expect(settingsDialog).toHaveCount(0);
 
