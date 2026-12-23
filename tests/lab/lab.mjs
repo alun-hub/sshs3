@@ -1,0 +1,278 @@
+#!/usr/bin/env node
+import { spawnSync } from 'node:child_process';
+import { randomBytes } from 'node:crypto';
+import { chmodSync, existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import net from 'node:net';
+import os from 'node:os';
+import path from 'node:path';
+import { CreateBucketCommand, HeadBucketCommand, S3Client } from '@aws-sdk/client-s3';
+
+const LAB_ROOT = path.resolve(import.meta.dirname);
+const COMPOSE_FILE = path.join(LAB_ROOT, 'docker-compose.yml');
+const DEFAULT_LAB_DIR = path.join(os.tmpdir(), 'sshs3-lab');
+const LAB_DIR = path.resolve(process.env.SSHS3_LAB_DIR || DEFAULT_LAB_DIR);
+const ENDPOINTS_FILE = path.join(LAB_DIR, 'endpoints.json');
+const SSH_PORT = Number(process.env.SSHS3_LAB_SSH_PORT || '2222');
+const S3_PORT = Number(process.env.SSHS3_LAB_S3_PORT || '8333');
+const S3_BUCKET = process.env.SSHS3_LAB_BUCKET || 'sshs3-lab';
+const S3_REGION = 'us-east-1';
+
+function detectComposeCommand() {
+  const docker = spawnSync('docker', ['info'], { stdio: 'ignore' });
+  if (docker.status === 0) {
+    return { bin: 'docker', prefix: ['compose'] };
+  }
+  const podmanCompose = spawnSync('podman-compose', ['version'], { stdio: 'ignore' });
+  if (podmanCompose.status === 0) {
+    return { bin: 'podman-compose', prefix: [] };
+  }
+  const podmanComposePlugin = spawnSync('podman', ['compose', 'version'], { stdio: 'ignore' });
+  if (podmanComposePlugin.status === 0) {
+    return { bin: 'podman', prefix: ['compose'] };
+  }
+  throw new Error('No working container compose runtime found (tried docker compose, podman-compose, podman compose)');
+}
+
+function runCompose(compose, args, extraEnv = {}, capture = false) {
+  const result = spawnSync(compose.bin, [...compose.prefix, '-f', COMPOSE_FILE, ...args], {
+    cwd: LAB_ROOT,
+    env: {
+      ...process.env,
+      SSHS3_LAB_DIR: LAB_DIR,
+      SSHS3_LAB_SSH_PORT: String(SSH_PORT),
+      SSHS3_LAB_S3_PORT: String(S3_PORT),
+      ...extraEnv,
+    },
+    stdio: capture ? ['ignore', 'pipe', 'pipe'] : 'inherit',
+    encoding: 'utf8',
+  });
+  if (result.status !== 0) {
+    const detail = capture ? `\n${result.stderr || result.stdout}` : '';
+    throw new Error(`${compose.bin} ${[...compose.prefix, ...args].join(' ')} failed with exit ${result.status}${detail}`);
+  }
+  return result;
+}
+
+function writeSecretFile(filePath, content, mode = 0o600) {
+  writeFileSync(filePath, content, { encoding: 'utf8', mode });
+  chmodSync(filePath, mode);
+}
+
+function generateState() {
+  const mountDir = path.join(LAB_DIR, 'mount');
+  mkdirSync(LAB_DIR, { recursive: true, mode: 0o700 });
+  chmodSync(LAB_DIR, 0o700);
+  // Only non-private container bootstrap files go into mount/ (private key and endpoints.json stay outside).
+  mkdirSync(mountDir, { recursive: true, mode: 0o755 });
+  chmodSync(mountDir, 0o755);
+
+  const keyPath = path.join(LAB_DIR, 'id_ed25519');
+  const pubPath = `${keyPath}.pub`;
+  if (!existsSync(keyPath)) {
+    const kg = spawnSync('ssh-keygen', ['-q', '-t', 'ed25519', '-N', '', '-f', keyPath], { stdio: 'inherit' });
+    if (kg.status !== 0) throw new Error('ssh-keygen failed');
+    chmodSync(keyPath, 0o600);
+    chmodSync(pubPath, 0o644);
+  }
+
+  const sshPassword = randomBytes(18).toString('base64url');
+  const s3AccessKey = `lab${randomBytes(8).toString('hex')}`;
+  const s3SecretKey = randomBytes(24).toString('base64url');
+
+  // Mounted read-only into containers; readable by unprivileged UIDs (including rootless Podman userns).
+  writeSecretFile(path.join(mountDir, 'id_ed25519.pub'), readFileSync(pubPath, 'utf8'), 0o644);
+  writeSecretFile(path.join(mountDir, 'ssh_password'), `${sshPassword}\n`, 0o644);
+  writeSecretFile(
+    path.join(mountDir, 's3.json'),
+    JSON.stringify(
+      {
+        identities: [
+          {
+            name: 'lab',
+            credentials: [{ accessKey: s3AccessKey, secretKey: s3SecretKey }],
+            actions: ['Admin', 'Read', 'List', 'Tagging', 'Write'],
+          },
+        ],
+      },
+      null,
+      2
+    ),
+    0o644
+  );
+
+  const endpoints = {
+    stateDir: LAB_DIR,
+    ssh: {
+      host: '127.0.0.1',
+      port: SSH_PORT,
+      username: 'labuser',
+      password: sshPassword,
+      privateKeyPath: keyPath,
+      publicKeyPath: pubPath,
+      seedDir: '/home/labuser/seed',
+    },
+    s3: {
+      endpoint: `http://127.0.0.1:${S3_PORT}`,
+      region: S3_REGION,
+      accessKeyId: s3AccessKey,
+      secretAccessKey: s3SecretKey,
+      bucket: S3_BUCKET,
+      forcePathStyle: true,
+    },
+  };
+  writeSecretFile(ENDPOINTS_FILE, JSON.stringify(endpoints, null, 2), 0o600);
+  return endpoints;
+}
+
+async function waitForTcp(host, port, timeoutMs = 30_000) {
+  const deadline = Date.now() + timeoutMs;
+  while (Date.now() < deadline) {
+    const ok = await new Promise((resolve) => {
+      const sock = net.createConnection({ host, port });
+      sock.once('connect', () => {
+        sock.destroy();
+        resolve(true);
+      });
+      sock.once('error', () => {
+        sock.destroy();
+        resolve(false);
+      });
+    });
+    if (ok) return;
+    await new Promise((r) => setTimeout(r, 300));
+  }
+  throw new Error(`Timed out waiting for TCP ${host}:${port}`);
+}
+
+async function waitForSshBanner(host, port, timeoutMs = 30_000) {
+  const deadline = Date.now() + timeoutMs;
+  while (Date.now() < deadline) {
+    const ok = await new Promise((resolve) => {
+      const sock = net.createConnection({ host, port });
+      sock.setTimeout(2000);
+      sock.once('data', (chunk) => {
+        sock.destroy();
+        resolve(chunk.toString('utf8').startsWith('SSH-'));
+      });
+      sock.once('timeout', () => {
+        sock.destroy();
+        resolve(false);
+      });
+      sock.once('error', () => {
+        sock.destroy();
+        resolve(false);
+      });
+    });
+    if (ok) return;
+    await new Promise((r) => setTimeout(r, 300));
+  }
+  throw new Error(`Timed out waiting for SSH banner at ${host}:${port}`);
+}
+
+async function waitForHttp(url, timeoutMs = 45_000) {
+  const deadline = Date.now() + timeoutMs;
+  while (Date.now() < deadline) {
+    try {
+      await fetch(url);
+      return;
+    } catch {
+      await new Promise((r) => setTimeout(r, 400));
+    }
+  }
+  throw new Error(`Timed out waiting for HTTP ${url}`);
+}
+
+async function ensureSeedBucket(s3) {
+  const client = new S3Client({
+    region: s3.region,
+    endpoint: s3.endpoint,
+    forcePathStyle: true,
+    credentials: {
+      accessKeyId: s3.accessKeyId,
+      secretAccessKey: s3.secretAccessKey,
+    },
+  });
+  try {
+    await client.send(new HeadBucketCommand({ Bucket: s3.bucket }));
+  } catch {
+    await client.send(new CreateBucketCommand({ Bucket: s3.bucket }));
+  } finally {
+    client.destroy();
+  }
+}
+
+async function up() {
+  const compose = detectComposeCommand();
+  const endpoints = generateState();
+  console.log(`[lab] Starting stack with ${compose.bin} ${compose.prefix.join(' ')} (state: ${LAB_DIR})...`);
+  runCompose(compose, ['up', '-d', '--build']);
+  await waitForTcp(endpoints.ssh.host, endpoints.ssh.port);
+  await waitForSshBanner(endpoints.ssh.host, endpoints.ssh.port);
+  await waitForHttp(endpoints.s3.endpoint);
+  await ensureSeedBucket(endpoints.s3);
+  console.log(`[lab] Ready. SSH: ${endpoints.ssh.host}:${endpoints.ssh.port}, S3: ${endpoints.s3.endpoint} (bucket: ${endpoints.s3.bucket})`);
+  console.log(`[lab] Endpoints written to: ${ENDPOINTS_FILE}`);
+}
+
+function down() {
+  const compose = detectComposeCommand();
+  console.log(`[lab] Stopping stack and cleaning ${LAB_DIR}...`);
+  if (existsSync(LAB_DIR)) {
+    runCompose(compose, ['down', '-v', '--remove-orphans']);
+    rmSync(LAB_DIR, { recursive: true, force: true });
+  }
+  console.log('[lab] Stopped.');
+}
+
+function rotateHostKey() {
+  const compose = detectComposeCommand();
+  const res = runCompose(compose, ['exec', '-T', 'ssh-target', '/usr/local/bin/rotate-host-key.sh'], {}, true);
+  console.log(`[lab] Rotated ssh-target host key: ${res.stdout.trim()}`);
+}
+
+function status() {
+  if (!existsSync(ENDPOINTS_FILE)) {
+    console.log('[lab] Not running (no endpoints.json).');
+    return;
+  }
+  const endpoints = JSON.parse(readFileSync(ENDPOINTS_FILE, 'utf8'));
+  console.log(JSON.stringify({ ssh: `${endpoints.ssh.host}:${endpoints.ssh.port}`, s3: endpoints.s3.endpoint, bucket: endpoints.s3.bucket }, null, 2));
+}
+
+async function runTests(extraArgs) {
+  await up();
+  try {
+    const res = spawnSync('npx', ['playwright', 'test', '--config', 'tests/e2e-ui/playwright.config.ts', ...extraArgs], {
+      stdio: 'inherit',
+      env: {
+        ...process.env,
+        SSHS3_LAB: '1',
+        SSHS3_LAB_ENDPOINTS: ENDPOINTS_FILE,
+      },
+    });
+    if (res.status !== 0) {
+      process.exitCode = res.status ?? 1;
+    }
+  } finally {
+    if (process.env.SSHS3_LAB_KEEP !== '1') {
+      down();
+    } else {
+      console.log(`[lab] Keeping stack running (SSHS3_LAB_KEEP=1). Endpoints: ${ENDPOINTS_FILE}`);
+    }
+  }
+}
+
+const [cmd = 'status', ...rest] = process.argv.slice(2);
+Promise.resolve()
+  .then(async () => {
+    if (cmd === 'up') await up();
+    else if (cmd === 'down') down();
+    else if (cmd === 'rotate-host-key') rotateHostKey();
+    else if (cmd === 'status') status();
+    else if (cmd === 'test') await runTests(rest);
+    else throw new Error(`Unknown command "${cmd}". Expected: up | down | rotate-host-key | status | test`);
+  })
+  .catch((err) => {
+    console.error(`[lab] FAILED: ${err.message}`);
+    process.exit(1);
+  });
