@@ -160,7 +160,9 @@ const ESCAPE_SEQUENCES = /\x1b(?:\][^\x07\x1b]*(?:\x07|\x1b\\)|\[[0-?]*[ -/]*[@-
 // What may stand before user@host: "(venv)", a clock, and decoration such as "╭─" or "[" (but no table border).
 const PROMPT_ENVIRONMENTS = /^(?:\s*\([^()@]*\))+/;
 const PROMPT_CLOCK = /^\s*\[?\d{1,2}:\d{2}(?::\d{2})?\]?\s/;
-const PROMPT_USER_HOST = /^[^\w.@<>"'│|]*[a-zA-Z0-9._-]+@([a-zA-Z0-9.-]*[a-zA-Z0-9])(.*)$/;
+// The decoration may not end in "-", which the user name can contain: if both could take the same dashes, a long
+// "-----" line from a server would take time proportional to the square of its length.
+const PROMPT_USER_HOST = /^(?:[^\w.@<>"'│|]*[^\w.@<>"'│|-])?[a-zA-Z0-9._-]+@([a-zA-Z0-9.-]*[a-zA-Z0-9])(.*)$/;
 
 // What must follow it. The separators include the private-use glyphs that powerline themes draw between segments.
 const PROMPT_PATH = /^[\s:[\]()─━\ue0a0-\ue0d7-]+(?:in\s+)?(?:[~/]|[a-zA-Z]:\\)/;
