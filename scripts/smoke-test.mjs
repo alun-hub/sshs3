@@ -152,6 +152,11 @@ async function run() {
       const text = msg.params.args?.map((a) => a.value || a.description || '').join(' ');
       if (text) consoleErrors.push(text);
     }
+    if (msg.method === 'Runtime.exceptionThrown') {
+      const details = msg.params?.exceptionDetails;
+      const text = details?.exception?.description || details?.text || 'Uncaught renderer exception';
+      consoleErrors.push(text);
+    }
   });
 
   await new Promise((resolve, reject) => {
@@ -198,10 +203,11 @@ async function run() {
   );
 
   if (fatalErrors.length > 0) {
-    console.warn('[smoke-test] Warnings / errors captured in console:');
+    console.error('[smoke-test] Fatal errors captured in console/runtime:');
     for (const err of fatalErrors) {
-      console.warn(`  - ${err}`);
+      console.error(`  - ${err}`);
     }
+    throw new Error(`Smoke test detected ${fatalErrors.length} fatal error(s)`);
   }
 
   const elapsed = Date.now() - startTime;
