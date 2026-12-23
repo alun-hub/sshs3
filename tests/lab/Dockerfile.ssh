@@ -1,0 +1,14 @@
+FROM docker.io/library/alpine:3.21
+
+RUN apk add --no-cache openssh-server openssh-sftp-server bash \
+  && adduser -D -s /bin/bash labuser \
+  && (passwd -u labuser || true) \
+  && mkdir -p /etc/ssh/host_keys /home/labuser/.ssh /home/labuser/seed /run \
+  && chown -R labuser:labuser /home/labuser
+
+COPY ssh-entrypoint.sh /usr/local/bin/ssh-entrypoint.sh
+COPY rotate-host-key.sh /usr/local/bin/rotate-host-key.sh
+RUN chmod 0755 /usr/local/bin/ssh-entrypoint.sh /usr/local/bin/rotate-host-key.sh
+
+EXPOSE 2222
+ENTRYPOINT ["/usr/local/bin/ssh-entrypoint.sh"]

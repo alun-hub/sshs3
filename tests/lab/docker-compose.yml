@@ -1,0 +1,43 @@
+name: sshs3-lab
+
+services:
+  ssh-target:
+    build:
+      context: .
+      dockerfile: Dockerfile.ssh
+    ports:
+      - "127.0.0.1:${SSHS3_LAB_SSH_PORT:-2222}:2222"
+    volumes:
+      - "${SSHS3_LAB_DIR:?SSHS3_LAB_DIR must be set}/mount:/lab:ro,z"
+    healthcheck:
+      test: ["CMD-SHELL", "nc -z 127.0.0.1 2222"]
+      interval: 1s
+      timeout: 2s
+      retries: 20
+
+  s3:
+    image: docker.io/chrislusf/seaweedfs:4.59
+    command: >
+      server
+      -s3
+      -s3.config=/lab/s3.json
+      -s3.port=8333
+      -s3.ip.bind=0.0.0.0
+      -master.port=9333
+      -volume.port=8080
+      -filer
+      -dir=/data
+      -ip=127.0.0.1
+      -master.telemetry=false
+    ports:
+      - "127.0.0.1:${SSHS3_LAB_S3_PORT:-8333}:8333"
+    volumes:
+      - "${SSHS3_LAB_DIR:?SSHS3_LAB_DIR must be set}/mount:/lab:ro,z"
+    tmpfs:
+      - /data
+    stop_grace_period: 2s
+    healthcheck:
+      test: ["CMD-SHELL", "wget -S -O /dev/null http://127.0.0.1:8333/ 2>&1 | grep -q 'HTTP/'"]
+      interval: 1s
+      timeout: 2s
+      retries: 30
