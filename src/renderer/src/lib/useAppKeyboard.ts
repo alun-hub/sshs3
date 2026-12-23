@@ -50,6 +50,15 @@ export interface AppKeyboardContext {
 }
 
 /**
+ * Whether this key press in a text field may start an app-wide action: the field is marked with
+ * `data-global-shortcuts`, and the keys cannot be typing (AltGr reports itself as Ctrl+Alt on Windows).
+ */
+function allowsGlobalShortcuts(e: KeyboardEvent): boolean {
+  const field = e.target as HTMLElement | null;
+  return field?.dataset?.globalShortcuts === 'true' && (e.ctrlKey || e.metaKey) && !e.getModifierState('AltGraph');
+}
+
+/**
  * App-wide keyboard handling (capture phase): shortcut dispatch, the spatial Ctrl+Shift+Arrow
  * navigation between tab bar / panes / overlays, and Enter/Escape handling inside modals.
  */
@@ -141,6 +150,9 @@ export function useAppKeyboard(ctx: AppKeyboardContext): void {
           target.tagName === 'SELECT' ||
           target.isContentEditable);
 
+      // The quick connect field on the start page has focus from the start, so it opts in to the app-wide actions.
+      const globalActionsOnly = Boolean(isInput) && allowsGlobalShortcuts(e) && !getTopmostOverlay();
+
       if (isInput) {
         // If an overlay (modal, menu) is open, allow spatial navigation shortcuts
         // so the user can navigate out of inputs (e.g. search box) with Ctrl+Shift+Arrows
@@ -154,7 +166,7 @@ export function useAppKeyboard(ctx: AppKeyboardContext): void {
             combo === (settings.shortcuts?.navigateUp || DEFAULT_SHORTCUTS.navigateUp).toLowerCase() ||
             combo === (settings.shortcuts?.navigateDown || DEFAULT_SHORTCUTS.navigateDown).toLowerCase();
 
-          if (!isNav) return;
+          if (!isNav && !globalActionsOnly) return;
         } else {
           return;
         }
@@ -184,6 +196,9 @@ export function useAppKeyboard(ctx: AppKeyboardContext): void {
           (actionId === 'decreaseFontSize' &&
             bindingLower === 'ctrl+-' &&
             (normalizedCombo === 'ctrl+-' || normalizedCombo === 'ctrl+shift+-'));
+
+        const isNavigation = actionId.startsWith('navigate');
+        if (globalActionsOnly && !isNavigation && !isGlobalActionId(actionId) && actionId !== 'globalSearch') continue;
 
         // These only act on the focused terminal; elsewhere the keys must stay free for other uses.
         const terminalOnly =

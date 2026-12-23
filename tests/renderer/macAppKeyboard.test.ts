@@ -54,6 +54,21 @@ describe('app shortcuts on macOS', () => {
     document.body.innerHTML = '';
   });
 
+  it('starts app-wide actions from a text field only when the field allows it', () => {
+    const ctx = setup();
+    const plain = document.body.appendChild(document.createElement('input'));
+    const marked = document.body.appendChild(document.createElement('input'));
+    marked.dataset.globalShortcuts = 'true';
+
+    press({ key: 't', code: 'KeyT', metaKey: true }, plain);
+    expect(ctx.handleNewTab).not.toHaveBeenCalled();
+    press({ key: 't', code: 'KeyT', metaKey: true }, marked);
+    expect(ctx.handleNewTab).toHaveBeenCalledWith('terminal');
+    // Acts on the tab, not app-wide.
+    press({ key: 'w', code: 'KeyW', metaKey: true }, marked);
+    expect(ctx.handleCloseTab).not.toHaveBeenCalled();
+  });
+
   it("answers to a Mac's own keys", () => {
     const ctx = setup();
     press({ key: 'w', code: 'KeyW', metaKey: true });

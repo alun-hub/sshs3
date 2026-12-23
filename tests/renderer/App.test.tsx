@@ -153,6 +153,42 @@ describe('App Component', () => {
     expect(tabs[0]).toHaveAttribute('aria-selected', 'true');
   });
 
+  describe('app shortcuts while the quick connect field has focus', () => {
+    const quickConnect = () => screen.getByRole('combobox', { name: 'Quick connect or search saved profiles' });
+
+    beforeEach(async () => {
+      // No open tabs => the start page, which puts the focus in the quick connect field.
+      window.multissh.sessionGet = vi.fn().mockResolvedValue({ tabs: [], activeTabId: '' });
+      render(<App />);
+      await screen.findByTestId('landing-view');
+      quickConnect().focus();
+    });
+
+    it('opens Settings with Ctrl+,', async () => {
+      fireEvent.keyDown(quickConnect(), { key: ',', code: 'Comma', ctrlKey: true });
+      await vi.waitFor(() => expect(screen.queryByRole('dialog', { name: 'Settings' })).not.toBeNull());
+    });
+
+    it('opens the search with Ctrl+Shift+G and a terminal tab with Ctrl+Shift+T', async () => {
+      fireEvent.keyDown(quickConnect(), { key: 'G', code: 'KeyG', ctrlKey: true, shiftKey: true });
+      await vi.waitFor(() => expect(screen.queryAllByRole('dialog')).toHaveLength(1));
+      fireEvent.keyDown(document.activeElement!, { key: 'Escape', code: 'Escape' });
+      await vi.waitFor(() => expect(screen.queryAllByRole('dialog')).toHaveLength(0));
+
+      quickConnect().focus();
+      fireEvent.keyDown(quickConnect(), { key: 'T', code: 'KeyT', ctrlKey: true, shiftKey: true });
+      await vi.waitFor(() => expect(screen.queryAllByRole('tab')).toHaveLength(1));
+    });
+
+    it('leaves typing and text editing keys to the field', () => {
+      const field = quickConnect();
+      expect(fireEvent.keyDown(field, { key: ',', code: 'Comma' })).toBe(true);
+      expect(fireEvent.keyDown(field, { key: 'a', code: 'KeyA', ctrlKey: true })).toBe(true);
+      expect(fireEvent.keyDown(field, { key: '0', code: 'Digit0', ctrlKey: true })).toBe(true);
+      expect(screen.queryAllByRole('dialog')).toHaveLength(0);
+    });
+  });
+
   describe('welcome screen "New Profile" shortcut', () => {
     const recentProfile = {
       id: 'r1',
