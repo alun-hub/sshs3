@@ -205,6 +205,7 @@ export const LandingView: React.FC<LandingViewProps> = ({
             type="text"
             role="combobox"
             aria-label="Quick connect or search saved profiles"
+            data-global-shortcuts="true"
             aria-autocomplete="list"
             aria-expanded={selectionActive}
             aria-controls={selectionActive ? RESULTS_ID : undefined}
