@@ -126,6 +126,46 @@ describe('terminalTitle', () => {
       expect(scanOutputForHost('\x1b]3008;hostname=gnarg;pid=123\x1b\\')).toBe('gnarg');
     });
 
+    it('ignores e-mail addresses and git remotes in ordinary output', () => {
+      expect(scanOutputForHost('Logged in as someone@gmail.com now')).toBeNull();
+      expect(scanOutputForHost('someone@gmail.com\r\n')).toBeNull();
+      expect(scanOutputForHost('someone@gmail.com ')).toBeNull();
+      expect(scanOutputForHost('git@github.com: Permission denied (publickey).\r\n')).toBeNull();
+      expect(scanOutputForHost('root@backup:/srv/data\r\n')).toBeNull();
+      expect(scanOutputForHost('\u2502 someone@gmail.com \u2502')).toBeNull();
+    });
+
+    it('reads the prompt, not an address printed above it', () => {
+      expect(scanOutputForHost('mail someone@gmail.com now\r\n[alun@gnarg src]$ ')).toBe('gnarg');
+      expect(scanOutputForHost('someone@gmail.com\r\n$ ')).toBeNull();
+    });
+
+    it.each([
+      ['two-line prompt', '\r\n\u256d\u2500 alun@gnarg in ~/src\r\n\u2570\u2500\u276f '],
+      ['two-line bracket prompt', '\u250c\u2500[alun@gnarg]\u2500[~]\r\n\u2514\u2500\u2500\u257c $ '],
+      ['virtualenv and chroot', '(venv) (chroot)root@gnarg:/# '],
+      ['time before the prompt', '[12:30:05] alun@gnarg:~$ '],
+      ['macOS zsh in a directory', 'alun@gnarg Documents % '],
+      ['fish', 'alun@gnarg ~/src (main)> '],
+      ['Windows OpenSSH', 'alun@GNARG C:\\Users\\alun>'],
+      ['zsh end-of-line mark', '%      \r \ralun@gnarg ~ % '],
+      ['shell integration marks', '\x1b]133;A\x07\x1b[?2004halun@gnarg:~$ \x1b]133;B\x07'],
+    ])('detects the host in a prompt: %s', (_name, output) => {
+      expect(scanOutputForHost(output)?.toLowerCase()).toBe('gnarg');
+    });
+
+    it('handles a very long line of dashes without stalling', () => {
+      const start = performance.now();
+      expect(scanOutputForHost('-'.repeat(50_000))).toBeNull();
+      expect(scanOutputForHost(`${'-'.repeat(50_000)}@`)).toBeNull();
+      // Takes seconds when the time grows with the square of the length, about a millisecond otherwise.
+      expect(performance.now() - start).toBeLessThan(500);
+    });
+
+    it('detects the host after ASCII decoration', () => {
+      expect(scanOutputForHost('--[alun@gnarg]--[~]$ ')).toBe('gnarg');
+    });
+
     it('returns null for non-prompt output', () => {
       expect(scanOutputForHost('')).toBeNull();
       expect(scanOutputForHost('total 123\n-rw-r--r-- 1 alun alun 456 Sep 20 18:00 file.txt')).toBeNull();
