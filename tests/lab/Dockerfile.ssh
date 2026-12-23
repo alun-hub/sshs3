@@ -2,7 +2,7 @@ FROM docker.io/library/alpine:3.21
 
 RUN apk add --no-cache openssh-server openssh-sftp-server bash \
   && adduser -D -s /bin/bash labuser \
-  && passwd -u labuser || true \
+  && (passwd -u labuser || true) \
   && mkdir -p /etc/ssh/host_keys /home/labuser/.ssh /home/labuser/seed /run \
   && chown -R labuser:labuser /home/labuser
 

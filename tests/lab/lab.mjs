@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 import { spawnSync } from 'node:child_process';
 import { randomBytes } from 'node:crypto';
-import { chmodSync, existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { chmodSync, existsSync, mkdirSync, readdirSync, readFileSync, rmdirSync, rmSync, writeFileSync } from 'node:fs';
 import net from 'node:net';
 import os from 'node:os';
 import path from 'node:path';
@@ -12,6 +12,11 @@ const COMPOSE_FILE = path.join(LAB_ROOT, 'docker-compose.yml');
 const DEFAULT_LAB_DIR = path.join(os.tmpdir(), 'sshs3-lab');
 const LAB_DIR = path.resolve(process.env.SSHS3_LAB_DIR || DEFAULT_LAB_DIR);
 const ENDPOINTS_FILE = path.join(LAB_DIR, 'endpoints.json');
+const MARKER_FILE = path.join(LAB_DIR, '.sshs3-lab');
+const MOUNT_DIR = path.join(LAB_DIR, 'mount');
+const KEY_FILE = path.join(LAB_DIR, 'id_ed25519');
+const PUB_FILE = `${KEY_FILE}.pub`;
+const MOUNT_FILES = ['id_ed25519.pub', 'ssh_password', 's3.json'];
 const SSH_PORT = Number(process.env.SSHS3_LAB_SSH_PORT || '2222');
 const S3_PORT = Number(process.env.SSHS3_LAB_S3_PORT || '8333');
 const S3_BUCKET = process.env.SSHS3_LAB_BUCKET || 'sshs3-lab';
@@ -58,21 +63,62 @@ function writeSecretFile(filePath, content, mode = 0o600) {
   chmodSync(filePath, mode);
 }
 
-function generateState() {
-  const mountDir = path.join(LAB_DIR, 'mount');
-  mkdirSync(LAB_DIR, { recursive: true, mode: 0o700 });
-  chmodSync(LAB_DIR, 0o700);
-  // Only non-private container bootstrap files go into mount/ (private key and endpoints.json stay outside).
-  mkdirSync(mountDir, { recursive: true, mode: 0o755 });
-  chmodSync(mountDir, 0o755);
+function assertSafeLabDir() {
+  if (!existsSync(LAB_DIR)) {
+    mkdirSync(LAB_DIR, { recursive: true, mode: 0o700 });
+    writeSecretFile(MARKER_FILE, 'sshs3-lab\n', 0o600);
+    return;
+  }
+  if (existsSync(MARKER_FILE)) return;
+  if (readdirSync(LAB_DIR).length === 0) {
+    writeSecretFile(MARKER_FILE, 'sshs3-lab\n', 0o600);
+    return;
+  }
+  throw new Error(
+    `Refusing to use non-empty directory without ${path.basename(MARKER_FILE)} marker: ${LAB_DIR}`
+  );
+}
 
-  const keyPath = path.join(LAB_DIR, 'id_ed25519');
-  const pubPath = `${keyPath}.pub`;
-  if (!existsSync(keyPath)) {
-    const kg = spawnSync('ssh-keygen', ['-q', '-t', 'ed25519', '-N', '', '-f', keyPath], { stdio: 'inherit' });
+function loadReusableEndpoints() {
+  const required = [
+    MARKER_FILE,
+    ENDPOINTS_FILE,
+    KEY_FILE,
+    PUB_FILE,
+    ...MOUNT_FILES.map((name) => path.join(MOUNT_DIR, name)),
+  ];
+  if (!required.every((file) => existsSync(file))) return null;
+  try {
+    const existing = JSON.parse(readFileSync(ENDPOINTS_FILE, 'utf8'));
+    if (
+      existing?.ssh?.port === SSH_PORT &&
+      existing?.s3?.endpoint === `http://127.0.0.1:${S3_PORT}` &&
+      existing?.s3?.bucket === S3_BUCKET
+    ) {
+      return existing;
+    }
+  } catch {
+    return null;
+  }
+  return null;
+}
+
+function generateState() {
+  assertSafeLabDir();
+  const reusable = loadReusableEndpoints();
+  if (reusable) {
+    return { endpoints: reusable, regenerated: false };
+  }
+
+  // Only non-private container bootstrap files go into mount/ (private key and endpoints.json stay outside).
+  mkdirSync(MOUNT_DIR, { recursive: true, mode: 0o755 });
+  chmodSync(MOUNT_DIR, 0o755);
+
+  if (!existsSync(KEY_FILE)) {
+    const kg = spawnSync('ssh-keygen', ['-q', '-t', 'ed25519', '-N', '', '-f', KEY_FILE], { stdio: 'inherit' });
     if (kg.status !== 0) throw new Error('ssh-keygen failed');
-    chmodSync(keyPath, 0o600);
-    chmodSync(pubPath, 0o644);
+    chmodSync(KEY_FILE, 0o600);
+    chmodSync(PUB_FILE, 0o644);
   }
 
   const sshPassword = randomBytes(18).toString('base64url');
@@ -80,10 +126,10 @@ function generateState() {
   const s3SecretKey = randomBytes(24).toString('base64url');
 
   // Mounted read-only into containers; readable by unprivileged UIDs (including rootless Podman userns).
-  writeSecretFile(path.join(mountDir, 'id_ed25519.pub'), readFileSync(pubPath, 'utf8'), 0o644);
-  writeSecretFile(path.join(mountDir, 'ssh_password'), `${sshPassword}\n`, 0o644);
+  writeSecretFile(path.join(MOUNT_DIR, 'id_ed25519.pub'), readFileSync(PUB_FILE, 'utf8'), 0o644);
+  writeSecretFile(path.join(MOUNT_DIR, 'ssh_password'), `${sshPassword}\n`, 0o644);
   writeSecretFile(
-    path.join(mountDir, 's3.json'),
+    path.join(MOUNT_DIR, 's3.json'),
     JSON.stringify(
       {
         identities: [
@@ -107,8 +153,8 @@ function generateState() {
       port: SSH_PORT,
       username: 'labuser',
       password: sshPassword,
-      privateKeyPath: keyPath,
-      publicKeyPath: pubPath,
+      privateKeyPath: KEY_FILE,
+      publicKeyPath: PUB_FILE,
       seedDir: '/home/labuser/seed',
     },
     s3: {
@@ -121,7 +167,23 @@ function generateState() {
     },
   };
   writeSecretFile(ENDPOINTS_FILE, JSON.stringify(endpoints, null, 2), 0o600);
-  return endpoints;
+  return { endpoints, regenerated: true };
+}
+
+function cleanLabFiles() {
+  if (!existsSync(LAB_DIR) || !existsSync(MARKER_FILE)) return;
+  for (const name of MOUNT_FILES) {
+    rmSync(path.join(MOUNT_DIR, name), { force: true });
+  }
+  if (existsSync(MOUNT_DIR) && readdirSync(MOUNT_DIR).length === 0) {
+    rmdirSync(MOUNT_DIR);
+  }
+  for (const file of [KEY_FILE, PUB_FILE, ENDPOINTS_FILE, MARKER_FILE]) {
+    rmSync(file, { force: true });
+  }
+  if (readdirSync(LAB_DIR).length === 0) {
+    rmdirSync(LAB_DIR);
+  }
 }
 
 async function waitForTcp(host, port, timeoutMs = 30_000) {
@@ -203,24 +265,34 @@ async function ensureSeedBucket(s3) {
 
 async function up() {
   const compose = detectComposeCommand();
-  const endpoints = generateState();
-  console.log(`[lab] Starting stack with ${compose.bin} ${compose.prefix.join(' ')} (state: ${LAB_DIR})...`);
-  runCompose(compose, ['up', '-d', '--build']);
-  await waitForTcp(endpoints.ssh.host, endpoints.ssh.port);
-  await waitForSshBanner(endpoints.ssh.host, endpoints.ssh.port);
-  await waitForHttp(endpoints.s3.endpoint);
-  await ensureSeedBucket(endpoints.s3);
+  const { endpoints, regenerated } = generateState();
+  const upArgs = regenerated ? ['up', '-d', '--build', '--force-recreate'] : ['up', '-d', '--build'];
+  console.log(`[lab] Starting stack with ${compose.bin} ${compose.prefix.join(' ')} (state: ${LAB_DIR}, ${regenerated ? 'new state' : 'reusing state'})...`);
+  try {
+    runCompose(compose, upArgs);
+    await waitForTcp(endpoints.ssh.host, endpoints.ssh.port);
+    await waitForSshBanner(endpoints.ssh.host, endpoints.ssh.port);
+    await waitForHttp(endpoints.s3.endpoint);
+    await ensureSeedBucket(endpoints.s3);
+  } catch (err) {
+    if (process.env.SSHS3_LAB_KEEP !== '1') {
+      try {
+        down();
+      } catch {
+        // Keep the original startup error.
+      }
+    }
+    throw err;
+  }
   console.log(`[lab] Ready. SSH: ${endpoints.ssh.host}:${endpoints.ssh.port}, S3: ${endpoints.s3.endpoint} (bucket: ${endpoints.s3.bucket})`);
   console.log(`[lab] Endpoints written to: ${ENDPOINTS_FILE}`);
 }
 
 function down() {
   const compose = detectComposeCommand();
-  console.log(`[lab] Stopping stack and cleaning ${LAB_DIR}...`);
-  if (existsSync(LAB_DIR)) {
-    runCompose(compose, ['down', '-v', '--remove-orphans']);
-    rmSync(LAB_DIR, { recursive: true, force: true });
-  }
+  console.log(`[lab] Stopping stack and cleaning lab files in ${LAB_DIR}...`);
+  runCompose(compose, ['down', '-v', '--remove-orphans']);
+  cleanLabFiles();
   console.log('[lab] Stopped.');
 }
 
@@ -240,8 +312,8 @@ function status() {
 }
 
 async function runTests(extraArgs) {
-  await up();
   try {
+    await up();
     const res = spawnSync('npx', ['playwright', 'test', '--config', 'tests/e2e-ui/playwright.config.ts', ...extraArgs], {
       stdio: 'inherit',
       env: {
