@@ -853,6 +853,24 @@ describe('App Component', () => {
     });
   });
 
+  it('keeps the tab name when the output contains an e-mail address', async () => {
+    render(<App />);
+    await screen.findByTestId('tab-term-1');
+    fireEvent.click(screen.getByText('Open Local Terminal'));
+    await vi.waitFor(() => {
+      expect(within(screen.getByTestId('tab-term-1')).getByText('Local Shell')).toBeInTheDocument();
+    });
+
+    // The rename is asynchronous (it may look up the local hostname first), so let it settle before checking.
+    await act(async () => {
+      dataCallback?.('app-term-1', 'Logged in as someone@gmail.com now\r\n');
+      await new Promise((resolve) => setTimeout(resolve, 0));
+    });
+
+    expect(within(screen.getByTestId('tab-term-1')).getByText('Local Shell')).toBeInTheDocument();
+    expect(screen.queryByText(/gmail\.com/, { selector: '[data-testid="tab-term-1"] *' })).not.toBeInTheDocument();
+  });
+
   it('drops tab-bar focus when a modal opens so the modal owns Enter/Escape', async () => {
     render(<App />);
     await screen.findByTestId('tab-term-1');
