@@ -154,6 +154,43 @@ export function extractHostnameFromCommand(cmd: string): string | null {
   return null;
 }
 
+// OSC comes first: its "\x1b]" would otherwise match as a two-character sequence and leave the payload behind.
+const ESCAPE_SEQUENCES = /\x1b(?:\][^\x07\x1b]*(?:\x07|\x1b\\)|\[[0-?]*[ -/]*[@-~]|[ -/]+[0-~]|[0-Z\\^_a-z])/g;
+
+// What may stand before user@host: "(venv)", a clock, and decoration such as "╭─" or "[" (but no table border).
+const PROMPT_ENVIRONMENTS = /^(?:\s*\([^()@]*\))+/;
+const PROMPT_CLOCK = /^\s*\[?\d{1,2}:\d{2}(?::\d{2})?\]?\s/;
+const PROMPT_USER_HOST = /^[^\w.@<>"'│|]*[a-zA-Z0-9._-]+@([a-zA-Z0-9.-]*[a-zA-Z0-9])(.*)$/;
+
+// What must follow it. The separators include the private-use glyphs that powerline themes draw between segments.
+const PROMPT_PATH = /^[\s:[\]()─━\ue0a0-\ue0d7-]+(?:in\s+)?(?:[~/]|[a-zA-Z]:\\)/;
+const PROMPT_SYMBOL = /^[\s:\])\ue0a0-\ue0d7]*[$#%>❯➜λ»]/;
+const PROMPT_DIRECTORY = /^\s[^\]]+\]\s*[$#%>❯➜λ»]|^\s+\S+\s+[$#%>❯➜λ»]\s*$/;
+
+/** The second line of a two-line prompt: only decoration and the prompt symbol, e.g. "╰─❯ ". */
+const PROMPT_SECOND_LINE = /^[\s╰└┗─━╼]*[$#%>❯➜λ»](?:\s|$)/;
+
+/** What is visible of a line after carriage returns (zsh writes its end-of-line mark and then returns over it). */
+function visibleLine(line: string): string {
+  return line.split('\r').filter((part) => part.trim()).pop() ?? '';
+}
+
+/**
+ * The host in the shell prompt that ends `text`. Only the last, unfinished line counts (or the line above it for a
+ * two-line prompt), and user@host must be followed by a path or prompt symbol, so e-mail addresses are not hosts.
+ */
+function hostFromPrompt(text: string): string | null {
+  const lines = text.split('\n');
+  let line = visibleLine(lines[lines.length - 1]);
+  if (lines.length > 1 && PROMPT_SECOND_LINE.test(line)) line = visibleLine(lines[lines.length - 2]);
+
+  const match = line.replace(PROMPT_ENVIRONMENTS, '').replace(PROMPT_CLOCK, '').match(PROMPT_USER_HOST);
+  if (!match) return null;
+  const [, host, rest] = match;
+  const isPrompt = PROMPT_PATH.test(rest) || PROMPT_SYMBOL.test(rest) || PROMPT_DIRECTORY.test(rest);
+  return isPrompt && isValidHostname(host) ? host : null;
+}
+
 /**
  * Scans raw PTY output chunks for hostname cues (OSC sequences, directory reports, or shell prompt text).
  */
@@ -183,23 +220,8 @@ export function scanOutputForHost(chunk: string): string | null {
     if (isValidHostname(candidate)) return candidate;
   }
 
-  // 4. Strip ANSI escape sequences to inspect prompt text
-  const stripped = chunk.replace(
-    /\x1b(?:[@-Z\\-_]|\[[0-?]*[ -/]*[@-~]|\].*?(?:\x07|\x1b\\))/g,
-    ''
-  );
-
-  // Check for prompt pattern user@hostname in the chunk
-  // e.g. "alun@gnarg in ~", "[alun@gnarg ~]$", "root@gnarg:~#", "alun@gnarg %"
-  const promptMatch = stripped.match(
-    /(?:^|[\r\n\s╭[(])([a-zA-Z0-9._-]+)@([a-zA-Z0-9.-]+)(?:[\s:]|[\])>❯#%$])/
-  );
-  if (promptMatch) {
-    const candidate = promptMatch[2];
-    if (isValidHostname(candidate)) return candidate;
-  }
-
-  return null;
+  // 4. Prompt text such as "alun@gnarg in ~" or "[alun@gnarg ~]$"
+  return hostFromPrompt(chunk.replace(ESCAPE_SEQUENCES, ''));
 }
 
 /**
