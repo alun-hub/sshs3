@@ -28,6 +28,16 @@ export async function runContrastAudit(
   const limit = options.limit ?? 40;
   const scopeSelector = options.scopeSelector;
 
+  // Wait for any finite CSS transitions/animations (such as theme cross-fades) to finish before sampling colors.
+  await page.evaluate(async () => {
+    await new Promise<void>((resolve) => requestAnimationFrame(() => requestAnimationFrame(() => resolve())));
+    const pending = document.getAnimations().filter((anim) => {
+      const timing = anim.effect?.getComputedTiming();
+      return timing?.iterations !== Infinity && anim.playState === 'running';
+    });
+    await Promise.allSettled(pending.map((anim) => anim.finished));
+  });
+
   return page.evaluate(
     ({ minRatio, maxItems, scope }) => {
       const root = scope ? document.querySelector(scope) : document.body;

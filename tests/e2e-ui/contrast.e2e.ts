@@ -10,18 +10,21 @@ for (const theme of THEMES) {
     writeFileSync(path.join(sandbox.home, 'readme.txt'), 'sample content\n', 'utf-8');
     seedSandbox(sandbox, { settings: { theme } });
     const { page } = await launch();
+    await expect(page.locator('html')).toHaveClass(theme);
 
     const landing = await runContrastAudit(page);
     expect(landing.checked).toBeGreaterThan(0);
     expect(landing.failing, formatContrastFailures(`${theme} landing`, landing)).toEqual([]);
 
     // Audit inside open dialogs so the dimmed page behind the scrim is not flagged as a false positive.
-    await page.keyboard.press('Control+,');
+    // Open Settings via its button because Ctrl+, is ignored when the landing input grabs focus.
+    // Covers the General tab only (other tabs are tracked separately).
+    await page.locator('button[title^="Settings"]').click();
     const settingsDialog = page.getByRole('dialog', { name: 'Settings' });
     await expect(settingsDialog).toBeVisible();
     const settings = await runContrastAudit(page, { scopeSelector: '[role="dialog"]' });
     expect(settings.checked).toBeGreaterThan(0);
-    expect(settings.failing, formatContrastFailures(`${theme} settings`, settings)).toEqual([]);
+    expect(settings.failing, formatContrastFailures(`${theme} settings (General)`, settings)).toEqual([]);
     await page.keyboard.press('Escape');
     await expect(settingsDialog).toHaveCount(0);
 
