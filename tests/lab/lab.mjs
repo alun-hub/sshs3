@@ -190,15 +190,19 @@ async function waitForTcp(host, port, timeoutMs = 30_000) {
   const deadline = Date.now() + timeoutMs;
   while (Date.now() < deadline) {
     const ok = await new Promise((resolve) => {
+      let settled = false;
       const sock = net.createConnection({ host, port });
-      sock.once('connect', () => {
+      const done = (value) => {
+        if (settled) return;
+        settled = true;
         sock.destroy();
-        resolve(true);
-      });
-      sock.once('error', () => {
-        sock.destroy();
-        resolve(false);
-      });
+        resolve(value);
+      };
+      sock.setTimeout(2000);
+      sock.once('connect', () => done(true));
+      sock.once('timeout', () => done(false));
+      sock.once('error', () => done(false));
+      sock.once('close', () => done(false));
     });
     if (ok) return;
     await new Promise((r) => setTimeout(r, 300));
@@ -210,20 +214,20 @@ async function waitForSshBanner(host, port, timeoutMs = 30_000) {
   const deadline = Date.now() + timeoutMs;
   while (Date.now() < deadline) {
     const ok = await new Promise((resolve) => {
+      let settled = false;
       const sock = net.createConnection({ host, port });
+      const done = (value) => {
+        if (settled) return;
+        settled = true;
+        sock.destroy();
+        resolve(value);
+      };
       sock.setTimeout(2000);
-      sock.once('data', (chunk) => {
-        sock.destroy();
-        resolve(chunk.toString('utf8').startsWith('SSH-'));
-      });
-      sock.once('timeout', () => {
-        sock.destroy();
-        resolve(false);
-      });
-      sock.once('error', () => {
-        sock.destroy();
-        resolve(false);
-      });
+      sock.once('data', (chunk) => done(chunk.toString('utf8').startsWith('SSH-')));
+      sock.once('timeout', () => done(false));
+      sock.once('error', () => done(false));
+      // Docker's port proxy may accept and immediately close a socket before sshd is listening.
+      sock.once('close', () => done(false));
     });
     if (ok) return;
     await new Promise((r) => setTimeout(r, 300));
@@ -335,6 +339,14 @@ async function runTests(extraArgs) {
 }
 
 const [cmd = 'status', ...rest] = process.argv.slice(2);
+let commandFinished = false;
+// Never allow a silently unresolved promise (e.g. a dropped socket) to exit 0 without running the command.
+process.on('beforeExit', () => {
+  if (!commandFinished) {
+    console.error(`[lab] FAILED: event loop drained before "${cmd}" finished`);
+    process.exit(1);
+  }
+});
 Promise.resolve()
   .then(async () => {
     if (cmd === 'up') await up();
@@ -343,8 +355,10 @@ Promise.resolve()
     else if (cmd === 'status') status();
     else if (cmd === 'test') await runTests(rest);
     else throw new Error(`Unknown command "${cmd}". Expected: up | down | rotate-host-key | status | test`);
+    commandFinished = true;
   })
   .catch((err) => {
+    commandFinished = true;
     console.error(`[lab] FAILED: ${err.message}`);
     process.exit(1);
   });

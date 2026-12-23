@@ -1,8 +1,9 @@
+import { spawnSync } from 'node:child_process';
 import { writeFileSync } from 'node:fs';
 import * as path from 'node:path';
 import { DeleteObjectCommand, GetObjectCommand, S3Client } from '@aws-sdk/client-s3';
 import { expect, installIsolatedSshEnv, test, type LabEndpoints } from './helpers/labFixture';
-import { seedSandbox } from './helpers/launchApp';
+import { seedSandbox, type Sandbox } from './helpers/launchApp';
 
 function sshProfile(lab: LabEndpoints, overrides: Record<string, unknown> = {}) {
   return {
@@ -60,6 +61,38 @@ async function deleteS3Key(client: S3Client, bucket: string, key: string): Promi
   await client.send(new DeleteObjectCommand({ Bucket: bucket, Key: key })).catch(() => undefined);
 }
 
+function readRemoteFile(lab: LabEndpoints, sandbox: Sandbox, remotePath: string): string {
+  const knownHosts = path.join(sandbox.home, '.ssh', 'known_hosts');
+  const res = spawnSync(
+    'ssh',
+    [
+      '-F',
+      '/dev/null',
+      '-o',
+      `UserKnownHostsFile=${knownHosts}`,
+      '-o',
+      'GlobalKnownHostsFile=/dev/null',
+      '-o',
+      'StrictHostKeyChecking=yes',
+      '-o',
+      'IdentitiesOnly=yes',
+      '-o',
+      'BatchMode=yes',
+      '-p',
+      String(lab.ssh.port),
+      '-i',
+      lab.ssh.privateKeyPath,
+      `${lab.ssh.username}@${lab.ssh.host}`,
+      `cat -- ${remotePath}`,
+    ],
+    { encoding: 'utf-8' }
+  );
+  if (res.status !== 0) {
+    throw new Error(`ssh cat ${remotePath} failed (exit ${res.status}): ${res.stderr}`);
+  }
+  return res.stdout;
+}
+
 test('lab SSH + TOFU: accepts unknown host and blocks rotated host key', async ({ lab, sandbox, launch }) => {
   seedSandbox(sandbox, { profiles: { ssh: [sshProfile(lab)], s3: [] } });
   const { page } = await launch(sandbox, { extraEnv: installIsolatedSshEnv(sandbox) });
@@ -82,16 +115,13 @@ test('lab SSH + TOFU: accepts unknown host and blocks rotated host key', async (
 
   // Close the terminal tab, rotate the container's host key, and verify reconnection warns and blocks.
   await page.keyboard.press('Control+Shift+w');
-  const confirmDialog = page.getByRole('alertdialog');
-  if (await confirmDialog.isVisible({ timeout: 1000 }).catch(() => false)) {
-    await confirmDialog.getByRole('button', { name: /Close|Leave|Confirm/i }).click();
-  }
   lab.ssh.rotateHostKey();
 
   await page.getByTestId('landing-connections-btn').click();
   await dialog.locator('button[title="Connect (SSH Terminal)"]').click();
   await expect(page.locator('.xterm-rows')).toContainText('REMOTE HOST IDENTIFICATION HAS CHANGED');
-  await expect(page.locator('.xterm-rows > div', { hasText: /^LAB_SSH_OK$/ })).toHaveCount(0);
+  await expect(page.locator('.xterm-rows')).toContainText('Host key verification failed');
+  await expect(page.locator('.xterm-rows')).not.toContainText('Welcome to Alpine!');
 });
 
 test('lab SFTP dual-pane: symlinks, upload, edit, conflict overwrite, rename and delete', async ({
@@ -149,6 +179,7 @@ test('lab SFTP dual-pane: symlinks, upload, edit, conflict overwrite, rename and
   await page.keyboard.type('edited remotely');
   await editorDialog.getByRole('button', { name: 'Save' }).click();
   await expect(editorDialog.getByText(/Saved at/)).toBeVisible();
+  expect(readRemoteFile(lab, sandbox, `${folderName}/upload.txt`)).toBe('edited remotely');
   await editorDialog.getByRole('button', { name: 'Close editor' }).click();
   await expect(editorDialog).toHaveCount(0);
 
@@ -161,6 +192,7 @@ test('lab SFTP dual-pane: symlinks, upload, edit, conflict overwrite, rename and
   await expect(conflictModal).toBeVisible();
   await conflictModal.getByTestId('transfer-conflict-overwrite').click();
   await expect(conflictModal).toHaveCount(0);
+  await expect.poll(() => readRemoteFile(lab, sandbox, `${folderName}/upload.txt`)).toBe('from local\n');
 
   // Rename with F2 and delete both file and temporary folder.
   await remote.getByRole('row', { name: /upload\.txt/ }).click();
