@@ -106,6 +106,8 @@ export const LandingView: React.FC<LandingViewProps> = ({
   };
 
   const handleKeyDown = (e: React.KeyboardEvent<HTMLDivElement>) => {
+    // On a Mac ⌘⇧ and an arrow key selects text in the field.
+    if (e.target instanceof HTMLInputElement && e.metaKey && e.shiftKey && e.key.startsWith('Arrow')) return;
     if (e.target instanceof HTMLInputElement && (e.key === 'ArrowLeft' || e.key === 'ArrowRight')) {
       // Left/Right move the caret inside the text; only at the very start/end do they navigate on to the buttons.
       const input = e.target;

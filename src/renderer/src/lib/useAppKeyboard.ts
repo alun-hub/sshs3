@@ -153,6 +153,7 @@ export function useAppKeyboard(ctx: AppKeyboardContext): void {
       // The quick connect field on the start page has focus from the start, so it opts in to the app-wide actions.
       const globalActionsOnly = Boolean(isInput) && allowsGlobalShortcuts(e) && !getTopmostOverlay();
 
+      let isNav = false;
       if (isInput) {
         // If an overlay (modal, menu) is open, allow spatial navigation shortcuts
         // so the user can navigate out of inputs (e.g. search box) with Ctrl+Shift+Arrows
@@ -160,7 +161,7 @@ export function useAppKeyboard(ctx: AppKeyboardContext): void {
         if (rawCombo) {
           // Not on a Mac: there ⌘⇧←/→/↑/↓ selects to the start or end of the line or text in a text field.
           const combo = IS_MAC ? rawCombo.toLowerCase() : rawCombo.toLowerCase().replace(/^cmd\+/, 'ctrl+');
-          const isNav =
+          isNav =
             combo === (settings.shortcuts?.navigateLeft || DEFAULT_SHORTCUTS.navigateLeft).toLowerCase() ||
             combo === (settings.shortcuts?.navigateRight || DEFAULT_SHORTCUTS.navigateRight).toLowerCase() ||
             combo === (settings.shortcuts?.navigateUp || DEFAULT_SHORTCUTS.navigateUp).toLowerCase() ||
@@ -197,8 +198,13 @@ export function useAppKeyboard(ctx: AppKeyboardContext): void {
             bindingLower === 'ctrl+-' &&
             (normalizedCombo === 'ctrl+-' || normalizedCombo === 'ctrl+shift+-'));
 
-        const isNavigation = actionId.startsWith('navigate');
-        if (globalActionsOnly && !isNavigation && !isGlobalActionId(actionId) && actionId !== 'globalSearch') continue;
+        if (globalActionsOnly) {
+          // Navigation as decided above: on a Mac ⌘⇧ and an arrow key belong to the field.
+          const allowed = actionId.startsWith('navigate')
+            ? isNav
+            : isGlobalActionId(actionId) || actionId === 'globalSearch';
+          if (!allowed) continue;
+        }
 
         // These only act on the focused terminal; elsewhere the keys must stay free for other uses.
         const terminalOnly =
