@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 import { spawn } from 'node:child_process';
-import { rmSync, mkdirSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import * as path from 'node:path';
 
 const APP_DIR = path.resolve(import.meta.dirname, '..');
@@ -14,6 +14,10 @@ mkdirSync(PROFILE_DIR, { recursive: true });
 
 // SMOKE_APP_BIN points at a packaged executable to test that instead of the repo's build output.
 const packagedBin = process.env.SMOKE_APP_BIN;
+// Keeps the app away from the real ~/.ssh and ~/.sshs3. Not on macOS, where the keychain is found through HOME.
+const HOME_DIR = path.join(PROFILE_DIR, 'home');
+const homeEnv = process.platform === 'darwin' ? {} : { HOME: HOME_DIR, USERPROFILE: HOME_DIR };
+mkdirSync(HOME_DIR, { recursive: true });
 const electronBin = packagedBin || path.join(APP_DIR, 'node_modules/electron/dist/electron');
 
 let child = null;
@@ -40,6 +44,48 @@ async function evalJs(expression) {
     throw new Error('Evaluation exception: ' + JSON.stringify(result.exceptionDetails));
   }
   return result.result.value;
+}
+
+async function waitFor(what, check, timeoutMs) {
+  const deadline = Date.now() + timeoutMs;
+  while (Date.now() < deadline) {
+    if (await check()) return;
+    await new Promise((r) => setTimeout(r, 300));
+  }
+  throw new Error(`Timed out waiting for ${what}`);
+}
+
+/** Opens a local terminal and runs a command: on Windows node-pty loads its native module only when a terminal starts. */
+async function checkLocalTerminal() {
+  const token = 'sshs3-smoke-terminal';
+  const rows = 'Array.from(document.querySelectorAll(".xterm-rows > div"), (row) => row.textContent.trim())';
+  // The header renders before the saved session is loaded; the start view with this button comes after.
+  const button = `document.querySelector('[data-testid="landing-new-terminal-btn"]')`;
+  await waitFor('the start view', () => evalJs(`Boolean(${button})`), 15_000);
+  await evalJs(`${button}.click()`);
+  await waitFor('the local terminal to show a prompt', () => evalJs(`${rows}.some(Boolean)`), 30_000);
+  await evalJs('document.querySelector(".xterm-helper-textarea").focus()');
+  await cdpSend('Input.insertText', { text: `echo ${token}` });
+  const enter = { key: 'Enter', code: 'Enter', windowsVirtualKeyCode: 13 };
+  await cdpSend('Input.dispatchKeyEvent', { type: 'keyDown', text: '\r', ...enter });
+  await cdpSend('Input.dispatchKeyEvent', { type: 'keyUp', ...enter });
+  // The echoed command line also holds the token; only the output is a row of its own.
+  await waitFor('the local terminal to run a command', () => evalJs(`${rows}.includes('${token}')`), 30_000);
+  console.log('[smoke-test] Local terminal ran a command');
+}
+
+/** win-ca failing to load is hidden by a PowerShell fallback, so look for its warning in the app's log. */
+async function checkWindowsTrustStore() {
+  const bundle = path.join(HOME_DIR, '.sshs3', 'windows-ca-bundle.pem');
+  await waitFor('the Windows CA bundle', () => existsSync(bundle), 30_000);
+  const logFile = path.join(PROFILE_DIR, 'logs', 'sshs3.log');
+  await waitFor('the app log', () => existsSync(logFile), 10_000);
+  // The profile is deleted after the test, so the log line has to be in the error itself.
+  const warning = readFileSync(logFile, 'utf-8')
+    .split('\n')
+    .find((line) => line.includes('win-ca native CryptoAPI extraction failed'));
+  if (warning) throw new Error(`win-ca could not be loaded: ${warning}`);
+  console.log('[smoke-test] Windows certificates read through win-ca');
 }
 
 async function cleanup() {
@@ -97,7 +143,9 @@ async function run() {
     stdio: ['ignore', 'pipe', 'pipe'],
     env: {
       ...process.env,
+      ...homeEnv,
       NODE_ENV: 'production',
+      SSHS3_DISABLE_UPDATES: '1',
     },
   });
 
@@ -190,6 +238,9 @@ async function run() {
   const pageTitle = await evalJs('document.title');
   const hasAppSurface = await evalJs('Boolean(document.querySelector(".app-surface, [data-testid], button, nav"))');
   console.log(`[smoke-test] Page title: "${pageTitle}", UI surface detected: ${hasAppSurface}`);
+
+  await checkLocalTerminal();
+  if (process.platform === 'win32') await checkWindowsTrustStore();
 
   // Take screenshot
   const shotPath = path.join(SHOT_DIR, 'smoke-test.png');
