@@ -59,7 +59,10 @@ async function waitFor(what, check, timeoutMs) {
 async function checkLocalTerminal() {
   const token = 'sshs3-smoke-terminal';
   const rows = 'Array.from(document.querySelectorAll(".xterm-rows > div"), (row) => row.textContent.trim())';
-  await evalJs(`document.querySelector('[data-testid="landing-new-terminal-btn"]').click()`);
+  // The header renders before the saved session is loaded; the start view with this button comes after.
+  const button = `document.querySelector('[data-testid="landing-new-terminal-btn"]')`;
+  await waitFor('the start view', () => evalJs(`Boolean(${button})`), 15_000);
+  await evalJs(`${button}.click()`);
   await waitFor('the local terminal to show a prompt', () => evalJs(`${rows}.some(Boolean)`), 30_000);
   await evalJs('document.querySelector(".xterm-helper-textarea").focus()');
   await cdpSend('Input.insertText', { text: `echo ${token}` });
@@ -75,10 +78,13 @@ async function checkLocalTerminal() {
 async function checkWindowsTrustStore() {
   const bundle = path.join(HOME_DIR, '.sshs3', 'windows-ca-bundle.pem');
   await waitFor('the Windows CA bundle', () => existsSync(bundle), 30_000);
-  const appLog = readFileSync(path.join(PROFILE_DIR, 'logs', 'sshs3.log'), 'utf-8');
-  if (appLog.includes('win-ca native CryptoAPI extraction failed')) {
-    throw new Error('win-ca could not be loaded (see the app log)');
-  }
+  const logFile = path.join(PROFILE_DIR, 'logs', 'sshs3.log');
+  await waitFor('the app log', () => existsSync(logFile), 10_000);
+  // The profile is deleted after the test, so the log line has to be in the error itself.
+  const warning = readFileSync(logFile, 'utf-8')
+    .split('\n')
+    .find((line) => line.includes('win-ca native CryptoAPI extraction failed'));
+  if (warning) throw new Error(`win-ca could not be loaded: ${warning}`);
   console.log('[smoke-test] Windows certificates read through win-ca');
 }
 
