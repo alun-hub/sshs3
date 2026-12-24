@@ -267,6 +267,67 @@ describe('LandingView Component', () => {
     expect(document.activeElement).toBe(screen.getByPlaceholderText(/Type user@host to connect/));
   });
 
+  it('does not steal focus if the user already focused a control inside the landing view', () => {
+    render(
+      <LandingView
+        recentSSH={mockRecentSSH}
+        onConnectRecentSSH={vi.fn()}
+        onConnectSFTP={vi.fn()}
+        onQuickConnectSSH={vi.fn()}
+        onQuickStartTerminal={vi.fn()}
+        onNewTab={vi.fn()}
+        onOpenProfiles={vi.fn()}
+        onNewProfile={vi.fn()}
+        onOpenSyncBootstrap={vi.fn()}
+        onNavigateToTabBar={vi.fn()}
+      />
+    );
+
+    const connectionsBtn = screen.getByTestId('landing-connections-btn');
+    connectionsBtn.focus();
+
+    act(() => {
+      vi.advanceTimersByTime(100);
+    });
+
+    expect(document.activeElement).toBe(connectionsBtn);
+  });
+
+  it('does not steal focus from an open modal dialog', () => {
+    const dialog = document.createElement('div');
+    dialog.setAttribute('role', 'dialog');
+    dialog.setAttribute('aria-modal', 'true');
+    const modalBtn = document.createElement('button');
+    dialog.appendChild(modalBtn);
+    document.body.appendChild(dialog);
+    try {
+      render(
+        <LandingView
+          recentSSH={mockRecentSSH}
+          onConnectRecentSSH={vi.fn()}
+          onConnectSFTP={vi.fn()}
+          onQuickConnectSSH={vi.fn()}
+          onQuickStartTerminal={vi.fn()}
+          onNewTab={vi.fn()}
+          onOpenProfiles={vi.fn()}
+          onNewProfile={vi.fn()}
+          onOpenSyncBootstrap={vi.fn()}
+          onNavigateToTabBar={vi.fn()}
+        />
+      );
+
+      modalBtn.focus();
+
+      act(() => {
+        vi.advanceTimersByTime(100);
+      });
+
+      expect(document.activeElement).toBe(modalBtn);
+    } finally {
+      dialog.remove();
+    }
+  });
+
   it('jumps to TabBar on ArrowUp from anywhere in the quick-connect row (the first row)', () => {
     const onNavigateToTabBar = vi.fn();
     const { container } = render(

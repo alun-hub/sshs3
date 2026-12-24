@@ -53,6 +53,61 @@ describe('UnconnectedPanePlaceholder Component', () => {
     expect(document.activeElement).toBe(selectBtn);
   });
 
+  it('does not steal focus if the user already focused another button in the placeholder', () => {
+    render(
+      <UnconnectedPanePlaceholder
+        leafId="leaf-1"
+        isSole={true}
+        isActive={true}
+        platform="linux"
+        onChangeConnection={vi.fn()}
+        onOpenLocalTerminal={vi.fn()}
+        onNavigateToTabBar={vi.fn()}
+      />
+    );
+
+    const localBtn = screen.getByTestId('open-local-terminal-btn');
+    localBtn.focus();
+
+    act(() => {
+      vi.advanceTimersByTime(100);
+    });
+
+    expect(document.activeElement).toBe(localBtn);
+  });
+
+  it('does not steal focus from an open modal dialog', () => {
+    const dialog = document.createElement('div');
+    dialog.setAttribute('role', 'dialog');
+    dialog.setAttribute('aria-modal', 'true');
+    const modalBtn = document.createElement('button');
+    dialog.appendChild(modalBtn);
+    document.body.appendChild(dialog);
+    try {
+      render(
+        <UnconnectedPanePlaceholder
+          leafId="leaf-1"
+          isSole={true}
+          isActive={true}
+          platform="linux"
+          onChangeConnection={vi.fn()}
+          onOpenLocalTerminal={vi.fn()}
+          onNavigateToTabBar={vi.fn()}
+        />
+      );
+
+      modalBtn.focus();
+
+      act(() => {
+        vi.advanceTimersByTime(100);
+      });
+
+      expect(document.activeElement).toBe(modalBtn);
+    } finally {
+      dialog.remove();
+    }
+  });
+
   it('calls onNavigateToTabBar on Escape when isSole is true', () => {
     const onNavigateToTabBar = vi.fn();
     const { container } = render(
