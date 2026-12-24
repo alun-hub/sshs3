@@ -1,12 +1,14 @@
 // @vitest-environment jsdom
 import { describe, it, expect, vi, afterEach } from 'vitest';
-import { renderHook, cleanup } from '@testing-library/react';
+import { createElement } from 'react';
+import { cleanup, fireEvent, render, renderHook, screen } from '@testing-library/react';
 
 vi.mock('../../src/renderer/src/lib/platform', async (importOriginal) => ({
   ...(await importOriginal<typeof import('../../src/renderer/src/lib/platform')>()),
   IS_MAC: true,
 }));
 
+import { LandingView } from '../../src/renderer/src/components/LandingView';
 import { useAppKeyboard, type AppKeyboardContext } from '../../src/renderer/src/lib/useAppKeyboard';
 import { DEFAULT_SETTINGS } from '../../src/shared/types/settings';
 
@@ -101,6 +103,41 @@ describe('app shortcuts on macOS', () => {
     expect(ctx.handleCloseTab).not.toHaveBeenCalled();
     expect(e.defaultPrevented).toBe(false);
   });
+
+  it.each(['ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown'])(
+    'leaves ⌘⇧%s to the quick connect field, where it selects text, but navigates with Ctrl',
+    (key) => {
+      const ctx = setup();
+      ctx.tabs = [];
+      const onNavigateToTabBar = vi.fn();
+      const noop = vi.fn();
+      render(
+        createElement(LandingView, {
+          recentSSH: [],
+          onConnectRecentSSH: noop,
+          onConnectSFTP: noop,
+          onQuickConnectSSH: noop,
+          onQuickStartTerminal: noop,
+          onNewTab: noop,
+          onOpenProfiles: noop,
+          onNewProfile: noop,
+          onOpenSyncBootstrap: noop,
+          onNavigateToTabBar,
+        })
+      );
+      const input = screen.getByRole<HTMLInputElement>('combobox', { name: 'Quick connect or search saved profiles' });
+      fireEvent.change(input, { target: { value: 'alun@host' } });
+      input.focus();
+      input.setSelectionRange(9, 9);
+
+      expect(press({ key, code: key, metaKey: true, shiftKey: true }, input).defaultPrevented).toBe(false);
+      expect(ctx.setTabBarFocused).not.toHaveBeenCalled();
+      expect(onNavigateToTabBar).not.toHaveBeenCalled();
+      expect(document.activeElement).toBe(input);
+
+      expect(press({ key, code: key, ctrlKey: true, shiftKey: true }, input).defaultPrevented).toBe(true);
+    }
+  );
 
   it('leaves ⌘⇧←/→ to a text field, where it selects to the start or end of the line', () => {
     setup();
