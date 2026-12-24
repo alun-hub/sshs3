@@ -50,7 +50,14 @@ describe('K8sLoginModal browser sign-in', () => {
   const tokenLabel = () => screen.getByText(/API Token/, { selector: 'label' });
   const waitForBrowserOption = async () => {
     const option = await screen.findByRole('radio', { name: /sign in with browser/i });
-    await waitFor(() => expect(option).toBeEnabled(), { timeout: 3000 });
+    // It is enabled in one render and selected in the next, so wait for both.
+    await waitFor(
+      () => {
+        expect(option).toBeEnabled();
+        expect(option).toHaveAttribute('aria-checked', 'true');
+      },
+      { timeout: 3000 }
+    );
     return option;
   };
   const typeServer = (value = SERVER) =>
