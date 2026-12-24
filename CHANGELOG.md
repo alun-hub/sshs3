@@ -5,6 +5,15 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.98.19] - 2026-12-24
+
+### Fixed
+- **App shortcuts on the start page:** `Ctrl+,` (Settings), search, new tab and other app-wide shortcuts work while the quick connect field has focus.
+- **Tab names:** a terminal tab is no longer renamed after an e-mail address in the output; only the shell prompt counts.
+- **Keyboard focus:** the start page and empty split panes no longer take the focus back from what you just opened or clicked.
+- **Selecting text on macOS:** `Cmd+Shift+Arrow` in the quick connect field selects text instead of moving the focus.
+- **Readability:** clearer text contrast in **Settings → Git & GitHub** when the list is empty.
+
 ## [0.98.18] - 2026-12-21
 
 ### Changed
