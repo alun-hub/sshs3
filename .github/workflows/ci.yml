@@ -189,3 +189,36 @@ jobs:
             test-results/
           if-no-files-found: ignore
           retention-days: 7
+
+  e2e-lab:
+    name: E2E Lab (Linux)
+    runs-on: ubuntu-24.04
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v7
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v7
+        with:
+          node-version-file: '.nvmrc'
+          cache: 'npm'
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Build
+        run: npm run build
+
+      - name: Run endpoint lab E2E tests
+        run: xvfb-run --auto-servernum npm run test:lab -- lab.e2e.ts
+
+      - name: Upload E2E lab report
+        if: failure()
+        uses: actions/upload-artifact@v7
+        with:
+          name: e2e-lab-report
+          path: |
+            playwright-report/
+            test-results/
+          if-no-files-found: ignore
+          retention-days: 7

@@ -92,11 +92,14 @@ function isIgnorableNoise(message: string): boolean {
  * and XDG dirs are redirected, host SSH/AWS/K8s env vars are stripped, the keyring backend is
  * 'basic' (only honoured by unpackaged builds) and update checks are off.
  */
-export async function launchApp(sandbox: Sandbox): Promise<RunningApp> {
+export async function launchApp(
+  sandbox: Sandbox,
+  options: { extraEnv?: Record<string, string> } = {}
+): Promise<RunningApp> {
   const app = await electron.launch({
     executablePath: electronBinary,
     args: ['--no-sandbox', `--user-data-dir=${sandbox.userData}`, REPO_ROOT],
-    env: buildIsolatedEnv(process.env, sandbox),
+    env: { ...buildIsolatedEnv(process.env, sandbox), ...options.extraEnv },
   });
   let output = '';
   app.process().stdout?.on('data', (chunk: Buffer) => (output += chunk.toString()));
@@ -204,7 +207,7 @@ export async function launchApp(sandbox: Sandbox): Promise<RunningApp> {
 interface Fixtures {
   sandbox: Sandbox;
   /** Launches the app; every app started this way is closed and the sandbox removed after the test. */
-  launch: (sandbox?: Sandbox) => Promise<RunningApp>;
+  launch: (sandbox?: Sandbox, options?: { extraEnv?: Record<string, string> }) => Promise<RunningApp>;
 }
 
 export const test = base.extend<Fixtures>({
@@ -216,8 +219,8 @@ export const test = base.extend<Fixtures>({
   },
   launch: async ({ sandbox }, use, testInfo) => {
     const started: RunningApp[] = [];
-    await use(async (box = sandbox) => {
-      const running = await launchApp(box);
+    await use(async (box = sandbox, options) => {
+      const running = await launchApp(box, options);
       started.push(running);
       return running;
     });

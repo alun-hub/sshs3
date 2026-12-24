@@ -1,8 +1,8 @@
 import { spawnSync } from 'node:child_process';
-import { existsSync, readFileSync } from 'node:fs';
+import { chmodSync, existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import os from 'node:os';
 import * as path from 'node:path';
-import { test as base, expect } from './launchApp';
+import { test as base, expect, type Sandbox } from './launchApp';
 
 export interface LabSshEndpoint {
   host: string;
@@ -62,6 +62,35 @@ function loadLabEndpoints(): LabEndpoints {
     },
     s3: raw.s3,
   };
+}
+
+/**
+ * Creates a sandboxed `ssh` wrapper in `sandbox.root/bin` so OpenSSH uses the sandbox's `known_hosts`
+ * and ignores the host user's real `~/.ssh/known_hosts` and `~/.ssh/config` (OpenSSH ignores `$HOME`
+ * and reads `pw_dir` from `/etc/passwd` otherwise).
+ */
+export function installIsolatedSshEnv(sandbox: Sandbox): Record<string, string> {
+  const sshDir = path.join(sandbox.home, '.ssh');
+  const binDir = path.join(sandbox.root, 'bin');
+  const knownHosts = path.join(sshDir, 'known_hosts');
+  const sshWrapper = path.join(binDir, 'ssh');
+  mkdirSync(sshDir, { recursive: true, mode: 0o700 });
+  mkdirSync(binDir, { recursive: true, mode: 0o700 });
+  // Locate the real ssh binary outside binDir.
+  const which = spawnSync('which', ['ssh'], { encoding: 'utf-8' });
+  const realSsh = which.stdout.trim() || '/usr/bin/ssh';
+  writeFileSync(
+    sshWrapper,
+    `#!/bin/sh
+for arg in "$@"; do
+  if [ "$arg" = "-V" ]; then exec "${realSsh}" "$@"; fi
+done
+exec "${realSsh}" -F /dev/null -o "UserKnownHostsFile=${knownHosts}" -o "GlobalKnownHostsFile=/dev/null" "$@"
+`,
+    { encoding: 'utf-8', mode: 0o755 }
+  );
+  chmodSync(sshWrapper, 0o755);
+  return { PATH: `${binDir}${path.delimiter}${process.env.PATH ?? ''}` };
 }
 
 /**
