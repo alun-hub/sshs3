@@ -138,6 +138,9 @@ export const UnconnectedPanePlaceholder: React.FC<UnconnectedPanePlaceholderProp
   useEffect(() => {
     if (isActive) {
       const timer = setTimeout(() => {
+        const container = containerRef.current;
+        const active = document.activeElement;
+        if (active && active !== container && (container?.contains(active) || active.closest('[aria-modal="true"]'))) return;
         primaryButtonRef.current?.focus();
       }, 50);
       return () => clearTimeout(timer);
