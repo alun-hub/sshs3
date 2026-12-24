@@ -144,6 +144,46 @@ jobs:
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
 
+      # A package that does not start stops the release: "publish" needs this job. The AppImage is unpacked because the
+      # runner has no FUSE 2, and run through its own AppRun. Ubuntu 24.04 blocks the unprivileged user namespaces that
+      # Chromium's sandbox uses, and AppRun then silently adds --no-sandbox; they are allowed (and checked) here so that the
+      # app is tested with the sandbox on.
+      - name: Smoke test the packaged app (Linux AppImage)
+        if: runner.os == 'Linux'
+        env:
+          SMOKE_APP_BIN: ${{ runner.temp }}/squashfs-root/AppRun
+          SCREENSHOT_DIR: ${{ github.workspace }}/smoke-screenshots
+          SMOKE_TIMEOUT_MS: '60000'
+          VERBOSE: '1'
+        run: |
+          set -euo pipefail
+          sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0
+          unshare -Ur true
+          appimage="$(realpath release/*.AppImage)"
+          (cd "$RUNNER_TEMP" && "$appimage" --appimage-extract > /dev/null)
+          xvfb-run --auto-servernum npm run test:smoke
+
+      # win-unpacked is the folder that the installers, the portable exe and the zip are made from.
+      - name: Smoke test the packaged app (Windows)
+        if: runner.os == 'Windows'
+        env:
+          SMOKE_APP_BIN: ${{ github.workspace }}/release/win-unpacked/sshs3.exe
+          TEST_PROFILE_DIR: ${{ runner.temp }}/sshs3-smoke
+          SCREENSHOT_DIR: ${{ github.workspace }}/smoke-screenshots
+          SMOKE_TIMEOUT_MS: '60000'
+          VERBOSE: '1'
+        run: npm run test:smoke
+
+      - name: Upload smoke test screenshot
+        if: ${{ !cancelled() }}
+        uses: actions/upload-artifact@v7
+        with:
+          # Not "artifacts-*": the publish job must not pick it up.
+          name: smoke-screenshot-${{ matrix.platform.target }}
+          path: smoke-screenshots/*.png
+          if-no-files-found: ignore
+          retention-days: 7
+
       # The RPM must not ship /usr/lib/.build-id links: a link such as chrome-sandbox's is identical in every package built from the
       # same Electron, so dnf refused the v0.98.0 auto-update next to another Electron app (a file conflict with the Lens package).
       - name: Check the RPM has no build-id links
@@ -272,6 +312,7 @@ jobs:
       - name: Download all build artifacts
         uses: actions/download-artifact@v8
         with:
+          pattern: artifacts-*
           path: dist-artifacts
           merge-multiple: true
 
