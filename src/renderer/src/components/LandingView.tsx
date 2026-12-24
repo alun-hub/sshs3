@@ -83,10 +83,15 @@ export const LandingView: React.FC<LandingViewProps> = ({
     };
   };
 
-  // Auto-focus the first actionable element on mount so keyboard navigation is immediately active
+  // Auto-focus the first actionable element on mount so keyboard navigation is immediately active,
+  // unless focus has already moved inside this view or into an open modal dialog.
   useEffect(() => {
     const timer = setTimeout(() => {
-      const firstBtn = containerRef.current?.querySelector<HTMLElement>(FOCUSABLE_OVERLAY_SELECTOR);
+      const container = containerRef.current;
+      if (!container) return;
+      const active = document.activeElement;
+      if (active && active !== container && (container.contains(active) || active.closest('[aria-modal="true"]'))) return;
+      const firstBtn = container.querySelector<HTMLElement>(FOCUSABLE_OVERLAY_SELECTOR);
       firstBtn?.focus();
     }, 50);
     return () => clearTimeout(timer);
