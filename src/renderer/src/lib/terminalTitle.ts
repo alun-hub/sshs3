@@ -168,6 +168,9 @@ const PROMPT_USER_HOST = /^(?:[^\w.@<>"'│|]*[^\w.@<>"'│|-])?[a-zA-Z0-9._-]+@
 const PROMPT_PATH = /^[\s:[\]()─━\ue0a0-\ue0d7-]+(?:in\s+)?(?:[~/]|[a-zA-Z]:\\)/;
 const PROMPT_SYMBOL = /^[\s:\])\ue0a0-\ue0d7]*[$#%>❯➜λ»]/;
 const PROMPT_DIRECTORY = /^\s[^\]]+\]\s*[$#%>❯➜λ»]|^\s+\S+\s+[$#%>❯➜λ»]\s*$/;
+// Only the directory name, as in "user@host:src$ " (bash \W), and with a git branch: "user@host:src (main)$ ". The
+// prompt symbol must end the line, since a word after a colon can be anything ("git@github.com: Permission denied").
+const PROMPT_DIRECTORY_NAME = /^:\s?[^\s:]+(?:\s+\([^()]*\))?\s?[$#%>❯➜λ»]\s*$|^\s+\S+\s+\([^()]*\)\s*[$#%>❯➜λ»]\s*$/;
 
 /** The second line of a two-line prompt: only decoration and the prompt symbol, e.g. "╰─❯ ". */
 const PROMPT_SECOND_LINE = /^[\s╰└┗─━╼]*[$#%>❯➜λ»](?:\s|$)/;
@@ -188,8 +191,10 @@ function hostFromPrompt(text: string): string | null {
 
   const match = line.replace(PROMPT_ENVIRONMENTS, '').replace(PROMPT_CLOCK, '').match(PROMPT_USER_HOST);
   if (!match) return null;
-  const [, host, rest] = match;
-  const isPrompt = PROMPT_PATH.test(rest) || PROMPT_SYMBOL.test(rest) || PROMPT_DIRECTORY.test(rest);
+  const host = match[1];
+  // A clock can also stand after the host: "user@host [12:00] ~ $ ".
+  const rest = match[2].replace(PROMPT_CLOCK, ' ');
+  const isPrompt = [PROMPT_PATH, PROMPT_SYMBOL, PROMPT_DIRECTORY, PROMPT_DIRECTORY_NAME].some((p) => p.test(rest));
   return isPrompt && isValidHostname(host) ? host : null;
 }
 

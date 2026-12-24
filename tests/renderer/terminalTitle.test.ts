@@ -135,6 +135,14 @@ describe('terminalTitle', () => {
       expect(scanOutputForHost('\u2502 someone@gmail.com \u2502')).toBeNull();
     });
 
+    it('ignores an unfinished line that only looks like a prompt', () => {
+      expect(scanOutputForHost('root@backup:data.tar')).toBeNull();
+      expect(scanOutputForHost('git@github.com: Permission denied')).toBeNull();
+      expect(scanOutputForHost('someone@gmail.com: costs $ 5')).toBeNull();
+      expect(scanOutputForHost('someone@gmail.com [12:00] hello')).toBeNull();
+      expect(scanOutputForHost('Mail from someone@gmail.com:src$ ')).toBeNull();
+    });
+
     it('reads the prompt, not an address printed above it', () => {
       expect(scanOutputForHost('mail someone@gmail.com now\r\n[alun@gnarg src]$ ')).toBe('gnarg');
       expect(scanOutputForHost('someone@gmail.com\r\n$ ')).toBeNull();
@@ -150,14 +158,24 @@ describe('terminalTitle', () => {
       ['Windows OpenSSH', 'alun@GNARG C:\\Users\\alun>'],
       ['zsh end-of-line mark', '%      \r \ralun@gnarg ~ % '],
       ['shell integration marks', '\x1b]133;A\x07\x1b[?2004halun@gnarg:~$ \x1b]133;B\x07'],
+      ['only the directory name', 'alun@gnarg:src$ '],
+      ['only the directory name, after a space', 'alun@gnarg: src$ '],
+      ['only the directory name, with a git branch', 'alun@gnarg:src (main)$ '],
+      ['directory name and git branch after a space', 'alun@gnarg src (main) $ '],
+      ['time after the host', 'alun@gnarg [12:00] ~ $ '],
+      ['time after the host, only the directory name', 'alun@gnarg 12:00:05 src $ '],
     ])('detects the host in a prompt: %s', (_name, output) => {
       expect(scanOutputForHost(output)?.toLowerCase()).toBe('gnarg');
     });
 
-    it('handles a very long line of dashes without stalling', () => {
+    it('handles very long lines without stalling', () => {
       const start = performance.now();
       expect(scanOutputForHost('-'.repeat(50_000))).toBeNull();
       expect(scanOutputForHost(`${'-'.repeat(50_000)}@`)).toBeNull();
+      for (const part of ['a', ' ', '(', '$', '$ ', 'a (', ' (a)']) {
+        scanOutputForHost(`alun@gnarg:${part.repeat(50_000)}!`);
+        scanOutputForHost(`alun@gnarg ${part.repeat(50_000)}!`);
+      }
       // Takes seconds when the time grows with the square of the length, about a millisecond otherwise.
       expect(performance.now() - start).toBeLessThan(500);
     });

@@ -907,6 +907,25 @@ describe('App Component', () => {
     expect(screen.queryByText(/gmail\.com/, { selector: '[data-testid="tab-term-1"] *' })).not.toBeInTheDocument();
   });
 
+  it('names the tab after the first host again when the prompt there shows only the directory name', async () => {
+    render(<App />);
+    await screen.findByTestId('tab-term-1');
+    fireEvent.click(screen.getByText('Open Local Terminal'));
+    await vi.waitFor(() => {
+      expect(within(screen.getByTestId('tab-term-1')).getByText('Local Shell')).toBeInTheDocument();
+    });
+
+    act(() => dataCallback?.('app-term-1', 'alun@web02:~$ '));
+    await vi.waitFor(() => {
+      expect(within(screen.getByTestId('tab-term-1')).getByText('web02')).toBeInTheDocument();
+    });
+    // The connection dropped without "exit", so only the prompt tells which host this is.
+    act(() => dataCallback?.('app-term-1', 'Connection to web02 closed.\r\nalun@gnarg:src$ '));
+    await vi.waitFor(() => {
+      expect(within(screen.getByTestId('tab-term-1')).getByText('gnarg')).toBeInTheDocument();
+    });
+  });
+
   it('drops tab-bar focus when a modal opens so the modal owns Enter/Escape', async () => {
     render(<App />);
     await screen.findByTestId('tab-term-1');
