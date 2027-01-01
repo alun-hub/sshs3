@@ -1,3 +1,4 @@
+import { isIPv6 } from 'node:net';
 import type { SSHConnectionConfig } from '../../shared/types/ssh';
 
 interface ProxyJumpSource {
@@ -23,7 +24,9 @@ export function resolveProxyJumpTarget(
         throw new Error(`Jump host "${jumpProfile.name}" connects through AWS SSM, which cannot be used as a jump host`);
       }
       const port = jumpProfile.port && jumpProfile.port !== 22 ? `:${jumpProfile.port}` : '';
-      return `${jumpProfile.username}@${jumpProfile.host}${port}`;
+      // `-J` splits host and port at a colon, so a bare IPv6 address is rejected ("Invalid -J argument").
+      const host = isIPv6(jumpProfile.host) ? `[${jumpProfile.host}]` : jumpProfile.host;
+      return `${jumpProfile.username}@${host}${port}`;
     }
   }
   return config.proxyJump?.trim() || undefined;
