@@ -788,6 +788,23 @@ describe('SmartcardDetector', () => {
       expect(argsUndefined).not.toContain('-Y');
     });
 
+    it.each([
+      ['local', '-L', '2001:db8::1', '8080:[2001:db8::1]:5432'],
+      ['remote', '-R', '::1', '8080:[::1]:5432'],
+      ['local', '-L', '[::1]', '8080:[::1]:5432'],
+      ['local', '-L', '192.0.2.10', '8080:192.0.2.10:5432'],
+    ] as const)('writes a %s tunnel (%s) to %s the way ssh parses it', (type, flag, remoteHost, expected) => {
+      const args = SmartcardDetector.buildSSHArguments({
+        id: 'v6',
+        name: 'v6',
+        host: 'example.com',
+        username: 'user',
+        authType: 'agent',
+        tunnels: [{ id: 't', name: 't', type, localPort: 8080, remoteHost, remotePort: 5432 }],
+      });
+      expect(args[args.indexOf(flag) + 1]).toBe(expected);
+    });
+
     it('should configure port tunnels (-L, -R, -D) for enabled tunnels', () => {
       const config: SSHConnectionConfig = {
         id: 'tunnels-ssh',
