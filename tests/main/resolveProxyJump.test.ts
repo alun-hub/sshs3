@@ -50,6 +50,17 @@ describe('resolveProxyJump', () => {
       expect(target).toBe('root@noport.example.com');
     });
 
+    it.each([
+      ['a custom port', '::1', 2223, 'admin@[::1]:2223'],
+      ['port 22', '2001:db8::10', 22, 'admin@[2001:db8::10]'],
+      ['no port', '2001:db8::10', undefined, 'admin@[2001:db8::10]'],
+      ['brackets already in the profile', '[::1]', 2223, 'admin@[::1]:2223'],
+      ['an IPv4 address (no brackets)', '192.0.2.10', 2223, 'admin@192.0.2.10:2223'],
+    ])('writes an IPv6 jump host the way ssh -J parses it: %s', (_label, host, port, expected) => {
+      const jump = { ...profiles.bastion1, host, port, username: 'admin' } as SSHConnectionConfig;
+      expect(resolveProxyJumpTarget({ proxyJumpProfileId: 'v6' }, () => jump)).toBe(expected);
+    });
+
     it('falls back to raw proxyJump string if profileId is not found', () => {
       const target = resolveProxyJumpTarget(
         { proxyJumpProfileId: 'nonexistent', proxyJump: '  backup.jump.net:2220  ' },
