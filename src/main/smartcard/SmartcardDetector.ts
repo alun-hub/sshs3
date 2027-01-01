@@ -4,7 +4,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import type { DetectedSmartcardLib, SSHConnectionConfig } from '../../shared/types/ssh';
 import { isAllowedExtraOption } from '../ssh/blockedSshDirectives';
-import { isSafeHostToken } from '../ssh/hostToken';
+import { bracketIPv6, isSafeHostToken } from '../ssh/hostToken';
 import { resolveHostNamePin } from '../ssh/resolvedHostName';
 import { isSsmShellProfile } from '../../shared/ssm';
 import { assertValidSsm, SSM_SHELL_NO_SSH_MESSAGE, ssmEnvOverlay, ssmHostNameOption, ssmProxyOption } from '../ssh/ssmProxy';
@@ -435,9 +435,9 @@ export class SmartcardDetector {
           }
         }
         if (tunnel.type === 'local') {
-          args.push('-L', `${tunnel.localPort}:${tunnel.remoteHost || 'localhost'}:${tunnel.remotePort || 80}`);
+          args.push('-L', `${tunnel.localPort}:${bracketIPv6(tunnel.remoteHost || 'localhost')}:${tunnel.remotePort || 80}`);
         } else if (tunnel.type === 'remote') {
-          args.push('-R', `${tunnel.localPort}:${tunnel.remoteHost || 'localhost'}:${tunnel.remotePort || 80}`);
+          args.push('-R', `${tunnel.localPort}:${bracketIPv6(tunnel.remoteHost || 'localhost')}:${tunnel.remotePort || 80}`);
         } else if (tunnel.type === 'dynamic') {
           args.push('-D', String(tunnel.localPort));
         }
