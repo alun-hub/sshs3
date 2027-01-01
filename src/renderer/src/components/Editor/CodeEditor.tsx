@@ -40,6 +40,12 @@ const customAppTheme = EditorView.theme({
     fontFamily: '"JetBrains Mono", "Fira Code", monospace',
     backgroundColor: 'transparent',
   },
+  // CodeMirror's base theme sets `monospace` here, which would hide the font above from the text.
+  '.cm-scroller': {
+    fontFamily: 'inherit',
+    // Show `=>`, `!=` and `<!--` as the characters in the file, not as the font's combined symbols.
+    fontVariantLigatures: 'none',
+  },
   '.cm-content': {
     padding: '8px 4px',
     caretColor: '#38bdf8',

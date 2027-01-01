@@ -37,6 +37,19 @@ describe('CodeEditor', () => {
     expect(container.textContent).toContain('const x = 42;');
   });
 
+  it('shows the text in the bundled JetBrains Mono font', () => {
+    const { container } = render(<CodeEditor value="const x = 42;" fileName="test.ts" />);
+    // CodeMirror's own theme sets a font on the scroller, between the editor root and the text.
+    const line = container.querySelector('.cm-line');
+    expect(getComputedStyle(line as Element).fontFamily).toMatch(/^"?JetBrains Mono"?,/);
+  });
+
+  it('shows character pairs such as => as they are in the file, without font ligatures', () => {
+    const { container } = render(<CodeEditor value="a => b" fileName="test.ts" />);
+    const scroller = container.querySelector('.cm-scroller');
+    expect(getComputedStyle(scroller as Element).getPropertyValue('font-variant-ligatures')).toBe('none');
+  });
+
   it('handles readOnly mode and fileName changes without crashing', () => {
     const { rerender, container } = render(
       <CodeEditor
