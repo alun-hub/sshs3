@@ -5,13 +5,7 @@
 import { spawnSync } from 'node:child_process';
 
 /** Every entry needs a reason and must be re-reviewed when the dependency changes. */
-const IGNORED = {
-  'GHSA-86w9-cpqp-85rv':
-    'node-forge RSA PKCS#1 v1.5 signature verification. Only reachable via win-ca, which uses ' +
-    'forge for ASN.1/X.509 parsing of Windows cert-store entries and never verifies RSA ' +
-    'signatures. No patched node-forge exists. win-ca is required (PowerShell is often locked ' +
-    'down on enterprise machines). Dismissed as "not used" in Dependabot alert #11.',
-};
+const IGNORED = {};
 
 const result = spawnSync('npm', ['audit', '--json'], { encoding: 'utf8', shell: process.platform === 'win32' });
 let report;
