@@ -6,6 +6,7 @@ import '@fontsource/fira-code/400.css'
 import '@fontsource/fira-code/700.css'
 import App from './App'
 import './index.css'
+import { loadBundledFonts } from './lib/bundledFonts'
 import { installGlobalErrorLogging } from './lib/log'
 
 installGlobalErrorLogging()
@@ -25,10 +26,13 @@ window.addEventListener('dragenter', handleGlobalDragOver, true)
 
 const rootElement = document.getElementById('root')
 if (rootElement) {
-  ReactDOM.createRoot(rootElement).render(
-    <React.StrictMode>
-      <App />
-    </React.StrictMode>
-  )
+  // Before the first render: a terminal keeps the character widths it measures when it opens.
+  void loadBundledFonts(document.fonts).then(() => {
+    ReactDOM.createRoot(rootElement).render(
+      <React.StrictMode>
+        <App />
+      </React.StrictMode>
+    )
+  })
 }
 
