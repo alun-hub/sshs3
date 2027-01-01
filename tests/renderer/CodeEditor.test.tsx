@@ -44,6 +44,12 @@ describe('CodeEditor', () => {
     expect(getComputedStyle(line as Element).fontFamily).toMatch(/^"?JetBrains Mono"?,/);
   });
 
+  it('shows character pairs such as => as they are in the file, without font ligatures', () => {
+    const { container } = render(<CodeEditor value="a => b" fileName="test.ts" />);
+    const scroller = container.querySelector('.cm-scroller');
+    expect(getComputedStyle(scroller as Element).getPropertyValue('font-variant-ligatures')).toBe('none');
+  });
+
   it('handles readOnly mode and fileName changes without crashing', () => {
     const { rerender, container } = render(
       <CodeEditor
